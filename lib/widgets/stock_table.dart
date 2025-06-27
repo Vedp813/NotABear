@@ -14,9 +14,24 @@ class StockTable extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: DataTable(
         columns: const [
-          DataColumn(label: Text("Symbol")),
-          DataColumn(label: Text("RSI")),
-          DataColumn(label: Text("Market Cap")),
+          DataColumn(
+            label: Text(
+              "Symbol",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
+          DataColumn(
+            label: Text(
+              "RSI",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
+          DataColumn(
+            label: Text(
+              "Market Cap",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
         ],
         rows: stocks.map((stock) {
           return DataRow(
