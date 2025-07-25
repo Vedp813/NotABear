@@ -8,48 +8,69 @@ class StockTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (stocks.isEmpty) return const Text("No data");
-
     return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+      scrollDirection: Axis.vertical,
       child: DataTable(
+        headingRowColor: MaterialStateColor.resolveWith(
+          (states) => Colors.blueGrey.shade800,
+        ),
         columns: const [
           DataColumn(
-            label: Text(
-              "Symbol",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
+            label: Text('Name', style: TextStyle(color: Colors.white)),
           ),
           DataColumn(
-            label: Text(
-              "RSI",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
+            label: Text('Ticker', style: TextStyle(color: Colors.white)),
           ),
           DataColumn(
-            label: Text(
-              "Market Cap",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
+            label: Text('Price', style: TextStyle(color: Colors.white)),
+          ),
+          DataColumn(
+            label: Text('Market Cap', style: TextStyle(color: Colors.white)),
+          ),
+          DataColumn(
+            label: Text('PE Ratio', style: TextStyle(color: Colors.white)),
+          ),
+          DataColumn(
+            label: Text('ROE', style: TextStyle(color: Colors.white)),
           ),
         ],
         rows: stocks.map((stock) {
           return DataRow(
             cells: [
-              DataCell(Text(stock.symbol)),
-              DataCell(Text(stock.rsi.toStringAsFixed(2))),
-              DataCell(Text(_formatMarketCap(stock.marketCap))),
+              DataCell(
+                Text(stock.name, style: const TextStyle(color: Colors.white)),
+              ),
+              DataCell(
+                Text(stock.ticker, style: const TextStyle(color: Colors.white)),
+              ),
+              DataCell(
+                Text(
+                  stock.price.toStringAsFixed(2),
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              DataCell(
+                Text(
+                  stock.marketCap.toStringAsFixed(2),
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              DataCell(
+                Text(
+                  stock.peRatio.toStringAsFixed(2),
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+              DataCell(
+                Text(
+                  stock.roe.toStringAsFixed(2),
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
             ],
           );
         }).toList(),
       ),
     );
-  }
-
-  String _formatMarketCap(double value) {
-    if (value >= 1e12) return '${(value / 1e12).toStringAsFixed(2)}T';
-    if (value >= 1e9) return '${(value / 1e9).toStringAsFixed(2)}B';
-    if (value >= 1e6) return '${(value / 1e6).toStringAsFixed(2)}M';
-    return value.toStringAsFixed(0);
   }
 }

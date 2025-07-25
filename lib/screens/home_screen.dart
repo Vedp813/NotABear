@@ -1,11 +1,16 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/message_input.dart';
 import '../widgets/stock_table.dart';
 import '../models/chat_message.dart';
 import '../models/stock_data.dart';
 import 'saved_tables_screens.dart';
+import '../provider/auth_provider.dart';
+import '../services/chat_service.dart';
+import '../services/screener_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,15 +28,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> savedTableNames = [];
   List<StockData> currentTable = [];
 
-  final List<StockData> _dummyStockData = [
-    StockData(symbol: "AAPL", rsi: 28.3, marketCap: 2500000000000),
-    StockData(symbol: "TSLA", rsi: 25.7, marketCap: 800000000000),
-    StockData(symbol: "GOOGL", rsi: 29.1, marketCap: 1800000000000),
-    StockData(symbol: "MSFT", rsi: 27.5, marketCap: 2700000000000),
-    StockData(symbol: "NVDA", rsi: 22.9, marketCap: 1000000000000),
-    StockData(symbol: "AMZN", rsi: 31.2, marketCap: 1600000000000),
-    StockData(symbol: "META", rsi: 26.4, marketCap: 900000000000),
-  ];
+  bool _isStreaming = false;
+  bool _isLoadingStocks = false;
 
   @override
   void initState() {
@@ -60,30 +58,98 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  void _sendMessage() {
+  /// Chat with streaming response, plus screener API integration
+  void _sendMessage() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
       _messages.add(ChatMessage(text: text, isUser: true));
-      if (text.toLowerCase().contains("stocks") ||
-          text.toLowerCase().contains("rsi")) {
-        currentTable = List<StockData>.from(_dummyStockData);
-        _messages.add(
-          ChatMessage(text: "Here are your stocks!", isUser: false),
-        );
-      } else {
-        currentTable = [];
-        _messages.add(
-          ChatMessage(
-            text: "Sorry, I don't understand the query.",
-            isUser: false,
-          ),
-        );
-      }
+      _isStreaming = true;
     });
-
     _controller.clear();
+    _scrollToBottom();
+
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      final token = authProvider.idToken;
+
+      if (token == null || token.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("No auth token found. Please log in.")),
+        );
+        setState(() => _isStreaming = false);
+        return;
+      }
+
+      final chatService = ChatService(
+        llmUrl: 'http://127.0.0.1:8000/api/v1/llm/response',
+        screenerUrl: 'http://127.0.0.1:8000/api/v1/stocks/screen',
+        token: token,
+      );
+
+      int lastStreamedLength = 0;
+
+      await chatService.sendPromptStreamed(
+        text,
+        onStreamUpdate: (partialMessage, isNewMessage) async {
+          setState(() {
+            final newChunk = partialMessage.substring(lastStreamedLength);
+            if (newChunk.isNotEmpty) {
+              _messages.add(ChatMessage(text: newChunk, isUser: false));
+              lastStreamedLength = partialMessage.length;
+            }
+          });
+          _scrollToBottom();
+
+          // Attempt to parse JSON for stock screen action
+          try {
+            final Map<String, dynamic> decoded = jsonDecode(partialMessage);
+            if (decoded['action_type'] == 'screen_stock') {
+              final String query = decoded['query'];
+
+              setState(() => _isLoadingStocks = true);
+
+              final screenerService = ScreenerService(
+                screenerUrl: 'http://127.0.0.1:8000/api/v1/stocks/screen',
+                token: token,
+              );
+
+              try {
+                final List<Map<String, dynamic>> stockDataList =
+                    await screenerService.fetchStockData(query: query);
+
+                setState(() {
+                  currentTable = stockDataList
+                      .map((e) => StockData.fromJson(e))
+                      .toList();
+                });
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Error fetching stock data: $e')),
+                );
+              } finally {
+                setState(() => _isLoadingStocks = false);
+              }
+            }
+          } catch (_) {
+            // Ignore partial non-JSON chunks
+          }
+        },
+      );
+    } catch (e) {
+      setState(() {
+        _messages.add(ChatMessage(text: "Error: $e", isUser: false));
+      });
+    } finally {
+      setState(() {
+        _isStreaming = false;
+      });
+    }
+
     _scrollToBottom();
   }
 
@@ -99,6 +165,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _logout() {
+    final authProvider = context.read<AuthProviderSignIn>();
+    authProvider.clear();
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Logged out (demo)')));
@@ -194,15 +262,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   labelColor: Colors.white,
                   unselectedLabelColor: Colors.white70,
                   indicatorColor: Colors.white,
-                  overlayColor: MaterialStateProperty.resolveWith<Color?>((
-                    states,
-                  ) {
-                    if (states.contains(MaterialState.hovered))
-                      return Colors.white30;
-                    if (states.contains(MaterialState.pressed))
-                      return Colors.white38;
-                    return null;
-                  }),
                   tabs: const [
                     Tab(
                       icon: Icon(Icons.chat, color: Colors.white),
@@ -243,6 +302,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildChatTab() {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
+    final chatList = ListView.builder(
+      controller: _chatScrollController,
+      padding: const EdgeInsets.all(12),
+      itemCount: _messages.length + (_isStreaming ? 1 : 0),
+      itemBuilder: (context, index) {
+        if (_isStreaming && index == _messages.length) {
+          return const ChatBubble(message: "Typing...", isUser: false);
+        }
+        final msg = _messages[index];
+        return ChatBubble(message: msg.text, isUser: msg.isUser);
+      },
+    );
+
     if (isMobile) {
       return SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -266,18 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const Divider(height: 1),
-                  SizedBox(
-                    height: 300,
-                    child: ListView.builder(
-                      controller: _chatScrollController,
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) => ChatBubble(
-                        message: _messages[index].text,
-                        isUser: _messages[index].isUser,
-                      ),
-                    ),
-                  ),
+                  SizedBox(height: 300, child: chatList),
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(12.0),
@@ -300,75 +361,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            if (currentTable.isEmpty)
-              Center(
-                child: Text(
-                  "No stock table to show.\nPlease enter a query in chat.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                ),
-              )
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _saveTable,
-                    icon: const Icon(Icons.save),
-                    label: const Text("Save Table"),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blueGrey[700],
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  StockTable(stocks: currentTable),
-                ],
-              ),
+            _buildStockSection(),
           ],
         ),
       );
     }
 
-    // Desktop / wider screen layout
+    // Desktop / wide screen layout
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            flex: 3,
-            child: currentTable.isEmpty
-                ? Center(
-                    child: Text(
-                      "No stock table to show.\nPlease enter a query in chat.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: _saveTable,
-                        icon: const Icon(Icons.save),
-                        label: const Text("Save Table"),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blueGrey[700],
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(child: StockTable(stocks: currentTable)),
-                    ],
-                  ),
-          ),
+          Expanded(flex: 3, child: _buildStockSection()),
           const SizedBox(width: 16),
           Expanded(
             flex: 2,
@@ -390,17 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const Divider(height: 1),
-                  Expanded(
-                    child: ListView.builder(
-                      controller: _chatScrollController,
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) => ChatBubble(
-                        message: _messages[index].text,
-                        isUser: _messages[index].isUser,
-                      ),
-                    ),
-                  ),
+                  Expanded(child: chatList),
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(12.0),
@@ -425,6 +420,45 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Stock Table Section
+  Widget _buildStockSection() {
+    if (_isLoadingStocks) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            ElevatedButton.icon(
+              onPressed: _saveTable,
+              icon: const Icon(Icons.save),
+              label: const Text("Save Table"),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blueGrey[700],
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: currentTable.isEmpty
+              ? Center(
+                  child: Text(
+                    "No stock table to show.\nAsk something in chat to load stock data.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                  ),
+                )
+              : StockTable(stocks: currentTable),
+        ),
+      ],
     );
   }
 }

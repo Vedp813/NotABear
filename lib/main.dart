@@ -1,7 +1,35 @@
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart';
+import '../screens/google_signin_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
+import "provider/auth_provider.dart";
+import '../screens/home_screen.dart';
 
-void main() => runApp(const MyApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (kIsWeb) {
+    await Firebase.initializeApp(
+      options: const FirebaseOptions(
+        apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+        authDomain: "screener-backend-298af.firebaseapp.com",
+        projectId: "screener-backend-298af",
+        storageBucket: "screener-backend-298af.firebasestorage.app",
+        messagingSenderId: "523529661038",
+        appId: "1:523529661038:web:07a68e74615a7e526f147f",
+      ),
+    );
+  } else {
+    await Firebase.initializeApp(); // Use native config for Android/iOS
+  }
+  runApp(
+    MultiProvider(
+      providers: [ChangeNotifierProvider(create: (_) => AuthProviderSignIn())],
+      child: const MyApp(),
+    ),
+  );
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -11,7 +39,16 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Stock Screener Chat',
       theme: ThemeData(primaryColor: Colors.white),
-      home: const HomeScreen(),
+      home: Consumer<AuthProviderSignIn>(
+        builder: (context, auth, _) {
+          // If token exists, user is logged in
+          if (auth.idToken != null && auth.idToken!.isNotEmpty) {
+            return const HomeScreen();
+          } else {
+            return const GoogleSignInScreen();
+          }
+        },
+      ),
     );
   }
 }
