@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import '../models/stock_data.dart';
+import '../widgets/stock_table.dart';
+import '../constants/app_theme.dart';
+
+class StockTableCard extends StatelessWidget {
+  final List<StockData> currentTable;
+  final List<String> selectedColumns;
+  final bool isLoadingStocks;
+  final VoidCallback onEditColumns;
+  final VoidCallback onSaveTable;
+
+  const StockTableCard({
+    super.key,
+    required this.currentTable,
+    required this.selectedColumns,
+    required this.isLoadingStocks,
+    required this.onEditColumns,
+    required this.onSaveTable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoadingStocks) {
+      return Container(
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(AppBorderRadius.lg),
+          border: Border.all(color: AppColors.borderColor),
+        ),
+        child: const Center(
+          child: CircularProgressIndicator(color: AppColors.accent),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(AppBorderRadius.lg),
+        border: Border.all(color: AppColors.borderColor),
+      ),
+      child: Column(
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.borderColor)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.table_chart,
+                  color: AppColors.accent,
+                  size: 20,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                const Text(
+                  'Stock Screener Results',
+                  style: AppTextStyles.heading3,
+                ),
+                const Spacer(),
+                if (currentTable.isNotEmpty) ...[
+                  Text(
+                    '${currentTable.length} stocks',
+                    style: AppTextStyles.bodySmall,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  OutlinedButton.icon(
+                    onPressed: onEditColumns,
+                    icon: const Icon(Icons.tune, size: 16),
+                    label: const Text('Edit Columns'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  ElevatedButton.icon(
+                    onPressed: onSaveTable,
+                    icon: const Icon(Icons.save, size: 16),
+                    label: const Text('Save'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // Content
+          Expanded(
+            child: currentTable.isEmpty
+                ? const Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.analytics_outlined,
+                          size: 64,
+                          color: AppColors.textTertiary,
+                        ),
+                        SizedBox(height: AppSpacing.md),
+                        Text(
+                          'No stock data to display',
+                          style: AppTextStyles.heading3,
+                        ),
+                        SizedBox(height: AppSpacing.sm),
+                        Text(
+                          'Ask a question in the chat to screen stocks',
+                          style: AppTextStyles.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: StockTable(
+                      stocks: currentTable,
+                      selectedColumns: selectedColumns,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

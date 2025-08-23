@@ -1,82 +1,167 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/stock_data.dart';
 import '../widgets/stock_table.dart';
+import '../constants/app_theme.dart';
+import '../provider/auth_provider.dart';
+import '../services/screener_service.dart';
+import '../config.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'saved_table_detail_screen.dart';
 
 class SavedTablesScreen extends StatefulWidget {
-  final List<List<StockData>> savedTables;
-
-  const SavedTablesScreen({super.key, required this.savedTables});
+  const SavedTablesScreen({super.key});
 
   @override
   State<SavedTablesScreen> createState() => _SavedTablesScreenState();
 }
 
 class _SavedTablesScreenState extends State<SavedTablesScreen> {
-  late List<String> tableNames;
+  void openTableDetail(Map<String, dynamic> table) async {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SavedTableDetailScreen(table: table),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> savedTables = [];
+  bool isLoading = true;
+  int? openedTableIndex;
+  List<StockData>? openedTableStocks;
+  bool isTableLoading = false;
 
   @override
   void initState() {
     super.initState();
-    tableNames = List.generate(
-      widget.savedTables.length,
-      (i) => 'Table ${i + 1}',
-    );
+    fetchSavedTables();
   }
 
-  @override
-  void didUpdateWidget(covariant SavedTablesScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.savedTables.length != widget.savedTables.length) {
-      tableNames = List.generate(
-        widget.savedTables.length,
-        (i) => 'Table ${i + 1}',
+  Future<void> fetchSavedTables() async {
+    setState(() => isLoading = true);
+    try {
+      final url = Uri.parse('$baseUrl/api/v1/screen/get-all');
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
       );
+      final token = authProvider.idToken ?? '';
+      await Future.delayed(
+        const Duration(milliseconds: 300),
+      ); // Optional: simulate network delay
+      final res = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (res.statusCode == 200) {
+        final data = res.body;
+        final List<dynamic> jsonList = jsonDecode(data);
+        savedTables = List<Map<String, dynamic>>.from(jsonList);
+      } else {
+        print('Failed to fetch tables: ${res.statusCode} ${res.body}');
+      }
+    } catch (e) {
+      print('Error fetching saved tables: $e');
+      savedTables = [];
     }
+    setState(() => isLoading = false);
+  }
+
+  Future<void> openTable(int index) async {
+    setState(() {
+      openedTableIndex = index;
+      isTableLoading = true;
+      openedTableStocks = null;
+    });
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      final token = authProvider.idToken ?? '';
+      final screenerService = ScreenerService(
+        screenerUrl: '$baseUrl/api/v1/stocks/screen',
+        token: token,
+      );
+      final query = savedTables[index]['screen_query'] as String;
+      final List<Map<String, dynamic>> stockDataList = await screenerService
+          .fetchStockData(query: query);
+      openedTableStocks = stockDataList
+          .map((e) => StockData.fromJson(e))
+          .toList();
+    } catch (e) {
+      print('Error fetching table stocks: $e');
+      openedTableStocks = [];
+    }
+    setState(() => isTableLoading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.blueGrey[800],
-        title: const Text(
-          "📂 Saved Tables",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-        ),
-      ),
-      body: widget.savedTables.isEmpty
-          ? const Center(
+      backgroundColor: AppColors.darkBackground,
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : savedTables.isEmpty
+          ? Center(
               child: Text(
                 "No saved tables yet.",
-                style: TextStyle(color: Colors.white, fontSize: 16),
+                style: AppTextStyles.bodyLarge,
               ),
             )
           : ListView.builder(
-              itemCount: widget.savedTables.length,
+              itemCount: savedTables.length,
               itemBuilder: (context, index) {
+                final table = savedTables[index];
                 return Card(
-                  margin: const EdgeInsets.all(12),
-                  elevation: 4,
-                  color: Colors.blueGrey[800],
+                  margin: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    0,
+                  ),
+                  elevation: 0,
+                  color: AppColors.cardBackground,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppBorderRadius.lg),
+                    side: const BorderSide(
+                      color: AppColors.borderColor,
+                      width: 1,
+                    ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        EditableTableTitle(
-                          initialName: tableNames[index],
-                          onNameChanged: (newName) {
-                            setState(() {
-                              tableNames[index] = newName;
-                            });
-                          },
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                table['title'] ?? '',
+                                style: AppTextStyles.heading2,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                table['description'] ?? '',
+                                style: AppTextStyles.bodyMedium,
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        StockTable(stocks: widget.savedTables[index]),
+                        ElevatedButton.icon(
+                          onPressed: () => openTableDetail(table),
+                          icon: const Icon(Icons.table_chart),
+                          label: const Text('Open Table'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: AppColors.darkBackground,
+                          ),
+                        ),
                       ],
                     ),
                   ),

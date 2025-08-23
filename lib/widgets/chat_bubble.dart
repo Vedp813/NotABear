@@ -14,7 +14,7 @@ class ChatBubble extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isUser ? Colors.blueAccent : Colors.grey[300],
+          color: isUser ? Color(0xFF00D4AA) : Colors.grey[300],
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(

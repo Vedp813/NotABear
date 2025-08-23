@@ -15,14 +15,24 @@ class StockData {
     required this.roe,
   });
 
+  static double _parseDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is String) {
+      return double.tryParse(value) ?? 0.0;
+    }
+    return 0.0;
+  }
+
   factory StockData.fromJson(Map<String, dynamic> json) {
     return StockData(
       name: json['name'] ?? '',
       ticker: json['ticker'] ?? '',
-      price: (json['current_price'] ?? 0).toDouble(),
-      marketCap: (json['market_capitalization'] ?? 0).toDouble(),
-      peRatio: (json['price_to_earning'] ?? 0).toDouble(),
-      roe: (json['return_on_equity'] ?? 0).toDouble(),
+      price: _parseDouble(json['current_price']),
+      marketCap: _parseDouble(json['market_capitalization']),
+      peRatio: _parseDouble(json['price_to_earning']),
+      roe: _parseDouble(json['return_on_equity']),
     );
   }
 }

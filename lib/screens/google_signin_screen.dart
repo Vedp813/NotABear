@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import "../provider/auth_provider.dart";
 import '../screens/home_screen.dart';
+import "../config.dart";
 
 class GoogleSignInScreen extends StatefulWidget {
   const GoogleSignInScreen({super.key});
@@ -45,10 +46,11 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         idToken: token ?? '',
         email: userCredential.user?.email,
         displayName: userCredential.user?.displayName,
+        photoUrl: userCredential.user?.photoURL,
       );
 
       final response = await http.post(
-        Uri.parse("http://127.0.0.1:8000/api/v1/auth/login"),
+        Uri.parse("$baseUrl/api/v1/auth/login"),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer $token",

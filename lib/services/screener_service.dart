@@ -3,6 +3,32 @@ import 'package:http/http.dart' as http;
 
 /// A service class to interact with the Stock Screener API.
 class ScreenerService {
+  /// Save table to backend with title, description, and query
+  Future<bool> saveTable({
+    required String title,
+    required String description,
+    required String screenQuery,
+    required List<String> columns,
+    required String uid,
+  }) async {
+    final url = Uri.parse('$screenerUrl/api/v1/screen/save');
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'title': title,
+        'description': description,
+        'screen_query': screenQuery,
+        'columns': columns,
+        'uid': uid,
+      }),
+    );
+    return response.statusCode == 200;
+  }
+
   final String screenerUrl;
   final String token;
 
@@ -13,6 +39,8 @@ class ScreenerService {
     required String query,
   }) async {
     final url = Uri.parse(screenerUrl);
+    print('ScreenerService: POST $screenerUrl');
+    print('ScreenerService: Authorization header => Bearer $token');
 
     final response = await http.post(
       url,

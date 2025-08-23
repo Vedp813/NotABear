@@ -20,6 +20,7 @@ class ChatService {
     required Function(String partialMessage, bool isNewMessage) onStreamUpdate,
   }) async {
     print('ChatService: Sending prompt "$prompt" to $llmUrl');
+    print('ChatService: Authorization header => Bearer $token');
 
     final request = http.Request('POST', Uri.parse(llmUrl))
       ..headers.addAll({
@@ -85,6 +86,7 @@ class ChatService {
   /// Call Screener API with query
   Future<List<dynamic>> fetchScreenResults(String query) async {
     print('ChatService: Fetching stock results for query "$query"');
+    print('ChatService: Authorization header => Bearer $token');
 
     final response = await http.post(
       Uri.parse(screenerUrl),

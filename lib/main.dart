@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import "provider/auth_provider.dart";
 import '../screens/home_screen.dart';
+import 'constants/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,8 +38,9 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Stock Screener Chat',
-      theme: ThemeData(primaryColor: Colors.white),
+      title: 'Stock Screener',
+      theme: createAppTheme(),
+      debugShowCheckedModeBanner: false,
       home: Consumer<AuthProviderSignIn>(
         builder: (context, auth, _) {
           // If token exists, user is logged in
