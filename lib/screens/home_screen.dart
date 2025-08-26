@@ -1,4 +1,4 @@
-import 'dart:convert';
+// import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -6,16 +6,15 @@ import '../widgets/chat_bubble.dart';
 import '../widgets/chat_card.dart';
 import '../widgets/stock_table_card.dart';
 import '../widgets/profile_menu.dart';
-import '../widgets/message_input.dart';
-import '../widgets/stock_table.dart';
 import '../models/chat_message.dart';
 import '../models/stock_data.dart';
-import 'saved_tables_screens.dart';
 import '../provider/auth_provider.dart';
 import '../services/chat_service.dart';
 import '../services/screener_service.dart';
 import '../constants/app_theme.dart';
 import '../config.dart';
+import '../screens/google_signin_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -25,6 +24,70 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  void _sendQuery() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _isLoadingStocks = true;
+    });
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      String? token = authProvider.idToken;
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
+        }
+        return;
+      }
+      final chatService = ChatService(
+        llmUrl: '$baseUrl/api/v1/llm/response',
+        screenerUrl: '$baseUrl/api/v1/stocks/screen',
+        token: token!,
+      );
+      final Map<String, dynamic> streamResult = await chatService
+          .sendPromptStreamed(
+            text,
+            onStreamUpdate:
+                (partialMessage, isNewMessage) async {}, // No chat update
+          );
+      if (streamResult['action_type'] == 'screen_stock') {
+        final String query = streamResult['query'];
+        lastScreenQuery = query;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('last_screen_query', query);
+        final screenerService = ScreenerService(
+          screenerUrl: '$baseUrl/api/v1/stocks/screen',
+          token: token,
+        );
+        final List<Map<String, dynamic>> stockDataList = await screenerService
+            .fetchStockData(query: query);
+        setState(() {
+          currentTable = stockDataList
+              .map((e) => StockData.fromJson(e))
+              .toList();
+        });
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error fetching stock data: $e')));
+    } finally {
+      setState(() {
+        _isLoadingStocks = false;
+      });
+    }
+  }
+
+  Widget _buildSavedTablesTab() {
+    return Container();
+  }
+
   final List<ChatMessage> _messages = [];
   final TextEditingController _controller = TextEditingController();
   final ScrollController _chatScrollController = ScrollController();
@@ -46,13 +109,61 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _isStreaming = false;
   bool _isLoadingStocks = false;
+  bool _isChatMode = true;
 
   @override
   void initState() {
     super.initState();
-    _messages.add(
-      ChatMessage(text: "Hello, how can I help you?", isUser: false),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
+        }
+        return;
+      }
+      // Restore last query from shared_preferences
+      final prefs = await SharedPreferences.getInstance();
+      final cachedQuery = prefs.getString('last_screen_query');
+      setState(() {
+        lastScreenQuery = cachedQuery;
+        _messages.add(
+          ChatMessage(text: "Hello, how can I help you?", isUser: false),
+        );
+      });
+      // If there is a cached query, fetch and show the table
+      if (cachedQuery != null && cachedQuery.isNotEmpty) {
+        setState(() => _isLoadingStocks = true);
+        final token = authProvider.idToken;
+        if (token != null && token.isNotEmpty) {
+          final screenerService = ScreenerService(
+            screenerUrl: '$baseUrl/api/v1/stocks/screen',
+            token: token,
+          );
+          try {
+            final List<Map<String, dynamic>> stockDataList =
+                await screenerService.fetchStockData(query: cachedQuery);
+            setState(() {
+              currentTable = stockDataList
+                  .map((e) => StockData.fromJson(e))
+                  .toList();
+            });
+          } catch (e) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error fetching stock data: $e')),
+            );
+          } finally {
+            setState(() => _isLoadingStocks = false);
+          }
+        }
+      }
+    });
   }
 
   @override
@@ -83,7 +194,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _messages.add(ChatMessage(text: text, isUser: true));
       _isStreaming = true;
     });
-    _controller.clear();
     _scrollToBottom();
 
     try {
@@ -91,20 +201,23 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
         listen: false,
       );
-      final token = authProvider.idToken;
+      String? token = authProvider.idToken;
 
-      if (token == null || token.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("No auth token found. Please log in.")),
-        );
-        setState(() => _isStreaming = false);
+      // Check if token is expired and try to refresh
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
+        }
         return;
       }
 
       final chatService = ChatService(
         llmUrl: '$baseUrl/api/v1/llm/response',
         screenerUrl: '$baseUrl/api/v1/stocks/screen',
-        token: token,
+        token: token!,
       );
 
       int lastStreamedLength = 0;
@@ -130,6 +243,9 @@ class _HomeScreenState extends State<HomeScreen> {
         if (streamResult['action_type'] == 'screen_stock') {
           final String query = streamResult['query'];
           lastScreenQuery = query;
+          // Persist lastScreenQuery
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('last_screen_query', query);
           setState(() => _isLoadingStocks = true);
 
           final screenerService = ScreenerService(
@@ -168,14 +284,28 @@ class _HomeScreenState extends State<HomeScreen> {
   void _saveTable() {
     if (currentTable.isEmpty || lastScreenQuery == null) return;
     final TextEditingController titleController = TextEditingController();
+    final TextEditingController descController = TextEditingController();
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
           title: const Text('Save Table'),
-          content: TextField(
-            controller: titleController,
-            decoration: const InputDecoration(hintText: 'Enter table title'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(hintText: 'Enter table name'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descController,
+                decoration: const InputDecoration(
+                  hintText: 'Enter description',
+                ),
+                maxLines: 2,
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -185,7 +315,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton(
               onPressed: () async {
                 final title = titleController.text.trim();
-                if (title.isEmpty) return;
+                final desc = descController.text.trim();
+                if (title.isEmpty || desc.isEmpty) return;
                 Navigator.pop(context);
                 final authProvider = Provider.of<AuthProviderSignIn>(
                   context,
@@ -209,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
                 final success = await screenerService.saveTable(
                   title: title,
-                  description: 'Saved table: $title',
+                  description: desc,
                   screenQuery: lastScreenQuery!,
                   columns: selectedColumns,
                   uid: uid,
@@ -546,34 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildExploreTab() {
-    final isMobile = MediaQuery.of(context).size.width < 600;
-
-    if (isMobile) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          children: [
-            ChatCard(
-              messages: _messages,
-              controller: _controller,
-              chatScrollController: _chatScrollController,
-              isStreaming: _isStreaming,
-              onSend: _sendMessage,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            StockTableCard(
-              currentTable: currentTable,
-              selectedColumns: selectedColumns,
-              isLoadingStocks: _isLoadingStocks,
-              onEditColumns: _editColumns,
-              onSaveTable: _saveTable,
-            ),
-          ],
-        ),
-      );
-    }
-
-    // Desktop layout with chat on right and stock table on left
+    // Desktop layout
     return Container(
       color: AppColors.darkBackground,
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -583,7 +687,28 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             flex: 3,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (lastScreenQuery != null && lastScreenQuery!.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 12,
+                    ),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[800],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Query: ${lastScreenQuery!}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: StockTableCard(
                     currentTable: currentTable,
@@ -599,104 +724,6 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: AppSpacing.md),
           Expanded(
             flex: 2,
-            child: ChatCard(
-              messages: _messages,
-              controller: _controller,
-              chatScrollController: _chatScrollController,
-              isStreaming: _isStreaming,
-              onSend: _sendMessage,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSavedTablesTab() {
-    return Container(
-      color: AppColors.darkBackground,
-      child: SavedTablesScreen(),
-    );
-  }
-
-  Widget _buildChatTab() {
-    final isMobile = MediaQuery.of(context).size.width < 600;
-
-    final chatList = ListView.builder(
-      controller: _chatScrollController,
-      padding: const EdgeInsets.all(12),
-      itemCount: _messages.length + (_isStreaming ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (_isStreaming && index == _messages.length) {
-          return const ChatBubble(message: "Typing...", isUser: false);
-        }
-        final msg = _messages[index];
-        return ChatBubble(message: msg.text, isUser: msg.isUser);
-      },
-    );
-
-    if (isMobile) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: Text(
-                      "Chat",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  SizedBox(height: 300, child: chatList),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: RawKeyboardListener(
-                      focusNode: FocusNode(),
-                      onKey: (event) {
-                        if (event.isKeyPressed(LogicalKeyboardKey.enter) &&
-                            !event.isShiftPressed &&
-                            event.runtimeType.toString() == 'RawKeyDownEvent') {
-                          _sendMessage();
-                        }
-                      },
-                      child: MessageInput(
-                        controller: _controller,
-                        onSend: _sendMessage,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            _buildStockSection(),
-          ],
-        ),
-      );
-    }
-
-    // Desktop / wide screen layout
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(flex: 3, child: _buildStockSection()),
-          const SizedBox(width: 16),
-          Expanded(
-            flex: 2,
             child: Card(
               elevation: 4,
               shape: RoundedRectangleBorder(
@@ -704,259 +731,149 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Column(
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.all(12.0),
-                    child: Text(
-                      "Chat",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Expanded(child: chatList),
-                  const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(12.0),
-                    child: RawKeyboardListener(
-                      focusNode: FocusNode(),
-                      onKey: (event) {
-                        if (event.isKeyPressed(LogicalKeyboardKey.enter) &&
-                            !event.isShiftPressed &&
-                            event.runtimeType.toString() == 'RawKeyDownEvent') {
-                          _sendMessage();
-                        }
-                      },
-                      child: MessageInput(
-                        controller: _controller,
-                        onSend: _sendMessage,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQueryBuilderCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppBorderRadius.lg),
-        border: Border.all(color: AppColors.borderColor),
-      ),
-      child: Column(
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppColors.borderColor)),
-            ),
-            child: const Row(
-              children: [Text('Query Builder', style: AppTextStyles.heading3)],
-            ),
-          ),
-
-          // Content
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceColor,
-                      borderRadius: BorderRadius.circular(AppBorderRadius.md),
-                    ),
-                    child: const Text(
-                      'Market_Capitalization >500 AND\nPrice_to_Earning < Industry_PE AND\nChange_in_promoter_holding >= 0 AND\nChange_in_FII_holding +\nChange_in_DII_holding >= 0 AND\nPledged_percentage <= 5 AND\nPrice_to_Earning <= 25',
-                      style: AppTextStyles.bodySmall,
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        // Simulate query execution
-                        _sendMessage();
-                      },
-                      child: const Text('Run Query'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildChatPanel() {
-    return Column(
-      children: [
-        // Header
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.borderColor)),
-          ),
-          child: Row(
-            children: [
-              const Text('Chat', style: AppTextStyles.heading3),
-              const Spacer(),
-            ],
-          ),
-        ),
-
-        // Chat messages
-        Expanded(
-          child: ListView.builder(
-            controller: _chatScrollController,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount: _messages.length + (_isStreaming ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (_isStreaming && index == _messages.length) {
-                return const ChatBubble(message: "Typing...", isUser: false);
-              }
-              final msg = _messages[index];
-              return ChatBubble(message: msg.text, isUser: msg.isUser);
-            },
-          ),
-        ),
-
-        // Input area
-        Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.borderColor)),
-          ),
-          child: MessageInput(controller: _controller, onSend: _sendMessage),
-        ),
-      ],
-    );
-  }
-
-  /// Stock Table Section
-  Widget _buildStockSection() {
-    if (_isLoadingStocks) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header with title and controls
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.blueGrey[50],
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(12),
-                topRight: Radius.circular(12),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.table_chart, color: Colors.blueGrey[700]),
-                const SizedBox(width: 8),
-                Text(
-                  'Stock Screener Results',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blueGrey[800],
-                  ),
-                ),
-                const Spacer(),
-                if (currentTable.isNotEmpty) ...[
-                  Text(
-                    '${currentTable.length} stocks • ${selectedColumns.length} columns',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
-                  ),
-                  const SizedBox(width: 16),
-                  OutlinedButton.icon(
-                    onPressed: _editColumns,
-                    icon: const Icon(Icons.view_column, size: 18),
-                    label: const Text('Edit Columns'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.blueGrey[700],
-                      side: BorderSide(color: Colors.blueGrey.shade300),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                ElevatedButton.icon(
-                  onPressed: currentTable.isEmpty ? null : _saveTable,
-                  icon: const Icon(Icons.save, size: 18),
-                  label: const Text("Save"),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blueGrey[700],
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Content area
-          Expanded(
-            child: currentTable.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Icon(
-                          Icons.analytics_outlined,
-                          size: 64,
-                          color: Colors.grey[400],
-                        ),
-                        const SizedBox(height: 16),
                         Text(
-                          "No stock data to display",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.grey[600],
+                          _isChatMode ? 'Chat Assistant' : 'Query Execution',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          "Ask a question in the chat to screen stocks",
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[500],
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _isChatMode = !_isChatMode;
+                            });
+                          },
+                          child: Text(
+                            _isChatMode ? 'Switch to Query' : 'Switch to Chat',
+                          ),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.accent,
                           ),
                         ),
                       ],
                     ),
-                  )
-                : Container(
-                    padding: const EdgeInsets.all(8),
-                    child: StockTable(
-                      stocks: currentTable,
-                      selectedColumns: selectedColumns,
-                    ),
                   ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: _isChatMode
+                        ? Column(
+                            children: [
+                              Expanded(
+                                child: ListView.builder(
+                                  controller: _chatScrollController,
+                                  padding: const EdgeInsets.all(12),
+                                  itemCount:
+                                      _messages.length + (_isStreaming ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (_isStreaming &&
+                                        index == _messages.length) {
+                                      return const ChatBubble(
+                                        message: "Typing...",
+                                        isUser: false,
+                                      );
+                                    }
+                                    final msg = _messages[index];
+                                    return ChatBubble(
+                                      message: msg.text,
+                                      isUser: msg.isUser,
+                                    );
+                                  },
+                                ),
+                              ),
+                              const Divider(height: 1),
+                              Padding(
+                                padding: const EdgeInsets.all(12.0),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _controller,
+                                        decoration: const InputDecoration(
+                                          hintText: 'Type your message...',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        onSubmitted: (_) {
+                                          _sendMessage();
+                                          setState(() {
+                                            _controller.clear();
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    ElevatedButton(
+                                      onPressed: _isStreaming
+                                          ? null
+                                          : () {
+                                              _sendMessage();
+                                              setState(() {
+                                                _controller.clear();
+                                              });
+                                            },
+                                      child: _isStreaming
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Text('Send'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _controller,
+                                    decoration: const InputDecoration(
+                                      hintText: 'Enter your query...',
+                                      border: OutlineInputBorder(),
+                                    ),
+                                    onSubmitted: (_) => _sendQuery(),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  onPressed: _isLoadingStocks
+                                      ? null
+                                      : _sendQuery,
+                                  child: _isLoadingStocks
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Text('Send'),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
+  // ...existing code...
   void _editColumns() async {
     final allColumns = <String>[
       'S.No.',
@@ -975,121 +892,50 @@ class _HomeScreenState extends State<HomeScreen> {
       'Avg PAT 10Yrs Rs.Cr.',
       'Avg Div Payout 3Yrs %',
     ];
-
     final Set<String> tempSelected = Set<String>.from(selectedColumns);
-
     await showDialog<void>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: Row(
-            children: [
-              Icon(Icons.view_column, color: Colors.blueGrey[700]),
-              const SizedBox(width: 8),
-              const Text('Edit Table Columns'),
-            ],
-          ),
-          content: StatefulBuilder(
-            builder: (context, setStateDialog) {
-              return SizedBox(
-                width: 450,
-                height: 400,
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: Colors.blue.shade700,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Select up to 8 columns to display',
-                            style: TextStyle(
-                              color: Colors.blue.shade700,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${tempSelected.length}/8',
-                            style: TextStyle(
-                              color: Colors.blue.shade700,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: ListView(
-                        children: allColumns.map((column) {
-                          final isSelected = tempSelected.contains(column);
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 2),
-                            elevation: isSelected ? 2 : 0,
-                            color: isSelected ? Colors.blueGrey.shade50 : null,
-                            child: CheckboxListTile(
-                              title: Text(
-                                column,
-                                style: TextStyle(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                ),
-                              ),
-                              value: isSelected,
-                              onChanged: (checked) {
-                                setStateDialog(() {
-                                  if (checked == true) {
-                                    if (tempSelected.length < 8) {
-                                      tempSelected.add(column);
-                                    }
-                                  } else {
-                                    tempSelected.remove(column);
-                                  }
-                                });
-                              },
-                              activeColor: Colors.blueGrey[700],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+          title: const Text('Edit Table Columns'),
+          content: SizedBox(
+            width: 400,
+            height: 400,
+            child: ListView(
+              children: allColumns.map((column) {
+                final isSelected = tempSelected.contains(column);
+                return CheckboxListTile(
+                  title: Text(column),
+                  value: isSelected,
+                  onChanged: (checked) {
+                    if (checked == true) {
+                      if (tempSelected.length < allColumns.length) {
+                        tempSelected.add(column);
+                      }
+                    } else {
+                      tempSelected.remove(column);
+                    }
+                    (context as Element).markNeedsBuild();
+                  },
+                );
+              }).toList(),
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
-            FilledButton.icon(
+            ElevatedButton(
               onPressed: () {
-                final List<String> newColumns = tempSelected.toList();
-                // Maintain order based on allColumns list
-                newColumns.sort(
-                  (a, b) =>
-                      allColumns.indexOf(a).compareTo(allColumns.indexOf(b)),
-                );
-
                 setState(() {
-                  selectedColumns = newColumns;
+                  selectedColumns = allColumns
+                      .where((col) => tempSelected.contains(col))
+                      .toList();
                 });
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.check),
-              label: const Text('Apply'),
+              child: const Text('Apply'),
             ),
           ],
         );

@@ -24,9 +24,11 @@ void main() async {
   } else {
     await Firebase.initializeApp(); // Use native config for Android/iOS
   }
+  final authProvider = AuthProviderSignIn();
+  await authProvider.restoreFromCache();
   runApp(
     MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => AuthProviderSignIn())],
+      providers: [ChangeNotifierProvider(create: (_) => authProvider)],
       child: const MyApp(),
     ),
   );

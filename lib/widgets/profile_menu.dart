@@ -36,7 +36,7 @@ class ProfileMenu extends StatelessWidget {
 
     return PopupMenuButton<String>(
       tooltip: "User Menu",
-      offset: const Offset(0, 35), // Only move popup menu lower
+      offset: const Offset(0, 35),
       onSelected: (value) {
         if (value == 'logout') {
           onLogout();
