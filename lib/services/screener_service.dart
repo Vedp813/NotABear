@@ -10,22 +10,30 @@ class ScreenerService {
     required String screenQuery,
     required List<String> columns,
     required String uid,
+    required String timestamp,
   }) async {
     final url = Uri.parse('$screenerUrl/api/v1/screen/save');
+    final payload = {
+      'title': title,
+      'description': description,
+      'screen_query': screenQuery,
+      'columns': [],
+      'uid': uid,
+      'timestamp': timestamp,
+    };
     final response = await http.post(
       url,
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({
-        'title': title,
-        'description': description,
-        'screen_query': screenQuery,
-        'columns': columns,
-        'uid': uid,
-      }),
+      body: jsonEncode(payload),
     );
+    if (response.statusCode != 200) {
+      print(
+        'SaveTable error: status=${response.statusCode}, body=${response.body}',
+      );
+    }
     return response.statusCode == 200;
   }
 

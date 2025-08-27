@@ -1,72 +1,107 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
+import '../constants/app_theme.dart';
 
 class ProfileMenu extends StatelessWidget {
   final VoidCallback onLogout;
-  final VoidCallback onViewProfile;
 
-  const ProfileMenu({
-    super.key,
-    required this.onLogout,
-    required this.onViewProfile,
-  });
+  const ProfileMenu({super.key, required this.onLogout});
 
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProviderSignIn>();
+    final String fullName = authProvider.displayName ?? 'User';
+    final String firstName = fullName.split(' ').first;
+    final String email = authProvider.email ?? 'No email';
+    // TODO: Replace with actual credits value from provider
+    final int credits = 99979; // Hardcoded for now
 
-    // Get first name from display name
-    String getFirstName() {
-      final displayName = authProvider.displayName;
-      if (displayName == null || displayName.isEmpty) return 'User';
-      return displayName.split(' ').first;
-    }
-
-    // Get initials for avatar
-    String getInitials() {
-      final displayName = authProvider.displayName;
-      if (displayName == null || displayName.isEmpty) return 'U';
-      final names = displayName.split(' ');
-      if (names.length >= 2) {
-        return '${names.first[0]}${names.last[0]}'.toUpperCase();
-      }
-      return names.first[0].toUpperCase();
-    }
-
-    return PopupMenuButton<String>(
-      tooltip: "User Menu",
-      offset: const Offset(0, 35),
-      onSelected: (value) {
-        if (value == 'logout') {
-          onLogout();
-        } else if (value == 'profile') {
-          onViewProfile();
-        }
-      },
+    return PopupMenuButton<int>(
+      tooltip: 'User Menu',
+      offset: const Offset(0, 40),
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'profile',
-          child: Row(
+        PopupMenuItem<int>(
+          enabled: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.account_circle, color: Colors.blueGrey[600]),
-              const SizedBox(width: 8),
-              const Text('View Profile'),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.white,
+                    backgroundImage: authProvider.photoUrl != null
+                        ? NetworkImage(authProvider.photoUrl!)
+                        : null,
+                    child: authProvider.photoUrl == null
+                        ? Text(
+                            fullName.isNotEmpty
+                                ? fullName[0].toUpperCase()
+                                : 'U',
+                            style: TextStyle(
+                              color: Colors.blueGrey[800],
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fullName,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          email,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Credits: $credits',
+                          style: const TextStyle(
+                            color: AppColors.accent,
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
         const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'logout',
+        PopupMenuItem<int>(
+          value: 1,
           child: Row(
             children: [
-              Icon(Icons.logout, color: Colors.red[600]),
+              const Icon(Icons.logout, color: Colors.red),
               const SizedBox(width: 8),
-              Text('Sign Out', style: TextStyle(color: Colors.red[600])),
+              const Text('Sign Out', style: TextStyle(color: Colors.red)),
             ],
           ),
         ),
       ],
+      onSelected: (value) {
+        if (value == 1) {
+          onLogout();
+        }
+      },
       child: Row(
         children: [
           CircleAvatar(
@@ -77,7 +112,7 @@ class ProfileMenu extends StatelessWidget {
                 : null,
             child: authProvider.photoUrl == null
                 ? Text(
-                    getInitials(),
+                    firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
                     style: TextStyle(
                       color: Colors.blueGrey[800],
                       fontWeight: FontWeight.bold,
@@ -87,19 +122,13 @@ class ProfileMenu extends StatelessWidget {
                 : null,
           ),
           const SizedBox(width: 8),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final screenWidth = MediaQuery.of(context).size.width;
-              return screenWidth < 600
-                  ? const SizedBox.shrink()
-                  : Text(
-                      'Hi, ${getFirstName()}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    );
-            },
+          Text(
+            firstName,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
+              fontSize: 16,
+            ),
           ),
           const Icon(Icons.arrow_drop_down, color: Colors.white),
         ],

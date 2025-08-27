@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../widgets/chat_bubble.dart';
-import '../widgets/chat_card.dart';
 import '../widgets/stock_table_card.dart';
-import '../widgets/profile_menu.dart';
 import '../models/chat_message.dart';
 import '../models/stock_data.dart';
 import '../provider/auth_provider.dart';
@@ -15,6 +13,7 @@ import '../constants/app_theme.dart';
 import '../config.dart';
 import '../screens/google_signin_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/top_nav_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -338,12 +337,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   screenerUrl: baseUrl,
                   token: token,
                 );
+                final timestamp_curr = DateTime.now().toIso8601String();
                 final success = await screenerService.saveTable(
                   title: title,
                   description: desc,
                   screenQuery: lastScreenQuery!,
-                  columns: selectedColumns,
+                  columns: [],
                   uid: uid,
+                  timestamp: timestamp_curr,
                 );
                 if (success) {
                   ScaffoldMessenger.of(
@@ -363,316 +364,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _logout() async {
-    final authProvider = context.read<AuthProviderSignIn>();
-
-    // Show confirmation dialog
-    final bool? shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.logout, color: Colors.red[600]),
-            const SizedBox(width: 8),
-            const Text('Confirm Logout'),
-          ],
-        ),
-        content: const Text('Are you sure you want to sign out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
-            icon: const Icon(Icons.logout),
-            label: const Text('Sign Out'),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red[600]),
-          ),
-        ],
-      ),
-    );
-
-    if (shouldLogout == true) {
-      try {
-        await authProvider.signOut();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Successfully signed out'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error signing out: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
-  void _viewProfile() {
-    final authProvider = context.read<AuthProviderSignIn>();
-
-    showDialog(
-      context: context,
-      builder: (_) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Container(
-          width: 400,
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Profile Header
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: Colors.blueGrey[100],
-                  borderRadius: BorderRadius.circular(40),
-                  border: Border.all(color: Colors.blueGrey.shade200, width: 2),
-                ),
-                child: authProvider.photoUrl != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(38),
-                        child: Image.network(
-                          authProvider.photoUrl!,
-                          width: 76,
-                          height: 76,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Icon(
-                              Icons.person,
-                              size: 40,
-                              color: Colors.blueGrey[600],
-                            );
-                          },
-                        ),
-                      )
-                    : Icon(Icons.person, size: 40, color: Colors.blueGrey[600]),
-              ),
-              const SizedBox(height: 16),
-
-              // User Name
-              Text(
-                authProvider.displayName ?? 'User',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // User Email
-              if (authProvider.email != null)
-                Text(
-                  authProvider.email!,
-                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                ),
-
-              const SizedBox(height: 24),
-              const Divider(),
-              const SizedBox(height: 16),
-
-              // Profile Options
-              _buildProfileOption(
-                icon: Icons.account_circle,
-                title: 'Account Settings',
-                subtitle: 'Manage your account preferences',
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Account settings coming soon!'),
-                    ),
-                  );
-                },
-              ),
-
-              _buildProfileOption(
-                icon: Icons.security,
-                title: 'Privacy & Security',
-                subtitle: 'Control your privacy settings',
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Privacy settings coming soon!'),
-                    ),
-                  );
-                },
-              ),
-
-              _buildProfileOption(
-                icon: Icons.help_outline,
-                title: 'Help & Support',
-                subtitle: 'Get help and contact support',
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Help & support coming soon!'),
-                    ),
-                  );
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Action Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        _logout();
-                      },
-                      icon: const Icon(Icons.logout),
-                      label: const Text('Sign Out'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red[600],
-                        side: BorderSide(color: Colors.red.shade300),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Close'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileOption({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: Colors.blueGrey[50],
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, color: Colors.blueGrey[600]),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right, color: Colors.grey[400]),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: AppColors.darkBackground,
-        appBar: AppBar(
-          backgroundColor: AppColors.cardBackground,
-          elevation: 0,
-          title: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppBorderRadius.md),
-                ),
-                child: const Icon(
-                  Icons.show_chart,
-                  color: AppColors.darkBackground,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              const Text("Stock Screener", style: AppTextStyles.heading2),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: 16.0,
-                ), // Move profile menu lower
-                child: ProfileMenu(
-                  onLogout: _logout,
-                  onViewProfile: _viewProfile,
-                ),
-              ),
-            ],
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(80),
-            child: Container(
-              decoration: const BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: AppColors.borderColor, width: 1),
-                ),
-              ),
-              child: TabBar(
-                labelColor: AppColors.accent,
-                unselectedLabelColor: AppColors.textSecondary,
-                indicatorColor: AppColors.accent,
-                indicatorWeight: 2,
-                labelStyle: AppTextStyles.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                unselectedLabelStyle: AppTextStyles.bodyMedium,
-                tabs: const [
-                  Tab(icon: Icon(Icons.search, size: 20), text: "Explore"),
-                  Tab(
-                    icon: Icon(Icons.folder_outlined, size: 20),
-                    text: "Saved Tables",
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        body: TabBarView(
-          children: [_buildExploreTab(), _buildSavedTablesTab()],
-        ),
-      ),
+    return Scaffold(
+      backgroundColor: AppColors.darkBackground,
+      body: _buildExploreTab(),
     );
   }
 
