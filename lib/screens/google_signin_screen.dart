@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import "../provider/auth_provider.dart";
 import '../screens/home_screen.dart';
+import '../widgets/main_layout.dart';
 import "../config.dart";
+import 'dart:convert';
 
 class GoogleSignInScreen extends StatefulWidget {
   const GoogleSignInScreen({super.key});
@@ -20,6 +22,15 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
 
   static const String _clientId =
       '523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com';
+
+  // Helper to parse backend user info JSON
+  Map<String, dynamic> userInfoFromResponse(String body) {
+    try {
+      return body.isNotEmpty ? Map<String, dynamic>.from(jsonDecode(body)) : {};
+    } catch (_) {
+      return {};
+    }
+  }
 
   Future<void> signInWithGoogle() async {
     try {
@@ -40,15 +51,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       );
       final token = await userCredential.user?.getIdToken();
 
-      // Set user token and info in provider
-      final authProvider = context.read<AuthProviderSignIn>();
-      authProvider.setUser(
-        idToken: token ?? '',
-        email: userCredential.user?.email,
-        displayName: userCredential.user?.displayName,
-        photoUrl: userCredential.user?.photoURL,
-      );
-
+      // Parse backend response for credits
       final response = await http.post(
         Uri.parse("$baseUrl/api/v1/auth/login"),
         headers: {
@@ -57,16 +60,41 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         },
       );
 
+      int credits = 0;
+      Map<String, dynamic>? userInfo;
       if (response.statusCode == 200) {
-        // Navigate to HomePage after successful login
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-        );
-      } else {
-        // Handle backend error if needed
-        print('Backend login failed: ${response.body}');
+        userInfo = response.body.isNotEmpty
+            ? userInfoFromResponse(response.body)
+            : null;
+        if (userInfo != null && userInfo['credits'] != null) {
+          credits = userInfo['credits'] is int
+              ? userInfo['credits']
+              : int.tryParse(userInfo['credits'].toString()) ?? 0;
+        }
       }
+      // Set user token, info, and credits in provider
+      final authProvider = context.read<AuthProviderSignIn>();
+      authProvider.setUser(
+        idToken: token ?? '',
+        email: userCredential.user?.email,
+        displayName: userCredential.user?.displayName,
+        photoUrl: userCredential.user?.photoURL,
+        credits: credits,
+      );
+
+      if (userInfo != null && userInfo['preferred_columns'] != null) {
+        authProvider.setPreferredColumns(
+          List<String>.from(userInfo['preferred_columns']),
+        );
+      }
+      // Navigate to HomePage after successful login
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => MainLayout(child: const HomeScreen()),
+        ),
+      );
+      // ...existing code...
     } catch (e) {
       print("Sign-in failed: $e");
       setState(() => _backendResponse = "Error: $e");

@@ -3,6 +3,36 @@ import 'package:http/http.dart' as http;
 
 /// A service class to interact with the Stock Screener API.
 class ScreenerService {
+  /// Fetch paginated stock data from the screener API with the given query, page, and limit.
+  Future<Map<String, dynamic>> fetchStockDataPaginated({
+    required String query,
+    required int page,
+    required int limit,
+  }) async {
+    final url = Uri.parse(screenerUrl);
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'query': query, 'page': page, 'limit': limit}),
+    );
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      // Expecting {total, page, limit, data: [...]}
+      if (data is Map && data.containsKey('data')) {
+        return Map<String, dynamic>.from(data);
+      } else {
+        throw Exception('Unexpected response format: ${response.body}');
+      }
+    } else {
+      throw Exception(
+        'Failed to load stock data. Status code: ${response.statusCode}, body: ${response.body}',
+      );
+    }
+  }
+
   /// Save table to backend with title, description, and query
   Future<bool> saveTable({
     required String title,

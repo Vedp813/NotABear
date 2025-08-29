@@ -14,8 +14,7 @@ class ProfileMenu extends StatelessWidget {
     final String fullName = authProvider.displayName ?? 'User';
     final String firstName = fullName.split(' ').first;
     final String email = authProvider.email ?? 'No email';
-    // TODO: Replace with actual credits value from provider
-    final int credits = 99979; // Hardcoded for now
+    final int credits = authProvider.credits;
 
     return PopupMenuButton<int>(
       tooltip: 'User Menu',

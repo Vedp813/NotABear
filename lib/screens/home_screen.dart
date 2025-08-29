@@ -13,7 +13,7 @@ import '../constants/app_theme.dart';
 import '../config.dart';
 import '../screens/google_signin_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../widgets/top_nav_bar.dart';
+import '../widgets/edit_columns_dialog.dart'; // For kAllColumns
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,9 +23,118 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  void _sendQuery() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
+  final int _stocksPerPage = 14;
+
+  // Pagination state
+  int _currentPage = 1;
+  int _totalPages = 1;
+  int _totalStocks = 0;
+
+  // Smart pagination builder
+  List<Widget> _buildSmartPagination() {
+    List<Widget> widgets = [];
+    int total = _totalPages;
+    int current = _currentPage;
+    void addPage(int page) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: page == current
+                  ? AppColors.accent
+                  : AppColors.cardBackground,
+              foregroundColor: page == current
+                  ? Colors.white
+                  : AppColors.textPrimary,
+              minimumSize: const Size(36, 36),
+            ),
+            onPressed: !_isLoadingStocks && page != current
+                ? () => _fetchStocksForPage(page)
+                : null,
+            child: Text('$page'),
+          ),
+        ),
+      );
+    }
+
+    if (total <= 7) {
+      for (int i = 1; i <= total; i++) addPage(i);
+    } else {
+      addPage(1);
+      if (current > 4) {
+        widgets.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4),
+            child: Text('...', style: TextStyle(color: Colors.white70)),
+          ),
+        );
+      }
+      int start = current - 2;
+      int end = current + 2;
+      if (start < 2) start = 2;
+      if (end > total - 1) end = total - 1;
+      for (int i = start; i <= end; i++) addPage(i);
+      if (current < total - 3) {
+        widgets.add(
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4),
+            child: Text('...', style: TextStyle(color: Colors.white70)),
+          ),
+        );
+      }
+      addPage(total);
+    }
+    return widgets;
+  }
+
+  // Fetch stocks for a specific page
+  // Restore stubs for widget tree
+  // Remove static const List<String> ALL_COLUMNS from here
+
+  // Use backend keys for selectedColumns
+  List<String> selectedColumns = [
+    's_no', // Use a backend key for S.No. if you want to show serial number
+    'name',
+    'ticker',
+    'current_price',
+    'market_capitalization',
+    'price_to_earning',
+  ];
+
+  // Edit Columns dialog: never repeat columns, always rebuild dialogColumns from selection
+  void _editColumns() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => EditColumnsDialog(
+        allColumns: kAllColumns,
+        selectedColumns: selectedColumns,
+        onApply: (newSelected) {
+          setState(() {
+            selectedColumns = newSelected;
+          });
+        },
+      ),
+    );
+  }
+
+  void _sendQuery() {}
+
+  final List<ChatMessage> _messages = [];
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _chatScrollController = ScrollController();
+
+  List<List<StockData>> savedTables = [];
+  List<Map<String, dynamic>> currentTable = [];
+  String? lastScreenQuery;
+
+  bool _isStreaming = false;
+  bool _isLoadingStocks = false;
+  bool _isChatMode = true;
+
+  // Fetch stocks for a specific page
+  Future<void> _fetchStocksForPage(int page) async {
+    if (lastScreenQuery == null) return;
     setState(() {
       _isLoadingStocks = true;
     });
@@ -35,43 +144,21 @@ class _HomeScreenState extends State<HomeScreen> {
         listen: false,
       );
       String? token = authProvider.idToken;
-      if (authProvider.isTokenExpired) {
-        await authProvider.signOut();
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-          );
-        }
-        return;
-      }
-      final chatService = ChatService(
-        llmUrl: '$baseUrl/api/v1/llm/response',
+      final screenerService = ScreenerService(
         screenerUrl: '$baseUrl/api/v1/stocks/screen',
         token: token!,
       );
-      final Map<String, dynamic> streamResult = await chatService
-          .sendPromptStreamed(
-            text,
-            onStreamUpdate:
-                (partialMessage, isNewMessage) async {}, // No chat update
-          );
-      if (streamResult['action_type'] == 'screen_stock') {
-        final String query = streamResult['query'];
-        lastScreenQuery = query;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('last_screen_query', query);
-        final screenerService = ScreenerService(
-          screenerUrl: '$baseUrl/api/v1/stocks/screen',
-          token: token,
-        );
-        final List<Map<String, dynamic>> stockDataList = await screenerService
-            .fetchStockData(query: query);
-        setState(() {
-          currentTable = stockDataList
-              .map((e) => StockData.fromJson(e))
-              .toList();
-        });
-      }
+      final response = await screenerService.fetchStockDataPaginated(
+        query: lastScreenQuery!,
+        page: page,
+        limit: _stocksPerPage,
+      );
+      setState(() {
+        currentTable = List<Map<String, dynamic>>.from(response['data']);
+        _totalStocks = response['total'] ?? currentTable.length;
+        _totalPages = (_totalStocks / _stocksPerPage).ceil();
+        _currentPage = page;
+      });
     } catch (e) {
       ScaffoldMessenger.of(
         context,
@@ -82,33 +169,6 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
   }
-
-  Widget _buildSavedTablesTab() {
-    return Container();
-  }
-
-  final List<ChatMessage> _messages = [];
-  final TextEditingController _controller = TextEditingController();
-  final ScrollController _chatScrollController = ScrollController();
-
-  List<List<StockData>> savedTables = [];
-  List<String> savedTableNames = [];
-  List<StockData> currentTable = [];
-  String? lastScreenQuery;
-
-  // Default to 6 columns with better spacing
-  List<String> selectedColumns = [
-    'S.No.',
-    'Name',
-    'Ticker',
-    'Price',
-    'Market Cap',
-    'PE Ratio',
-  ];
-
-  bool _isStreaming = false;
-  bool _isLoadingStocks = false;
-  bool _isChatMode = true;
 
   @override
   void initState() {
@@ -127,6 +187,15 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return;
       }
+      // Always show topnav bar after login navigation
+      setState(() {});
+      // Set preferred columns if available
+      final preferredColumns = authProvider.preferredColumns;
+      if (preferredColumns != null && preferredColumns.isNotEmpty) {
+        setState(() {
+          selectedColumns = preferredColumns;
+        });
+      }
       // Restore last query from shared_preferences
       final prefs = await SharedPreferences.getInstance();
       final cachedQuery = prefs.getString('last_screen_query');
@@ -136,7 +205,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ChatMessage(text: "Hello, how can I help you?", isUser: false),
         );
       });
-      // If there is a cached query, fetch and show the table
+      // If there is a cached query, fetch and show the table with pagination
       if (cachedQuery != null && cachedQuery.isNotEmpty) {
         setState(() => _isLoadingStocks = true);
         final token = authProvider.idToken;
@@ -146,12 +215,15 @@ class _HomeScreenState extends State<HomeScreen> {
             token: token,
           );
           try {
-            final List<Map<String, dynamic>> stockDataList =
-                await screenerService.fetchStockData(query: cachedQuery);
+            final response = await screenerService.fetchStockDataPaginated(
+              query: cachedQuery,
+              page: _currentPage,
+              limit: _stocksPerPage,
+            );
             setState(() {
-              currentTable = stockDataList
-                  .map((e) => StockData.fromJson(e))
-                  .toList();
+              currentTable = List<Map<String, dynamic>>.from(response['data']);
+              _totalStocks = response['total'] ?? currentTable.length;
+              _totalPages = (_totalStocks / _stocksPerPage).ceil();
             });
           } catch (e) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -255,9 +327,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final List<Map<String, dynamic>> stockDataList = await screenerService
               .fetchStockData(query: query);
           setState(() {
-            currentTable = stockDataList
-                .map((e) => StockData.fromJson(e))
-                .toList();
+            currentTable = stockDataList;
           });
         }
       } catch (e) {
@@ -406,12 +476,66 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 Expanded(
-                  child: StockTableCard(
-                    currentTable: currentTable,
-                    selectedColumns: selectedColumns,
-                    isLoadingStocks: _isLoadingStocks,
-                    onEditColumns: _editColumns,
-                    onSaveTable: _saveTable,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: StockTableCard(
+                          currentTable: currentTable,
+                          selectedColumns: selectedColumns,
+                          allColumns: kAllColumns, // Pass all backend columns
+                          isLoadingStocks: _isLoadingStocks,
+                          onEditColumns: _editColumns,
+                          onSaveTable: _saveTable,
+                          stocksPerPage: _stocksPerPage,
+                          currentPage: _currentPage,
+                        ),
+                      ),
+                      if (_totalPages > 1)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              // Pagination controls (centered)
+                              Expanded(
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_left),
+                                      onPressed:
+                                          _currentPage > 1 && !_isLoadingStocks
+                                          ? () => _fetchStocksForPage(
+                                              _currentPage - 1,
+                                            )
+                                          : null,
+                                    ),
+                                    ..._buildSmartPagination(),
+                                    IconButton(
+                                      icon: const Icon(Icons.chevron_right),
+                                      onPressed:
+                                          _currentPage < _totalPages &&
+                                              !_isLoadingStocks
+                                          ? () => _fetchStocksForPage(
+                                              _currentPage + 1,
+                                            )
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              // Total stocks (right aligned)
+                              Text(
+                                'Total stocks: $_totalStocks',
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -566,76 +690,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  // ...existing code...
-  void _editColumns() async {
-    final allColumns = <String>[
-      'S.No.',
-      'Name',
-      'Ticker',
-      'Price',
-      'Market Cap',
-      'PE Ratio',
-      'ROE',
-      'Div Yld %',
-      'NP Qtr Rs.Cr.',
-      'Qtr Profit Var %',
-      'Sales Qtr Rs.Cr.',
-      'Qtr Sales Var %',
-      'ROCE %',
-      'Avg PAT 10Yrs Rs.Cr.',
-      'Avg Div Payout 3Yrs %',
-    ];
-    final Set<String> tempSelected = Set<String>.from(selectedColumns);
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Edit Table Columns'),
-          content: SizedBox(
-            width: 400,
-            height: 400,
-            child: ListView(
-              children: allColumns.map((column) {
-                final isSelected = tempSelected.contains(column);
-                return CheckboxListTile(
-                  title: Text(column),
-                  value: isSelected,
-                  onChanged: (checked) {
-                    if (checked == true) {
-                      if (tempSelected.length < allColumns.length) {
-                        tempSelected.add(column);
-                      }
-                    } else {
-                      tempSelected.remove(column);
-                    }
-                    (context as Element).markNeedsBuild();
-                  },
-                );
-              }).toList(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  selectedColumns = allColumns
-                      .where((col) => tempSelected.contains(col))
-                      .toList();
-                });
-                Navigator.pop(context);
-              },
-              child: const Text('Apply'),
-            ),
-          ],
-        );
-      },
     );
   }
 }

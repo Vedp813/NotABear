@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/stock_data.dart';
 import '../widgets/stock_table.dart';
 import '../constants/app_theme.dart';
 import '../provider/auth_provider.dart';
@@ -8,6 +7,7 @@ import '../services/screener_service.dart';
 import '../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../widgets/edit_columns_dialog.dart';
 
 class SavedTableDetailScreen extends StatefulWidget {
   final Map<String, dynamic> table;
@@ -18,6 +18,74 @@ class SavedTableDetailScreen extends StatefulWidget {
 }
 
 class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
+  // Chat and query state
+  final List<Map<String, dynamic>> _messages = [];
+  final TextEditingController _chatController = TextEditingController();
+  bool _isChatMode = true;
+  bool _isStreaming = false;
+
+  void _sendMessage() async {
+    final text = _chatController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _messages.add({'text': text, 'isUser': true});
+      _isStreaming = true;
+    });
+    // Simulate chat response
+    await Future.delayed(const Duration(seconds: 1));
+    setState(() {
+      _messages.add({
+        'text': 'Simulated response for "$text"',
+        'isUser': false,
+      });
+      _isStreaming = false;
+      _chatController.clear();
+    });
+  }
+
+  void _sendQuery() async {
+    final text = _chatController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _isStreaming = true;
+    });
+    // Simulate query response
+    await Future.delayed(const Duration(seconds: 1));
+    setState(() {
+      _isStreaming = false;
+      _chatController.clear();
+    });
+    // TODO: Integrate with backend query and update tableStocks if needed
+  }
+
+  void _saveTable() async {
+    final authProvider = Provider.of<AuthProviderSignIn>(
+      context,
+      listen: false,
+    );
+    final token = authProvider.idToken ?? '';
+    final uid = authProvider.uid ?? '';
+    final screenerService = ScreenerService(screenerUrl: baseUrl, token: token);
+    final timestamp_curr = DateTime.now().toIso8601String();
+    final success = await screenerService.saveTable(
+      title: titleController.text.trim(),
+      description: descController.text.trim(),
+      screenQuery: widget.table['screen_query'] ?? '',
+      columns: selectedColumns,
+      uid: uid,
+      timestamp: timestamp_curr,
+    );
+    if (success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Table saved!')));
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to save table.')));
+    }
+  }
+
   List<String> selectedColumns = [
     'S.No.',
     'Name',
@@ -28,138 +96,17 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   ];
 
   void _editColumns() async {
-    final allColumns = <String>[
-      'S.No.',
-      'Name',
-      'Ticker',
-      'Price',
-      'Market Cap',
-      'PE Ratio',
-      'ROE',
-      'Div Yld %',
-      'NP Qtr Rs.Cr.',
-      'Qtr Profit Var %',
-      'Sales Qtr Rs.Cr.',
-      'Qtr Sales Var %',
-      'ROCE %',
-      'Avg PAT 10Yrs Rs.Cr.',
-      'Avg Div Payout 3Yrs %',
-    ];
-    final Set<String> tempSelected = Set<String>.from(selectedColumns);
     await showDialog<void>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(Icons.view_column, color: Colors.blueGrey[700]),
-              const SizedBox(width: 8),
-              const Text('Edit Table Columns'),
-            ],
-          ),
-          content: StatefulBuilder(
-            builder: (context, setStateDialog) {
-              return SizedBox(
-                width: 450,
-                height: 400,
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: Colors.blue.shade700,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Select up to 8 columns to display',
-                            style: TextStyle(
-                              color: Colors.blue.shade700,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${tempSelected.length}/8',
-                            style: TextStyle(
-                              color: Colors.blue.shade700,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Expanded(
-                      child: ListView(
-                        children: allColumns.map((column) {
-                          final isSelected = tempSelected.contains(column);
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 2),
-                            elevation: isSelected ? 2 : 0,
-                            color: isSelected ? Colors.blueGrey.shade50 : null,
-                            child: CheckboxListTile(
-                              title: Text(
-                                column,
-                                style: TextStyle(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                ),
-                              ),
-                              value: isSelected,
-                              onChanged: (checked) {
-                                setStateDialog(() {
-                                  if (checked == true) {
-                                    if (tempSelected.length < 8) {
-                                      tempSelected.add(column);
-                                    }
-                                  } else {
-                                    tempSelected.remove(column);
-                                  }
-                                });
-                              },
-                              activeColor: Colors.blueGrey[700],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton.icon(
-              onPressed: () {
-                final List<String> newColumns = tempSelected.toList();
-                newColumns.sort(
-                  (a, b) =>
-                      allColumns.indexOf(a).compareTo(allColumns.indexOf(b)),
-                );
-                setState(() {
-                  selectedColumns = newColumns;
-                });
-                Navigator.pop(context);
-              },
-              icon: const Icon(Icons.check),
-              label: const Text('Apply'),
-            ),
-          ],
-        );
-      },
+      builder: (context) => EditColumnsDialog(
+        allColumns: kAllColumns,
+        selectedColumns: selectedColumns,
+        onApply: (newSelected) {
+          setState(() {
+            selectedColumns = newSelected;
+          });
+        },
+      ),
     );
   }
 
@@ -223,7 +170,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   late TextEditingController descController;
   bool isEditing = false;
   bool isTableLoading = true;
-  List<StockData> tableStocks = [];
+  List<Map<String, dynamic>> tableStocks = [];
 
   @override
   void initState() {
@@ -250,7 +197,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
       final query = widget.table['screen_query'] as String;
       final List<Map<String, dynamic>> stockDataList = await screenerService
           .fetchStockData(query: query);
-      tableStocks = stockDataList.map((e) => StockData.fromJson(e)).toList();
+      tableStocks = stockDataList;
     } catch (e) {
       print('Error fetching table stocks: $e');
       tableStocks = [];
@@ -272,6 +219,11 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Ensure 's_no' is always present and first in selectedColumns
+    final columns = selectedColumns.contains('s_no')
+        ? selectedColumns
+        : ['s_no', ...selectedColumns];
+
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
@@ -338,26 +290,132 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
                     foregroundColor: AppColors.darkBackground,
                   ),
                 ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  onPressed: _saveTable,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save Table'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.darkBackground,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
-              child: isTableLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : tableStocks.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No stock data found for this table.',
-                        style: AppTextStyles.bodyMedium,
-                      ),
-                    )
-                  : Container(
-                      padding: const EdgeInsets.all(8),
-                      child: StockTable(
-                        stocks: tableStocks,
-                        selectedColumns: selectedColumns,
-                      ),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: isTableLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : tableStocks.isEmpty
+                        ? Center(
+                            child: Text(
+                              'No stock data found for this table.',
+                              style: AppTextStyles.bodyMedium,
+                            ),
+                          )
+                        : Container(
+                            padding: const EdgeInsets.all(8),
+                            child: StockTable(
+                              stocks: tableStocks,
+                              selectedColumns: columns,
+                              allColumns: kAllColumns,
+                              stocksPerPage: 14,
+                              currentPage: 1,
+                            ),
+                          ),
+                  ),
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _chatController,
+                            decoration: InputDecoration(
+                              hintText: _isChatMode
+                                  ? 'Type your message...'
+                                  : 'Enter your query...',
+                              border: const OutlineInputBorder(),
+                            ),
+                            onSubmitted: (_) {
+                              if (_isChatMode) {
+                                _sendMessage();
+                              } else {
+                                _sendQuery();
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: _isStreaming
+                              ? null
+                              : () {
+                                  if (_isChatMode) {
+                                    _sendMessage();
+                                  } else {
+                                    _sendQuery();
+                                  }
+                                },
+                          child: _isStreaming
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(_isChatMode ? 'Send' : 'Query'),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _isChatMode = !_isChatMode;
+                            });
+                          },
+                          child: Text(
+                            _isChatMode ? 'Switch to Query' : 'Switch to Chat',
+                          ),
+                        ),
+                      ],
                     ),
+                  ),
+                  SizedBox(
+                    height: 120,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(8),
+                      itemCount: _messages.length,
+                      itemBuilder: (context, index) {
+                        final msg = _messages[index];
+                        return Align(
+                          alignment: msg['isUser']
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: msg['isUser']
+                                  ? AppColors.accent.withOpacity(0.2)
+                                  : AppColors.cardBackground,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(msg['text']),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

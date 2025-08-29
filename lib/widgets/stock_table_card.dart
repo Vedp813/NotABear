@@ -4,23 +4,34 @@ import '../widgets/stock_table.dart';
 import '../constants/app_theme.dart';
 
 class StockTableCard extends StatelessWidget {
-  final List<StockData> currentTable;
+  final List<Map<String, dynamic>> currentTable; // Change type
   final List<String> selectedColumns;
+  final List<String> allColumns;
   final bool isLoadingStocks;
   final VoidCallback onEditColumns;
   final VoidCallback onSaveTable;
+  final int stocksPerPage;
+  final int currentPage;
 
   const StockTableCard({
     super.key,
     required this.currentTable,
     required this.selectedColumns,
+    required this.allColumns,
     required this.isLoadingStocks,
     required this.onEditColumns,
     required this.onSaveTable,
+    required this.stocksPerPage,
+    required this.currentPage,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Ensure 's_no' is always present and first
+    final columns = selectedColumns.contains('s_no')
+        ? selectedColumns
+        : ['s_no', ...selectedColumns];
+
     if (isLoadingStocks) {
       return Container(
         decoration: BoxDecoration(
@@ -124,7 +135,10 @@ class StockTableCard extends StatelessWidget {
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     child: StockTable(
                       stocks: currentTable,
-                      selectedColumns: selectedColumns,
+                      selectedColumns: columns,
+                      allColumns: allColumns,
+                      stocksPerPage: stocksPerPage,
+                      currentPage: currentPage,
                     ),
                   ),
           ),
