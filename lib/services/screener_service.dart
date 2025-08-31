@@ -20,7 +20,6 @@ class ScreenerService {
     );
     if (response.statusCode == 200) {
       final data = json.decode(response.body);
-      // Expecting {total, page, limit, data: [...]}
       if (data is Map && data.containsKey('data')) {
         return Map<String, dynamic>.from(data);
       } else {
@@ -47,7 +46,7 @@ class ScreenerService {
       'title': title,
       'description': description,
       'screen_query': screenQuery,
-      'columns': [],
+      'columns': columns,
       'uid': uid,
       'timestamp': timestamp,
     };
@@ -99,6 +98,36 @@ class ScreenerService {
     } else {
       throw Exception(
         'Failed to load stock data. Status code: ${response.statusCode}, body: ${response.body}',
+      );
+    }
+  }
+
+  /// Send chat query to backend with columns and lastQuery
+  Future<String> sendChatQuery({
+    required String query,
+    required List<String> columns,
+    required String lastQuery,
+  }) async {
+    final url = Uri.parse('$screenerUrl/api/v1/chat/query');
+    final payload = {
+      'query': query,
+      'columns': columns,
+      'last_query': lastQuery,
+    };
+    final response = await http.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(payload),
+    );
+    if (response.statusCode == 200) {
+      final data = json.decode(response.body);
+      return data['response']?.toString() ?? '';
+    } else {
+      throw Exception(
+        'Chat query failed: ${response.statusCode} ${response.body}',
       );
     }
   }

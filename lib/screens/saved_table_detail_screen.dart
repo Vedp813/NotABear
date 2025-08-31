@@ -8,6 +8,8 @@ import '../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../widgets/edit_columns_dialog.dart';
+import '../services/screener_service.dart';
+import 'home_screen.dart';
 
 class SavedTableDetailScreen extends StatefulWidget {
   final Map<String, dynamic> table;
@@ -23,6 +25,10 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   final TextEditingController _chatController = TextEditingController();
   bool _isChatMode = true;
   bool _isStreaming = false;
+  int _currentPage = 1;
+  int _totalPages = 1;
+  int _totalStocks = 0;
+  final int _stocksPerPage = 14;
 
   void _sendMessage() async {
     final text = _chatController.text.trim();
@@ -41,49 +47,6 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
       _isStreaming = false;
       _chatController.clear();
     });
-  }
-
-  void _sendQuery() async {
-    final text = _chatController.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _isStreaming = true;
-    });
-    // Simulate query response
-    await Future.delayed(const Duration(seconds: 1));
-    setState(() {
-      _isStreaming = false;
-      _chatController.clear();
-    });
-    // TODO: Integrate with backend query and update tableStocks if needed
-  }
-
-  void _saveTable() async {
-    final authProvider = Provider.of<AuthProviderSignIn>(
-      context,
-      listen: false,
-    );
-    final token = authProvider.idToken ?? '';
-    final uid = authProvider.uid ?? '';
-    final screenerService = ScreenerService(screenerUrl: baseUrl, token: token);
-    final timestamp_curr = DateTime.now().toIso8601String();
-    final success = await screenerService.saveTable(
-      title: titleController.text.trim(),
-      description: descController.text.trim(),
-      screenQuery: widget.table['screen_query'] ?? '',
-      columns: selectedColumns,
-      uid: uid,
-      timestamp: timestamp_curr,
-    );
-    if (success) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Table saved!')));
-    } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to save table.')));
-    }
   }
 
   List<String> selectedColumns = [
@@ -172,6 +135,15 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   bool isTableLoading = true;
   List<Map<String, dynamic>> tableStocks = [];
 
+  List<String> get backendColumns {
+    final cols = widget.table['columns'];
+    if (cols is List && cols.isNotEmpty) {
+      return List<String>.from(cols);
+    }
+    // If no columns selected, show all available columns
+    return kAllColumns;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -179,10 +151,11 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
     descController = TextEditingController(
       text: widget.table['description'] ?? '',
     );
-    fetchTableStocks();
+    selectedColumns = backendColumns;
+    fetchTableStocksPaginated(_currentPage);
   }
 
-  Future<void> fetchTableStocks() async {
+  Future<void> fetchTableStocksPaginated(int page) async {
     setState(() => isTableLoading = true);
     try {
       final authProvider = Provider.of<AuthProviderSignIn>(
@@ -195,14 +168,30 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
         token: token,
       );
       final query = widget.table['screen_query'] as String;
-      final List<Map<String, dynamic>> stockDataList = await screenerService
-          .fetchStockData(query: query);
-      tableStocks = stockDataList;
+      final result = await screenerService.fetchStockDataPaginated(
+        query: query,
+        page: page,
+        limit: _stocksPerPage,
+      );
+      tableStocks = List<Map<String, dynamic>>.from(result['data']);
+      _totalStocks = result['total'] ?? tableStocks.length;
+      _totalPages = result['total'] != null && _stocksPerPage > 0
+          ? ((result['total'] + _stocksPerPage - 1) ~/ _stocksPerPage)
+          : 1;
+      _currentPage = page;
     } catch (e) {
       print('Error fetching table stocks: $e');
       tableStocks = [];
+      _totalStocks = 0;
+      _totalPages = 1;
     }
     setState(() => isTableLoading = false);
+  }
+
+  void _fetchStocksForPage(int page) {
+    if (page != _currentPage) {
+      fetchTableStocksPaginated(page);
+    }
   }
 
   void saveEdits() async {
@@ -217,209 +206,81 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
     );
   }
 
+  void _saveTable() async {
+    final authProvider = Provider.of<AuthProviderSignIn>(
+      context,
+      listen: false,
+    );
+    final token = authProvider.idToken ?? '';
+    final uid = authProvider.uid ?? '';
+    final screenerService = ScreenerService(screenerUrl: baseUrl, token: token);
+    final timestamp_curr = DateTime.now().toIso8601String();
+    final success = await screenerService.saveTable(
+      title: titleController.text.trim(),
+      description: descController.text.trim(),
+      screenQuery: widget.table['screen_query'] ?? '',
+      columns: selectedColumns,
+      uid: uid,
+      timestamp: timestamp_curr,
+    );
+    if (success) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Table saved!')));
+    } else {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Failed to save table.')));
+    }
+  }
+
+  // Chat functionality: pass columns and last query to backend
+  void _sendQuery() async {
+    final text = _chatController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _isStreaming = true;
+    });
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      final token = authProvider.idToken ?? '';
+      final screenerService = ScreenerService(
+        screenerUrl: baseUrl,
+        token: token,
+      );
+      final response = await screenerService.sendChatQuery(
+        query: text,
+        columns: selectedColumns.isNotEmpty ? selectedColumns : kAllColumns,
+        lastQuery: widget.table['screen_query'] ?? '',
+      );
+      setState(() {
+        _messages.add({'text': response, 'isUser': false});
+      });
+    } catch (e) {
+      setState(() {
+        _messages.add({'text': 'Error: $e', 'isUser': false});
+      });
+    } finally {
+      setState(() {
+        _isStreaming = false;
+        _chatController.clear();
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Ensure 's_no' is always present and first in selectedColumns
-    final columns = selectedColumns.contains('s_no')
-        ? selectedColumns
-        : ['s_no', ...selectedColumns];
-
-    return Scaffold(
-      backgroundColor: AppColors.darkBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.cardBackground,
-        title: const Text('Saved Table Details', style: AppTextStyles.heading2),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete, color: Colors.red),
-            tooltip: 'Delete Table',
-            onPressed: _deleteTable,
-          ),
-          isEditing
-              ? IconButton(
-                  icon: const Icon(Icons.check, color: AppColors.accent),
-                  onPressed: saveEdits,
-                )
-              : IconButton(
-                  icon: const Icon(Icons.edit, color: AppColors.textPrimary),
-                  onPressed: () => setState(() => isEditing = true),
-                ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            isEditing
-                ? TextField(
-                    controller: titleController,
-                    style: AppTextStyles.heading2,
-                    decoration: const InputDecoration(
-                      labelText: 'Title',
-                      border: OutlineInputBorder(),
-                    ),
-                  )
-                : Text(
-                    widget.table['title'] ?? '',
-                    style: AppTextStyles.heading2,
-                  ),
-            const SizedBox(height: AppSpacing.sm),
-            isEditing
-                ? TextField(
-                    controller: descController,
-                    style: AppTextStyles.bodyMedium,
-                    decoration: const InputDecoration(
-                      labelText: 'Description',
-                      border: OutlineInputBorder(),
-                    ),
-                  )
-                : Text(
-                    widget.table['description'] ?? '',
-                    style: AppTextStyles.bodyMedium,
-                  ),
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _editColumns,
-                  icon: const Icon(Icons.view_column),
-                  label: const Text('Edit Columns'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.darkBackground,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: _saveTable,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Save Table'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.darkBackground,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Expanded(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: isTableLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : tableStocks.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No stock data found for this table.',
-                              style: AppTextStyles.bodyMedium,
-                            ),
-                          )
-                        : Container(
-                            padding: const EdgeInsets.all(8),
-                            child: StockTable(
-                              stocks: tableStocks,
-                              selectedColumns: columns,
-                              allColumns: kAllColumns,
-                              stocksPerPage: 14,
-                              currentPage: 1,
-                            ),
-                          ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _chatController,
-                            decoration: InputDecoration(
-                              hintText: _isChatMode
-                                  ? 'Type your message...'
-                                  : 'Enter your query...',
-                              border: const OutlineInputBorder(),
-                            ),
-                            onSubmitted: (_) {
-                              if (_isChatMode) {
-                                _sendMessage();
-                              } else {
-                                _sendQuery();
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _isStreaming
-                              ? null
-                              : () {
-                                  if (_isChatMode) {
-                                    _sendMessage();
-                                  } else {
-                                    _sendQuery();
-                                  }
-                                },
-                          child: _isStreaming
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(_isChatMode ? 'Send' : 'Query'),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _isChatMode = !_isChatMode;
-                            });
-                          },
-                          child: Text(
-                            _isChatMode ? 'Switch to Query' : 'Switch to Chat',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: 120,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(8),
-                      itemCount: _messages.length,
-                      itemBuilder: (context, index) {
-                        final msg = _messages[index];
-                        return Align(
-                          alignment: msg['isUser']
-                              ? Alignment.centerRight
-                              : Alignment.centerLeft,
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(vertical: 2),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 8,
-                              horizontal: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: msg['isUser']
-                                  ? AppColors.accent.withOpacity(0.2)
-                                  : AppColors.cardBackground,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(msg['text']),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    return HomeScreen(
+      initialQuery: widget.table['screen_query'],
+      initialColumns: widget.table['columns'] is List
+          ? List<String>.from(widget.table['columns'])
+          : null,
+      title: widget.table['title'],
+      onDelete: _deleteTable,
+      onBack: () => Navigator.pop(context),
     );
   }
 }

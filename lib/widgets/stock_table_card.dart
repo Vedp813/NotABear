@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../models/stock_data.dart';
 import '../widgets/stock_table.dart';
 import '../constants/app_theme.dart';
 

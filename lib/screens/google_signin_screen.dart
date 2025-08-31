@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:screener/screens/main_page.dart';
 import "../provider/auth_provider.dart";
 import '../screens/home_screen.dart';
 import '../widgets/main_layout.dart';
@@ -90,9 +91,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       // Navigate to HomePage after successful login
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => MainLayout(child: const HomeScreen()),
-        ),
+        MaterialPageRoute(builder: (context) => const MainPage()),
       );
       // ...existing code...
     } catch (e) {

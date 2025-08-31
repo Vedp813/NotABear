@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
+import '../screens/order_history_screen.dart';
 
 class ProfileMenu extends StatelessWidget {
   final VoidCallback onLogout;
@@ -86,6 +87,19 @@ class ProfileMenu extends StatelessWidget {
         ),
         const PopupMenuDivider(),
         PopupMenuItem<int>(
+          value: 0,
+          child: Row(
+            children: [
+              const Icon(Icons.history, color: Colors.white),
+              const SizedBox(width: 8),
+              const Text(
+                'Order History',
+                style: TextStyle(color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem<int>(
           value: 1,
           child: Row(
             children: [
@@ -97,7 +111,12 @@ class ProfileMenu extends StatelessWidget {
         ),
       ],
       onSelected: (value) {
-        if (value == 1) {
+        if (value == 0) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const OrderHistoryScreen()),
+          );
+        } else if (value == 1) {
           onLogout();
         }
       },

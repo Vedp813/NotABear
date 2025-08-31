@@ -4,11 +4,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import "provider/auth_provider.dart";
-import 'app_shell.dart';
 import '../screens/home_screen.dart';
 import 'constants/app_theme.dart';
 import '../screens/saved_tables_screens.dart';
 import '../screens/payments_screen.dart';
+import '../screens/main_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +49,7 @@ class MyApp extends StatelessWidget {
       home: Consumer<AuthProviderSignIn>(
         builder: (context, auth, _) {
           if (auth.idToken != null && auth.idToken!.isNotEmpty) {
-            return const AppShell();
+            return const MainPage();
           } else {
             return const GoogleSignInScreen();
           }

@@ -14,10 +14,22 @@ import '../config.dart';
 import '../screens/google_signin_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/edit_columns_dialog.dart'; // For kAllColumns
+import 'home_screen_mobile.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-
+  final String? initialQuery;
+  final List<String>? initialColumns;
+  final String? title;
+  final VoidCallback? onDelete;
+  final VoidCallback? onBack;
+  const HomeScreen({
+    super.key,
+    this.initialQuery,
+    this.initialColumns,
+    this.title,
+    this.onDelete,
+    this.onBack,
+  });
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -121,7 +133,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _sendQuery() {}
 
   final List<ChatMessage> _messages = [];
-  final TextEditingController _controller = TextEditingController();
+  final TextEditingController _chatController = TextEditingController();
+  final TextEditingController _queryController = TextEditingController();
   final ScrollController _chatScrollController = ScrollController();
 
   List<List<StockData>> savedTables = [];
@@ -134,7 +147,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Fetch stocks for a specific page
   Future<void> _fetchStocksForPage(int page) async {
-    if (lastScreenQuery == null) return;
+    // Always use widget.initialQuery for saved table, else use lastScreenQuery
+    final queryToUse = widget.initialQuery ?? lastScreenQuery;
+    if (queryToUse == null) return;
     setState(() {
       _isLoadingStocks = true;
     });
@@ -149,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
         token: token!,
       );
       final response = await screenerService.fetchStockDataPaginated(
-        query: lastScreenQuery!,
+        query: queryToUse,
         page: page,
         limit: _stocksPerPage,
       );
@@ -173,40 +188,25 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final authProvider = Provider.of<AuthProviderSignIn>(
-        context,
-        listen: false,
-      );
-      if (authProvider.isTokenExpired) {
-        await authProvider.signOut();
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-          );
-        }
-        return;
-      }
-      // Always show topnav bar after login navigation
-      setState(() {});
-      // Set preferred columns if available
-      final preferredColumns = authProvider.preferredColumns;
-      if (preferredColumns != null && preferredColumns.isNotEmpty) {
-        setState(() {
-          selectedColumns = preferredColumns;
-        });
-      }
-      // Restore last query from shared_preferences
-      final prefs = await SharedPreferences.getInstance();
-      final cachedQuery = prefs.getString('last_screen_query');
-      setState(() {
-        lastScreenQuery = cachedQuery;
-        _messages.add(
-          ChatMessage(text: "Hello, how can I help you?", isUser: false),
+    if (widget.initialQuery != null) {
+      // Saved Table: always use initialQuery for both header and data
+      lastScreenQuery = widget.initialQuery;
+      _queryController.text = lastScreenQuery ?? '';
+      // Fetch data immediately for saved table
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final authProvider = Provider.of<AuthProviderSignIn>(
+          context,
+          listen: false,
         );
-      });
-      // If there is a cached query, fetch and show the table with pagination
-      if (cachedQuery != null && cachedQuery.isNotEmpty) {
+        if (authProvider.isTokenExpired) {
+          await authProvider.signOut();
+          if (mounted) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+            );
+          }
+          return;
+        }
         setState(() => _isLoadingStocks = true);
         final token = authProvider.idToken;
         if (token != null && token.isNotEmpty) {
@@ -216,7 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
           try {
             final response = await screenerService.fetchStockDataPaginated(
-              query: cachedQuery,
+              query: widget.initialQuery!,
               page: _currentPage,
               limit: _stocksPerPage,
             );
@@ -233,13 +233,80 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() => _isLoadingStocks = false);
           }
         }
-      }
-    });
+      });
+    } else {
+      // Home Screen: use shared preferences query
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final authProvider = Provider.of<AuthProviderSignIn>(
+          context,
+          listen: false,
+        );
+        if (authProvider.isTokenExpired) {
+          await authProvider.signOut();
+          if (mounted) {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+            );
+          }
+          return;
+        }
+        setState(() {});
+        final preferredColumns = authProvider.preferredColumns;
+        if (preferredColumns != null && preferredColumns.isNotEmpty) {
+          setState(() {
+            selectedColumns = preferredColumns;
+          });
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final cachedQuery = prefs.getString('last_screen_query');
+        setState(() {
+          lastScreenQuery = cachedQuery;
+          _queryController.text = lastScreenQuery ?? '';
+          _messages.add(
+            ChatMessage(text: "Hello, how can I help you?", isUser: false),
+          );
+        });
+        if (cachedQuery != null && cachedQuery.isNotEmpty) {
+          setState(() => _isLoadingStocks = true);
+          final token = authProvider.idToken;
+          if (token != null && token.isNotEmpty) {
+            final screenerService = ScreenerService(
+              screenerUrl: '$baseUrl/api/v1/stocks/screen',
+              token: token,
+            );
+            try {
+              final response = await screenerService.fetchStockDataPaginated(
+                query: cachedQuery,
+                page: _currentPage,
+                limit: _stocksPerPage,
+              );
+              setState(() {
+                currentTable = List<Map<String, dynamic>>.from(
+                  response['data'],
+                );
+                _totalStocks = response['total'] ?? currentTable.length;
+                _totalPages = (_totalStocks / _stocksPerPage).ceil();
+              });
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Error fetching stock data: $e')),
+              );
+            } finally {
+              setState(() => _isLoadingStocks = false);
+            }
+          }
+        }
+      });
+    }
+    if (widget.initialColumns != null && widget.initialColumns!.isNotEmpty) {
+      selectedColumns = List<String>.from(widget.initialColumns!);
+    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _chatController.dispose();
+    _queryController.dispose();
     _chatScrollController.dispose();
     super.dispose();
   }
@@ -258,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Chat with streaming response, plus screener API integration
   void _sendMessage() async {
-    final text = _controller.text.trim();
+    final text = _chatController.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
@@ -412,7 +479,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   title: title,
                   description: desc,
                   screenQuery: lastScreenQuery!,
-                  columns: [],
+                  columns: selectedColumns
+                      .where((col) => col != 's_no')
+                      .toList(),
                   uid: uid,
                   timestamp: timestamp_curr,
                 );
@@ -436,8 +505,52 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width < 600;
+    if (isMobile) {
+      return HomeScreenMobile(
+        initialQuery: widget.initialQuery,
+        initialColumns: selectedColumns,
+        title: widget.title,
+        onDelete: widget.onDelete,
+        onBack: widget.onBack,
+        currentTable: currentTable,
+        isLoadingStocks: _isLoadingStocks,
+        stocksPerPage: _stocksPerPage,
+        currentPage: _currentPage,
+        totalStocks: _totalStocks,
+        totalPages: _totalPages,
+        onPageChange: _fetchStocksForPage,
+        onEditColumns: _editColumns,
+        onSaveTable: _saveTable,
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
+      appBar: widget.title != null
+          ? AppBar(
+              backgroundColor: AppColors.cardBackground,
+              automaticallyImplyLeading: false,
+              title: Row(
+                children: [
+                  if (widget.onBack != null)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: widget.onBack,
+                    ),
+                  Text(widget.title!, style: AppTextStyles.heading2),
+                ],
+              ),
+              actions: widget.onDelete != null
+                  ? [
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        tooltip: 'Delete Table',
+                        onPressed: widget.onDelete,
+                      ),
+                    ]
+                  : null,
+            )
+          : null,
       body: _buildExploreTab(),
     );
   }
@@ -613,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   children: [
                                     Expanded(
                                       child: TextField(
-                                        controller: _controller,
+                                        controller: _chatController,
                                         decoration: const InputDecoration(
                                           hintText: 'Type your message...',
                                           border: OutlineInputBorder(),
@@ -621,7 +734,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         onSubmitted: (_) {
                                           _sendMessage();
                                           setState(() {
-                                            _controller.clear();
+                                            _chatController.clear();
                                           });
                                         },
                                       ),
@@ -633,7 +746,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           : () {
                                               _sendMessage();
                                               setState(() {
-                                                _controller.clear();
+                                                _chatController.clear();
                                               });
                                             },
                                       child: _isStreaming
@@ -657,7 +770,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Expanded(
                                   child: TextField(
-                                    controller: _controller,
+                                    controller: _queryController,
                                     decoration: const InputDecoration(
                                       hintText: 'Enter your query...',
                                       border: OutlineInputBorder(),
