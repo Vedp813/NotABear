@@ -17,140 +17,154 @@ class ProfileMenu extends StatelessWidget {
     final String email = authProvider.email ?? 'No email';
     final int credits = authProvider.credits;
 
-    return PopupMenuButton<int>(
-      tooltip: 'User Menu',
-      offset: const Offset(0, 40),
-      itemBuilder: (context) => [
-        PopupMenuItem<int>(
-          enabled: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Check if we're in mobile view by getting screen width
+        final screenWidth = MediaQuery.of(context).size.width;
+        final isMobile = screenWidth < 600;
+
+        return PopupMenuButton<int>(
+          tooltip: 'User Menu',
+          offset: const Offset(0, 40),
+          itemBuilder: (context) => [
+            PopupMenuItem<int>(
+              enabled: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Colors.white,
-                    backgroundImage: authProvider.photoUrl != null
-                        ? NetworkImage(authProvider.photoUrl!)
-                        : null,
-                    child: authProvider.photoUrl == null
-                        ? Text(
-                            fullName.isNotEmpty
-                                ? fullName[0].toUpperCase()
-                                : 'U',
-                            style: TextStyle(
-                              color: Colors.blueGrey[800],
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: Colors.white,
+                        backgroundImage: authProvider.photoUrl != null
+                            ? NetworkImage(authProvider.photoUrl!)
+                            : null,
+                        child: authProvider.photoUrl == null
+                            ? Text(
+                                fullName.isNotEmpty
+                                    ? fullName[0].toUpperCase()
+                                    : 'U',
+                                style: TextStyle(
+                                  color: Colors.blueGrey[800],
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
-                          )
-                        : null,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          fullName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                            const SizedBox(height: 4),
+                            Text(
+                              email,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Credits: $credits',
+                              style: const TextStyle(
+                                color: AppColors.accent,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          email,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Credits: $credits',
-                          style: const TextStyle(
-                            color: AppColors.accent,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem<int>(
-          value: 0,
-          child: Row(
-            children: [
-              const Icon(Icons.history, color: Colors.white),
-              const SizedBox(width: 8),
-              const Text(
-                'Order History',
-                style: TextStyle(color: Colors.white),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem<int>(
-          value: 1,
-          child: Row(
-            children: [
-              const Icon(Icons.logout, color: Colors.red),
-              const SizedBox(width: 8),
-              const Text('Sign Out', style: TextStyle(color: Colors.red)),
-            ],
-          ),
-        ),
-      ],
-      onSelected: (value) {
-        if (value == 0) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const OrderHistoryScreen()),
-          );
-        } else if (value == 1) {
-          onLogout();
-        }
-      },
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: Colors.white,
-            backgroundImage: authProvider.photoUrl != null
-                ? NetworkImage(authProvider.photoUrl!)
-                : null,
-            child: authProvider.photoUrl == null
-                ? Text(
-                    firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
-                    style: TextStyle(
-                      color: Colors.blueGrey[800],
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  )
-                : null,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            firstName,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w500,
-              fontSize: 16,
             ),
+            const PopupMenuDivider(),
+            PopupMenuItem<int>(
+              value: 0,
+              child: Row(
+                children: [
+                  const Icon(Icons.history, color: Colors.white),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Order History',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuItem<int>(
+              value: 1,
+              child: Row(
+                children: [
+                  const Icon(Icons.logout, color: Colors.red),
+                  const SizedBox(width: 8),
+                  const Text('Sign Out', style: TextStyle(color: Colors.red)),
+                ],
+              ),
+            ),
+          ],
+          onSelected: (value) {
+            if (value == 0) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const OrderHistoryScreen(),
+                ),
+              );
+            } else if (value == 1) {
+              onLogout();
+            }
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: Colors.white,
+                backgroundImage: authProvider.photoUrl != null
+                    ? NetworkImage(authProvider.photoUrl!)
+                    : null,
+                child: authProvider.photoUrl == null
+                    ? Text(
+                        firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
+                        style: TextStyle(
+                          color: Colors.blueGrey[800],
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      )
+                    : null,
+              ),
+              // Only show name and dropdown arrow on desktop
+              if (!isMobile) ...[
+                const SizedBox(width: 8),
+                Text(
+                  firstName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 16,
+                  ),
+                ),
+                const Icon(Icons.arrow_drop_down, color: Colors.white),
+              ],
+            ],
           ),
-          const Icon(Icons.arrow_drop_down, color: Colors.white),
-        ],
-      ),
+        );
+      },
     );
   }
 }

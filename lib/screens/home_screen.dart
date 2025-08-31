@@ -458,6 +458,98 @@ class _HomeScreenState extends State<HomeScreen> {
     _scrollToBottom();
   }
 
+  /// Mobile version of send message (doesn't use text controller)
+  void _sendMessageMobile(String text) async {
+    if (text.isEmpty) return;
+
+    setState(() {
+      _isStreaming = true;
+    });
+
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      String? token = authProvider.idToken;
+
+      // Check if token is expired and try to refresh
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
+        }
+        return;
+      }
+
+      final chatService = ChatService(
+        llmUrl: '$baseUrl/api/v1/llm/response',
+        screenerUrl: '$baseUrl/api/v1/stocks/screen',
+        token: token!,
+      );
+
+      int lastStreamedLength = 0;
+
+      final Map<String, dynamic> streamResult = await chatService
+          .sendPromptStreamed(
+            text,
+            onStreamUpdate: (partialMessage, isNewMessage) async {
+              setState(() {
+                final newChunk = partialMessage.substring(lastStreamedLength);
+                if (newChunk.isNotEmpty) {
+                  _messages.add(ChatMessage(text: newChunk, isUser: false));
+                  lastStreamedLength = partialMessage.length;
+                }
+              });
+            },
+          );
+
+      // After streaming finishes, check if a screen_stock instruction was emitted
+      try {
+        if (streamResult['action_type'] == 'screen_stock') {
+          final String query = streamResult['query'];
+          lastScreenQuery = query;
+          // Persist lastScreenQuery
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('last_screen_query', query);
+          setState(() => _isLoadingStocks = true);
+
+          final screenerService = ScreenerService(
+            screenerUrl: '$baseUrl/api/v1/stocks/screen',
+            token: token,
+          );
+
+          final response = await screenerService.fetchStockDataPaginated(
+            query: query,
+            page: _currentPage,
+            limit: _stocksPerPage,
+          );
+          setState(() {
+            currentTable = List<Map<String, dynamic>>.from(response['data']);
+            _totalStocks = response['total'] ?? currentTable.length;
+            _totalPages = (_totalStocks / _stocksPerPage).ceil();
+          });
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error fetching stock data: $e')),
+        );
+      } finally {
+        setState(() => _isLoadingStocks = false);
+      }
+    } catch (e) {
+      setState(() {
+        _messages.add(ChatMessage(text: "Error: $e", isUser: false));
+      });
+    } finally {
+      setState(() {
+        _isStreaming = false;
+      });
+    }
+  }
+
   void _saveTable() {
     if (currentTable.isEmpty || lastScreenQuery == null) return;
     final TextEditingController titleController = TextEditingController();
@@ -563,6 +655,18 @@ class _HomeScreenState extends State<HomeScreen> {
         onPageChange: _fetchStocksForPage,
         onEditColumns: _editColumns,
         onSaveTable: _saveTable,
+        onSort: _sortTable,
+        sortColumn: _sortColumn,
+        sortAscending: _sortAscending,
+        messages: _messages,
+        isStreaming: _isStreaming,
+        onSendMessage: (text) {
+          setState(() {
+            _messages.add(ChatMessage(text: text, isUser: true));
+          });
+          _sendMessageMobile(text);
+        },
+        lastScreenQuery: lastScreenQuery,
       );
     }
     return Scaffold(
@@ -769,18 +873,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Row(
                                   children: [
                                     Expanded(
-                                      child: TextField(
-                                        controller: _chatController,
-                                        decoration: const InputDecoration(
-                                          hintText: 'Type your message...',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                        onSubmitted: (_) {
-                                          _sendMessage();
-                                          setState(() {
-                                            _chatController.clear();
-                                          });
+                                      child: KeyboardListener(
+                                        focusNode: FocusNode(),
+                                        onKeyEvent: (KeyEvent event) {
+                                          if (event is KeyDownEvent &&
+                                              event.logicalKey ==
+                                                  LogicalKeyboardKey.enter &&
+                                              !HardwareKeyboard
+                                                  .instance
+                                                  .isShiftPressed) {
+                                            _sendMessage();
+                                            setState(() {
+                                              _chatController.clear();
+                                            });
+                                          }
                                         },
+                                        child: TextField(
+                                          controller: _chatController,
+                                          maxLines: null,
+                                          minLines: 1,
+                                          keyboardType: TextInputType.multiline,
+                                          textInputAction:
+                                              TextInputAction.newline,
+                                          decoration: const InputDecoration(
+                                            hintText: 'Type your message...',
+                                            border: OutlineInputBorder(),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -813,13 +932,29 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: TextField(
-                                    controller: _queryController,
-                                    decoration: const InputDecoration(
-                                      hintText: 'Enter your query...',
-                                      border: OutlineInputBorder(),
+                                  child: KeyboardListener(
+                                    focusNode: FocusNode(),
+                                    onKeyEvent: (KeyEvent event) {
+                                      if (event is KeyDownEvent &&
+                                          event.logicalKey ==
+                                              LogicalKeyboardKey.enter &&
+                                          !HardwareKeyboard
+                                              .instance
+                                              .isShiftPressed) {
+                                        _sendQuery();
+                                      }
+                                    },
+                                    child: TextField(
+                                      controller: _queryController,
+                                      maxLines: null,
+                                      minLines: 1,
+                                      keyboardType: TextInputType.multiline,
+                                      textInputAction: TextInputAction.newline,
+                                      decoration: const InputDecoration(
+                                        hintText: 'Enter your query...',
+                                        border: OutlineInputBorder(),
+                                      ),
                                     ),
-                                    onSubmitted: (_) => _sendQuery(),
                                   ),
                                 ),
                                 const SizedBox(width: 8),

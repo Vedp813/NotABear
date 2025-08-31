@@ -64,50 +64,119 @@ class StockTableCard extends StatelessWidget {
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: AppColors.borderColor)),
             ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.table_chart,
-                  color: AppColors.accent,
-                  size: 20,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                const Text(
-                  'Stock Screener Results',
-                  style: AppTextStyles.heading3,
-                ),
-                const Spacer(),
-                if (currentTable.isNotEmpty) ...[
-                  Text(
-                    '${currentTable.length} stocks',
-                    style: AppTextStyles.bodySmall,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  OutlinedButton.icon(
-                    onPressed: onEditColumns,
-                    icon: const Icon(Icons.tune, size: 16),
-                    label: const Text('Edit Columns'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isMobile = constraints.maxWidth < 600;
+
+                if (isMobile && currentTable.isNotEmpty) {
+                  // Mobile layout: stack title and buttons vertically
+                  return Column(
+                    children: [
+                      // Title row
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.table_chart,
+                            color: AppColors.accent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          const Expanded(
+                            child: Text(
+                              'Stock Screener Results',
+                              style: AppTextStyles.heading3,
+                            ),
+                          ),
+                          Text(
+                            '${currentTable.length} stocks',
+                            style: AppTextStyles.bodySmall,
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ElevatedButton.icon(
-                    onPressed: onSaveTable,
-                    icon: const Icon(Icons.save, size: 16),
-                    label: const Text('Save'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
+                      const SizedBox(height: AppSpacing.sm),
+                      // Action buttons row
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: onEditColumns,
+                              icon: const Icon(Icons.tune, size: 16),
+                              label: const Text('Edit Columns'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xs,
+                                  vertical: AppSpacing.xs,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: onSaveTable,
+                              icon: const Icon(Icons.save, size: 16),
+                              label: const Text('Save'),
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xs,
+                                  vertical: AppSpacing.xs,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ],
-              ],
+                    ],
+                  );
+                } else {
+                  // Desktop layout: horizontal row
+                  return Row(
+                    children: [
+                      const Icon(
+                        Icons.table_chart,
+                        color: AppColors.accent,
+                        size: 20,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const Text(
+                        'Stock Screener Results',
+                        style: AppTextStyles.heading3,
+                      ),
+                      const Spacer(),
+                      if (currentTable.isNotEmpty) ...[
+                        Text(
+                          '${currentTable.length} stocks',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        OutlinedButton.icon(
+                          onPressed: onEditColumns,
+                          icon: const Icon(Icons.tune, size: 16),
+                          label: const Text('Edit Columns'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        ElevatedButton.icon(
+                          onPressed: onSaveTable,
+                          icon: const Icon(Icons.save, size: 16),
+                          label: const Text('Save'),
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                }
+              },
             ),
           ),
 

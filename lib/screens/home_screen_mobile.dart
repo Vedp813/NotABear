@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import '../constants/app_theme.dart';
 import '../widgets/stock_table_card.dart';
 import '../widgets/chat_bubble.dart';
+import '../widgets/message_input.dart';
+import '../models/chat_message.dart';
 
-class HomeScreenMobile extends StatelessWidget {
+class HomeScreenMobile extends StatefulWidget {
   final String? initialQuery;
   final List<String>? initialColumns;
   final String? title;
@@ -21,6 +23,10 @@ class HomeScreenMobile extends StatelessWidget {
   final Function(String)? onSort;
   final String? sortColumn;
   final bool sortAscending;
+  final List<ChatMessage> messages;
+  final bool isStreaming;
+  final Function(String) onSendMessage;
+  final String? lastScreenQuery;
 
   const HomeScreenMobile({
     Key? key,
@@ -41,114 +47,485 @@ class HomeScreenMobile extends StatelessWidget {
     this.onSort,
     this.sortColumn,
     this.sortAscending = true,
+    required this.messages,
+    required this.isStreaming,
+    required this.onSendMessage,
+    this.lastScreenQuery,
   }) : super(key: key);
 
   @override
+  State<HomeScreenMobile> createState() => _HomeScreenMobileState();
+}
+
+class _HomeScreenMobileState extends State<HomeScreenMobile>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  late TextEditingController _chatController;
+  late TextEditingController _queryController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _chatController = TextEditingController();
+    _queryController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _chatController.dispose();
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  void _sendMessage() {
+    final text = _chatController.text.trim();
+    if (text.isNotEmpty) {
+      widget.onSendMessage(text);
+      _chatController.clear();
+    }
+  }
+
+  void _executeQuery() {
+    final text = _queryController.text.trim();
+    if (text.isNotEmpty) {
+      widget.onSendMessage(text);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // Check if we need to show the AppBar (for saved tables)
+    final showAppBar =
+        widget.title != null ||
+        widget.onBack != null ||
+        widget.onDelete != null;
+
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.cardBackground,
-        automaticallyImplyLeading: false,
-        title: Row(
-          children: [
-            if (onBack != null)
-              IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                onPressed: onBack,
+      appBar: showAppBar
+          ? AppBar(
+              backgroundColor: AppColors.cardBackground,
+              automaticallyImplyLeading: false,
+              title: Row(
+                children: [
+                  if (widget.onBack != null)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: widget.onBack,
+                    ),
+                  if (widget.title != null)
+                    Text(widget.title!, style: AppTextStyles.heading2),
+                ],
               ),
-            Text(title ?? 'Home', style: AppTextStyles.heading2),
-          ],
-        ),
-        actions: onDelete != null
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
-                  tooltip: 'Delete Table',
-                  onPressed: onDelete,
-                ),
-              ]
-            : null,
-      ),
-      body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (initialQuery != null && initialQuery!.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 12,
-                  ),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.grey[800],
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'Query: $initialQuery',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+              actions: widget.onDelete != null
+                  ? [
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        tooltip: 'Delete Table',
+                        onPressed: widget.onDelete,
+                      ),
+                    ]
+                  : null,
+              bottom: TabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
+                  Tab(text: 'Query', icon: Icon(Icons.search)),
+                  Tab(text: 'Chat', icon: Icon(Icons.chat)),
+                ],
+                labelColor: AppColors.accent,
+                unselectedLabelColor: Colors.white70,
+                indicatorColor: AppColors.accent,
+              ),
+            )
+          : null,
+      body: showAppBar
+          ? TabBarView(
+              controller: _tabController,
+              children: [_buildStocksTab(), _buildQueryTab(), _buildChatTab()],
+            )
+          : SafeArea(
+              child: Column(
+                children: [
+                  // Tab bar directly under top nav without AppBar space
+                  Container(
+                    color: AppColors.cardBackground,
+                    child: TabBar(
+                      controller: _tabController,
+                      tabs: const [
+                        Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
+                        Tab(text: 'Query', icon: Icon(Icons.search)),
+                        Tab(text: 'Chat', icon: Icon(Icons.chat)),
+                      ],
+                      labelColor: AppColors.accent,
+                      unselectedLabelColor: Colors.white70,
+                      indicatorColor: AppColors.accent,
                     ),
                   ),
-                ),
-              StockTableCard(
-                currentTable: currentTable,
-                selectedColumns: initialColumns ?? [],
-                allColumns: initialColumns ?? [],
-                isLoadingStocks: isLoadingStocks,
-                onEditColumns: onEditColumns,
-                onSaveTable: onSaveTable,
-                stocksPerPage: stocksPerPage,
-                currentPage: currentPage,
-                onSort: onSort,
-                sortColumn: sortColumn,
-                sortAscending: sortAscending,
+                  // Tab content
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildStocksTab(),
+                        _buildQueryTab(),
+                        _buildChatTab(),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              if (totalPages > 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
+            ),
+    );
+  }
+
+  Widget _buildStocksTab() {
+    return Column(
+      children: [
+        // Query display banner
+        if (widget.lastScreenQuery != null &&
+            widget.lastScreenQuery!.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            decoration: BoxDecoration(
+              color: Colors.grey[800],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'Query: ${widget.lastScreenQuery!}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
+
+        // Stock table content
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: widget.currentTable.isNotEmpty
+                ? Column(
+                    children: [
+                      // Stock table
+                      Expanded(
+                        child: StockTableCard(
+                          currentTable: widget.currentTable,
+                          selectedColumns: widget.initialColumns ?? [],
+                          allColumns: widget.initialColumns ?? [],
+                          isLoadingStocks: widget.isLoadingStocks,
+                          onEditColumns: widget.onEditColumns,
+                          onSaveTable: widget.onSaveTable,
+                          stocksPerPage: widget.stocksPerPage,
+                          currentPage: widget.currentPage,
+                          onSort: widget.onSort,
+                          sortColumn: widget.sortColumn,
+                          sortAscending: widget.sortAscending,
+                        ),
+                      ),
+
+                      // Pagination and stats
+                      if (widget.totalPages > 1 || widget.totalStocks > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Column(
+                            children: [
+                              // Pagination
+                              if (widget.totalPages > 1)
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.chevron_left,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed:
+                                          widget.currentPage > 1 &&
+                                              !widget.isLoadingStocks
+                                          ? () => widget.onPageChange(
+                                              widget.currentPage - 1,
+                                            )
+                                          : null,
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.cardBackground,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        '${widget.currentPage} / ${widget.totalPages}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.chevron_right,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed:
+                                          widget.currentPage <
+                                                  widget.totalPages &&
+                                              !widget.isLoadingStocks
+                                          ? () => widget.onPageChange(
+                                              widget.currentPage + 1,
+                                            )
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              // Total stocks
+                              if (widget.totalStocks > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    'Total stocks: ${widget.totalStocks}',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  )
+                : Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      margin: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBackground,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.table_chart,
+                            size: 64,
+                            color: Colors.grey[600],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No stock data available',
+                            style: TextStyle(
+                              color: Colors.grey[300],
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Use the Query tab to search for stocks\nor Chat tab to get recommendations',
+                            style: TextStyle(
+                              color: Colors.grey[500],
+                              fontSize: 14,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQueryTab() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Stock Query',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: TextField(
+                controller: _queryController,
+                maxLines: null,
+                expands: true,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+                decoration: InputDecoration(
+                  hintText:
+                      'Enter your stock screening query...\n\nExample: "Show me companies with P/E ratio less than 15 and market cap greater than 1000 crores"',
+                  hintStyle: TextStyle(color: Colors.grey[500], fontSize: 15),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.grey[700]!),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: Colors.grey[700]!),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(color: AppColors.accent, width: 2),
+                  ),
+                  filled: true,
+                  fillColor: AppColors.darkBackground,
+                  contentPadding: const EdgeInsets.all(16),
+                ),
+                textAlignVertical: TextAlignVertical.top,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: widget.isLoadingStocks || widget.isStreaming
+                    ? null
+                    : _executeQuery,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  elevation: 0,
+                ),
+                child: widget.isLoadingStocks || widget.isStreaming
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Executing Query...',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search, size: 20),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Execute Query',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildChatTab() {
+    return Column(
+      children: [
+        Expanded(
+          child: widget.messages.isEmpty
+              ? Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  margin: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBackground,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.chevron_left),
-                        onPressed: currentPage > 1 && !isLoadingStocks
-                            ? () => onPageChange(currentPage - 1)
-                            : null,
+                      Icon(
+                        Icons.chat_bubble_outline,
+                        size: 64,
+                        color: Colors.grey[600],
                       ),
+                      const SizedBox(height: 16),
                       Text(
-                        '$currentPage / $totalPages',
-                        style: const TextStyle(color: Colors.white),
+                        'Start a conversation',
+                        style: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.chevron_right),
-                        onPressed: currentPage < totalPages && !isLoadingStocks
-                            ? () => onPageChange(currentPage + 1)
-                            : null,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Ask questions about stocks or request data analysis',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount:
+                      widget.messages.length + (widget.isStreaming ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (widget.isStreaming && index == widget.messages.length) {
+                      return const ChatBubble(
+                        message: "Typing...",
+                        isUser: false,
+                      );
+                    }
+                    final msg = widget.messages[index];
+                    return ChatBubble(message: msg.text, isUser: msg.isUser);
+                  },
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  'Total stocks: $totalStocks',
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontWeight: FontWeight.w400,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ],
+        ),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.cardBackground,
+            border: Border(top: BorderSide(color: Colors.grey[800]!)),
+          ),
+          child: MessageInput(
+            controller: _chatController,
+            onSend: _sendMessage,
           ),
         ),
-      ),
+      ],
     );
   }
 }

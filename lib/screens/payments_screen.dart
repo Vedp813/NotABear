@@ -72,60 +72,107 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
-      body: Column(
-        children: [
-          const SizedBox(height: 32),
-          Text(
-            'Choose Your Plan',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
-            textAlign: TextAlign.center,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              const SizedBox(height: 16),
+              Text(
+                'Choose Your Plan',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 32),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobile = constraints.maxWidth < 800;
+
+                  if (isMobile) {
+                    // Mobile layout: Stack cards vertically
+                    return Column(
+                      children: [
+                        _buildPlanCard(
+                          context,
+                          title: 'Trial Pack',
+                          price: '₹ 20',
+                          period: '/mo',
+                          features: ['5 Queries'],
+                          amount: 20,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildPlanCard(
+                          context,
+                          title: 'Weekly Pack',
+                          price: '₹ 400',
+                          period: '/mo',
+                          features: ['Unlimited Queries'],
+                          amount: 400,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildPlanCard(
+                          context,
+                          title: 'Monthly Pack',
+                          price: '₹ 1200',
+                          period: '/mo',
+                          features: ['Unlimited Queries'],
+                          amount: 1200,
+                        ),
+                      ],
+                    );
+                  } else {
+                    // Desktop layout: Horizontal row
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 48.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _buildPlanCard(
+                              context,
+                              title: 'Trial Pack',
+                              price: '₹ 20',
+                              period: '/mo',
+                              features: ['5 Queries'],
+                              amount: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 32),
+                          Expanded(
+                            child: _buildPlanCard(
+                              context,
+                              title: 'Weekly Pack',
+                              price: '₹ 400',
+                              period: '/mo',
+                              features: ['Unlimited Queries'],
+                              amount: 400,
+                            ),
+                          ),
+                          const SizedBox(width: 32),
+                          Expanded(
+                            child: _buildPlanCard(
+                              context,
+                              title: 'Monthly Pack',
+                              price: '₹ 1200',
+                              period: '/mo',
+                              features: ['Unlimited Queries'],
+                              amount: 1200,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 32),
+            ],
           ),
-          const SizedBox(height: 32),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 48.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _buildPlanCard(
-                    context,
-                    title: 'Trial Pack',
-                    price: '₹ 20',
-                    period: '/mo',
-                    features: ['5 Queries'],
-                    amount: 20,
-                  ),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  child: _buildPlanCard(
-                    context,
-                    title: 'Weekly Pack',
-                    price: '₹ 400',
-                    period: '/mo',
-                    features: ['Unlimited Queries'],
-                    amount: 400,
-                  ),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  child: _buildPlanCard(
-                    context,
-                    title: 'Monthly Pack',
-                    price: '₹ 1200',
-                    period: '/mo',
-                    features: ['Unlimited Queries'],
-                    amount: 1200,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -139,12 +186,14 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     required int amount,
   }) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 16, horizontal: 0),
-      constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
-      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
+      constraints: const BoxConstraints(minHeight: 280, maxWidth: 400),
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.grey[900],
+        color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderColor),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.12),
@@ -159,34 +208,34 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
+            style: AppTextStyles.heading2,
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                price,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: AppColors.accent,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  price,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 4),
               Text(
                 period,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(color: Colors.white70),
+                style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           ...features.map(
             (feature) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -195,11 +244,13 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 children: [
                   Icon(Icons.check_circle, color: AppColors.accent, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                    feature,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyLarge?.copyWith(color: Colors.white),
+                  Flexible(
+                    child: Text(
+                      feature,
+                      style: AppTextStyles.bodyLarge,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
@@ -207,12 +258,12 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           ),
           const SizedBox(height: 24),
           SizedBox(
-            width: 160,
+            width: double.infinity,
+            height: 48,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
