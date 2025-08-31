@@ -11,6 +11,9 @@ class StockTableCard extends StatelessWidget {
   final VoidCallback onSaveTable;
   final int stocksPerPage;
   final int currentPage;
+  final Function(String)? onSort;
+  final String? sortColumn;
+  final bool sortAscending;
 
   const StockTableCard({
     super.key,
@@ -22,6 +25,9 @@ class StockTableCard extends StatelessWidget {
     required this.onSaveTable,
     required this.stocksPerPage,
     required this.currentPage,
+    this.onSort,
+    this.sortColumn,
+    this.sortAscending = true,
   });
 
   @override
@@ -138,6 +144,9 @@ class StockTableCard extends StatelessWidget {
                       allColumns: allColumns,
                       stocksPerPage: stocksPerPage,
                       currentPage: currentPage,
+                      onSort: onSort,
+                      sortColumn: sortColumn,
+                      sortAscending: sortAscending,
                     ),
                   ),
           ),

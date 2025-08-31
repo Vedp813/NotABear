@@ -7,6 +7,9 @@ class StockTable extends StatelessWidget {
   final List<String> allColumns;
   final int stocksPerPage;
   final int currentPage;
+  final Function(String)? onSort;
+  final String? sortColumn;
+  final bool sortAscending;
 
   const StockTable({
     super.key,
@@ -15,6 +18,9 @@ class StockTable extends StatelessWidget {
     required this.allColumns,
     required this.stocksPerPage,
     required this.currentPage,
+    this.onSort,
+    this.sortColumn,
+    this.sortAscending = true,
   });
 
   String _formatValue(dynamic value, String key) {
@@ -73,14 +79,36 @@ class StockTable extends StatelessWidget {
                     vertical: 12,
                     horizontal: 8,
                   ),
-                  child: Text(
-                    col,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        col,
+                        style: AppTextStyles.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      if (onSort != null && col != 's_no') ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          sortColumn == col
+                              ? (sortAscending
+                                    ? Icons.arrow_upward
+                                    : Icons.arrow_downward)
+                              : Icons.unfold_more,
+                          size: 16,
+                          color: sortColumn == col
+                              ? AppColors.accent
+                              : AppColors.textTertiary,
+                        ),
+                      ],
+                    ],
                   ),
                 ),
+                onSort: onSort != null && col != 's_no'
+                    ? (columnIndex, ascending) => onSort!(col)
+                    : null,
               );
             }).toList(),
             rows: List.generate(stocks.length, (rowIdx) {

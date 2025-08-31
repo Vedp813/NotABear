@@ -18,6 +18,9 @@ class HomeScreenMobile extends StatelessWidget {
   final Function(int) onPageChange;
   final Function() onEditColumns;
   final Function() onSaveTable;
+  final Function(String)? onSort;
+  final String? sortColumn;
+  final bool sortAscending;
 
   const HomeScreenMobile({
     Key? key,
@@ -35,6 +38,9 @@ class HomeScreenMobile extends StatelessWidget {
     required this.onPageChange,
     required this.onEditColumns,
     required this.onSaveTable,
+    this.onSort,
+    this.sortColumn,
+    this.sortAscending = true,
   }) : super(key: key);
 
   @override
@@ -99,6 +105,9 @@ class HomeScreenMobile extends StatelessWidget {
                 onSaveTable: onSaveTable,
                 stocksPerPage: stocksPerPage,
                 currentPage: currentPage,
+                onSort: onSort,
+                sortColumn: sortColumn,
+                sortAscending: sortAscending,
               ),
               if (totalPages > 1)
                 Padding(

@@ -132,6 +132,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _sendQuery() {}
 
+  // Sort table by column
+  void _sortTable(String columnKey) {
+    setState(() {
+      if (_sortColumn == columnKey) {
+        _sortAscending = !_sortAscending;
+      } else {
+        _sortColumn = columnKey;
+        _sortAscending = true;
+      }
+
+      currentTable.sort((a, b) {
+        var aValue = a[columnKey];
+        var bValue = b[columnKey];
+
+        // Handle null values
+        if (aValue == null && bValue == null) return 0;
+        if (aValue == null) return _sortAscending ? -1 : 1;
+        if (bValue == null) return _sortAscending ? 1 : -1;
+
+        // Convert to comparable values
+        double? aNum = double.tryParse(aValue.toString());
+        double? bNum = double.tryParse(bValue.toString());
+
+        int comparison;
+        if (aNum != null && bNum != null) {
+          // Numeric comparison
+          comparison = aNum.compareTo(bNum);
+        } else {
+          // String comparison
+          comparison = aValue.toString().compareTo(bValue.toString());
+        }
+
+        return _sortAscending ? comparison : -comparison;
+      });
+    });
+  }
+
   final List<ChatMessage> _messages = [];
   final TextEditingController _chatController = TextEditingController();
   final TextEditingController _queryController = TextEditingController();
@@ -144,6 +181,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isStreaming = false;
   bool _isLoadingStocks = false;
   bool _isChatMode = true;
+
+  // Sorting state
+  String? _sortColumn;
+  bool _sortAscending = true;
 
   // Fetch stocks for a specific page
   Future<void> _fetchStocksForPage(int page) async {
@@ -601,6 +642,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onSaveTable: _saveTable,
                           stocksPerPage: _stocksPerPage,
                           currentPage: _currentPage,
+                          onSort: _sortTable,
+                          sortColumn: _sortColumn,
+                          sortAscending: _sortAscending,
                         ),
                       ),
                       if (_totalPages > 1)
