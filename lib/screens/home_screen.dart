@@ -35,6 +35,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Generate a new ThreadID using UUID
+  void _generateThreadId() {
+    threadId = UniqueKey().toString();
+  }
+
   final int _stocksPerPage = 14;
 
   // Pagination state
@@ -263,6 +268,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _sortColumn;
   bool _sortAscending = true;
 
+  // ThreadID for chat context
+  String threadId = '';
+
   // Fetch stocks for a specific page
   Future<void> _fetchStocksForPage(int page) async {
     // Always use widget.initialQuery for saved table, else use lastScreenQuery
@@ -306,6 +314,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _generateThreadId();
     if (widget.initialQuery != null) {
       // Saved Table: always use initialQuery for both header and data
       lastScreenQuery = widget.initialQuery!;
@@ -490,6 +499,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // Check if token is expired and try to refresh
       if (authProvider.isTokenExpired) {
         await authProvider.signOut();
+        _generateThreadId();
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
@@ -523,6 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
               });
               _scrollToBottom();
             },
+            threadId: threadId,
           );
 
       // After streaming finishes, check if a screen_stock instruction was emitted
@@ -567,7 +578,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Mobile version of send message (doesn't use text controller)
-  void _sendMessageMobile(String text) async {
+  void _sendMessageMobileWithThread(String text, String threadId) async {
     if (text.isEmpty) return;
 
     setState(() {
@@ -584,6 +595,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // Check if token is expired and try to refresh
       if (authProvider.isTokenExpired) {
         await authProvider.signOut();
+        _generateThreadId();
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
@@ -612,6 +624,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               });
             },
+            threadId: threadId,
           );
 
       // After streaming finishes, check if a screen_stock instruction was emitted
@@ -658,6 +671,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Removed persistent error message state
+
   void _saveTable() {
     if (currentTable.isEmpty || lastScreenQuery == null) return;
     final TextEditingController titleController = TextEditingController();
@@ -695,8 +710,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 final desc = descController.text.trim();
                 if (title.isEmpty || desc.isEmpty) return;
                 Navigator.pop(context);
-                String notificationMsg = '';
-                Color notificationColor = Colors.green;
                 try {
                   final authProvider = Provider.of<AuthProviderSignIn>(
                     context,
@@ -704,44 +717,85 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                   final token = authProvider.idToken;
                   final uid = authProvider.uid ?? '';
+                  String snackMsg = '';
+                  Color snackColor = Colors.green;
                   if (token == null || token.isEmpty || uid.isEmpty) {
-                    notificationMsg =
-                        "No auth token or UID found. Please log in.";
-                    notificationColor = Colors.red;
+                    snackMsg = "No auth token or UID found. Please log in.";
+                    snackColor = Colors.red;
                   } else {
                     final screenerService = ScreenerService(
                       screenerUrl: baseUrl,
                       token: token,
                     );
                     final timestamp_curr = DateTime.now().toIso8601String();
-                    final success = await screenerService.saveTable(
-                      title: title,
-                      description: desc,
-                      screenQuery: lastScreenQuery!,
-                      columns: selectedColumns
-                          .where((col) => col != 's_no')
-                          .toList(),
-                      uid: uid,
-                      timestamp: timestamp_curr,
-                    );
-                    if (success) {
-                      notificationMsg = 'Table saved!';
-                      notificationColor = Colors.green;
-                    } else {
-                      notificationMsg = 'Failed to save table.';
-                      notificationColor = Colors.red;
+                    try {
+                      final success = await screenerService.saveTable(
+                        title: title,
+                        description: desc,
+                        screenQuery: lastScreenQuery!,
+                        columns: selectedColumns
+                            .where((col) => col != 's_no')
+                            .toList(),
+                        uid: uid,
+                        timestamp: timestamp_curr,
+                      );
+                      if (success) {
+                        snackMsg = 'Table saved!';
+                        snackColor = Colors.green;
+                      } else {
+                        snackMsg = 'Failed to save table.';
+                        snackColor = Colors.red;
+                      }
+                    } catch (e) {
+                      String errorMsg = e.toString();
+                      if (errorMsg.contains('409') &&
+                          errorMsg.contains('detail')) {
+                        snackMsg = "Failed to save table: $errorMsg";
+                        snackColor = Colors.red;
+                      } else {
+                        snackMsg = "Error saving table: $errorMsg";
+                        snackColor = Colors.red;
+                      }
                     }
                   }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        snackMsg,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      backgroundColor: snackColor,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      margin: const EdgeInsets.all(16),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
                 } catch (e) {
-                  notificationMsg = 'Error saving table: $e';
-                  notificationColor = Colors.red;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        "Error saving table: $e",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      margin: const EdgeInsets.all(16),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
                 }
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(notificationMsg),
-                    backgroundColor: notificationColor,
-                  ),
-                );
               },
               child: const Text('Save'),
             ),
@@ -756,6 +810,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final isMobile = MediaQuery.of(context).size.width < 600;
     return Consumer<AuthProviderSignIn>(
       builder: (context, authProvider, _) {
+        // Regenerate threadId on login
+        if ((authProvider.idToken?.isNotEmpty ?? false) && threadId.isEmpty) {
+          _generateThreadId();
+        }
         final credits = authProvider.credits;
         final premiumExpiry = authProvider.premiumExpiryDate;
         String premiumText = '';
@@ -791,15 +849,18 @@ class _HomeScreenState extends State<HomeScreen> {
             sortAscending: _sortAscending,
             messages: _messages,
             isStreaming: _isStreaming,
-            onSendMessage: (text) {
+            onSendMessage: (text, threadId) {
               setState(() {
                 _messages.add(ChatMessage(text: text, isUser: true));
               });
-              _sendMessageMobile(text);
+              _sendMessageMobileWithThread(text, threadId);
             },
             lastScreenQuery: lastScreenQuery,
           );
         }
+        // ...existing code...
+        // Mobile chat handler with threadId
+
         return Scaffold(
           backgroundColor: AppColors.darkBackground,
           appBar: widget.title != null
@@ -817,47 +878,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: widget.onBack,
                         ),
                       Text(widget.title!, style: AppTextStyles.heading2),
-                      const SizedBox(width: 24),
-                      // Credits display
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.amber[700],
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.monetization_on,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Credits: $creditsDisplay',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            if (premiumText.isNotEmpty) ...[
-                              const SizedBox(width: 18),
-                              Text(
-                                premiumText,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w500,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                   actions: widget.onDelete != null

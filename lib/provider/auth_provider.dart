@@ -79,30 +79,18 @@ class AuthProviderSignIn extends ChangeNotifier {
     }
   }
 
-  // Restore user info from cache on app startup
-  Future<void> restoreFromCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    _idToken = prefs.getString('auth_idToken');
-    _email = prefs.getString('auth_email');
-    _displayName = prefs.getString('auth_displayName');
-    _photoUrl = prefs.getString('auth_photoUrl');
-    _credits = prefs.getInt('auth_credits') ?? 0;
-    // If any critical info is missing, force logout
-    if (_idToken == null ||
-        _idToken!.isEmpty ||
-        _email == null ||
-        _email!.isEmpty ||
-        _displayName == null ||
-        _displayName!.isEmpty) {
-      clear();
-    } else {
-      notifyListeners();
-    }
-  }
+  // No need to restore tokens from cache; use Firebase Auth persistence
 
   String? get uid => FirebaseAuth.instance.currentUser?.uid;
   String? _idToken;
   String? get idToken => _idToken;
+  // Always get fresh token from Firebase Auth
+  Future<String?> getFreshIdToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    return await user.getIdToken(true);
+  }
+
   // Call this to check and clear if token expired
   void checkAndClearIfExpired() {
     if (isTokenExpired) {
@@ -119,7 +107,7 @@ class AuthProviderSignIn extends ChangeNotifier {
   String? _photoUrl;
   String? get photoUrl => _photoUrl;
 
-  // Set user info & token after login
+  // Set user info after login
   void setUser({
     required String idToken,
     String? email,
@@ -134,20 +122,10 @@ class AuthProviderSignIn extends ChangeNotifier {
     if (credits != null) {
       _credits = credits;
     }
-    // Save to cache
-    _saveToCache();
     notifyListeners();
   }
 
-  // I didnt want you to fetch the data and store them in Shared preference like cache
-  Future<void> _saveToCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_idToken', _idToken ?? '');
-    await prefs.setString('auth_email', _email ?? '');
-    await prefs.setString('auth_displayName', _displayName ?? '');
-    await prefs.setString('auth_photoUrl', _photoUrl ?? '');
-    await prefs.setInt('auth_credits', _credits);
-  }
+  // No need to save tokens to cache
 
   Future<void> signOut() async {
     try {
@@ -170,17 +148,8 @@ class AuthProviderSignIn extends ChangeNotifier {
     _email = null;
     _displayName = null;
     _photoUrl = null;
-    // Remove from cache
-    _clearCache();
     notifyListeners();
   }
 
-  Future<void> _clearCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('auth_idToken');
-    await prefs.remove('auth_email');
-    await prefs.remove('auth_displayName');
-    await prefs.remove('auth_photoUrl');
-    await prefs.remove('auth_credits');
-  }
+  // No need to clear cache for tokens
 }

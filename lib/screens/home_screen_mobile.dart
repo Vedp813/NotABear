@@ -25,7 +25,7 @@ class HomeScreenMobile extends StatefulWidget {
   final bool sortAscending;
   final List<ChatMessage> messages;
   final bool isStreaming;
-  final Function(String) onSendMessage;
+  final Function(String, String) onSendMessage;
   final String? lastScreenQuery;
 
   const HomeScreenMobile({
@@ -59,6 +59,8 @@ class HomeScreenMobile extends StatefulWidget {
 
 class _HomeScreenMobileState extends State<HomeScreenMobile>
     with SingleTickerProviderStateMixin {
+  // ThreadID for chat context
+  String threadId = '';
   late TabController _tabController;
   late TextEditingController _chatController;
   late TextEditingController _queryController;
@@ -69,6 +71,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
     _tabController = TabController(length: 3, vsync: this);
     _chatController = TextEditingController();
     _queryController = TextEditingController();
+    _generateThreadId();
   }
 
   @override
@@ -82,7 +85,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   void _sendMessage() {
     final text = _chatController.text.trim();
     if (text.isNotEmpty) {
-      widget.onSendMessage(text);
+      widget.onSendMessage(text, threadId);
       _chatController.clear();
     }
   }
@@ -90,8 +93,13 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   void _executeQuery() {
     final text = _queryController.text.trim();
     if (text.isNotEmpty) {
-      widget.onSendMessage(text);
+      widget.onSendMessage(text, threadId);
     }
+  }
+
+  // Generate a new ThreadID using UUID
+  void _generateThreadId() {
+    threadId = UniqueKey().toString();
   }
 
   @override
@@ -128,56 +136,26 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
                       ),
                     ]
                   : null,
-              bottom: TabBar(
-                controller: _tabController,
-                tabs: const [
-                  Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
-                  Tab(text: 'Query', icon: Icon(Icons.search)),
-                  Tab(text: 'Chat', icon: Icon(Icons.chat)),
-                ],
-                labelColor: AppColors.accent,
-                unselectedLabelColor: Colors.white70,
-                indicatorColor: AppColors.accent,
-              ),
             )
           : null,
-      body: showAppBar
-          ? TabBarView(
-              controller: _tabController,
-              children: [_buildStocksTab(), _buildQueryTab(), _buildChatTab()],
-            )
-          : SafeArea(
-              child: Column(
-                children: [
-                  // Tab bar directly under top nav without AppBar space
-                  Container(
-                    color: AppColors.cardBackground,
-                    child: TabBar(
-                      controller: _tabController,
-                      tabs: const [
-                        Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
-                        Tab(text: 'Query', icon: Icon(Icons.search)),
-                        Tab(text: 'Chat', icon: Icon(Icons.chat)),
-                      ],
-                      labelColor: AppColors.accent,
-                      unselectedLabelColor: Colors.white70,
-                      indicatorColor: AppColors.accent,
-                    ),
-                  ),
-                  // Tab content
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildStocksTab(),
-                        _buildQueryTab(),
-                        _buildChatTab(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [_buildStocksTab(), _buildChatTab(), _buildQueryTab()],
+      ),
+      bottomNavigationBar: Container(
+        color: AppColors.cardBackground,
+        child: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
+            Tab(text: 'Chat', icon: Icon(Icons.chat)),
+            Tab(text: 'Query', icon: Icon(Icons.search)),
+          ],
+          labelColor: AppColors.accent,
+          unselectedLabelColor: Colors.white70,
+          indicatorColor: AppColors.accent,
+        ),
+      ),
     );
   }
 

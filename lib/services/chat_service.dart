@@ -18,16 +18,20 @@ class ChatService {
   Future<Map<String, dynamic>> sendPromptStreamed(
     String prompt, {
     required Function(String partialMessage, bool isNewMessage) onStreamUpdate,
+    String? threadId,
   }) async {
-    print('ChatService: Sending prompt "$prompt" to $llmUrl');
     print('ChatService: Authorization header => Bearer $token');
 
+    final Map<String, dynamic> body = {'prompt': prompt};
+    if (threadId != null && threadId.isNotEmpty) {
+      body['thread_id'] = threadId;
+    }
     final request = http.Request('POST', Uri.parse(llmUrl))
       ..headers.addAll({
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       })
-      ..body = jsonEncode({'prompt': prompt});
+      ..body = jsonEncode(body);
 
     final client = http.Client();
     final streamedResponse = await client.send(request);

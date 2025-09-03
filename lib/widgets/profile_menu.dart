@@ -21,12 +21,14 @@ class ProfileMenu extends StatelessWidget {
     bool isPremiumActive = false;
     String creditsDisplay = credits.toString();
     if (premiumExpiry != null) {
-      premiumText =
-          'Premium expires: ' +
-          '${premiumExpiry.year}-${premiumExpiry.month.toString().padLeft(2, '0')}-${premiumExpiry.day.toString().padLeft(2, '0')}';
       isPremiumActive = premiumExpiry.isAfter(DateTime.now());
       if (isPremiumActive) {
+        premiumText =
+            'Premium expires: ' +
+            '${premiumExpiry.year}-${premiumExpiry.month.toString().padLeft(2, '0')}-${premiumExpiry.day.toString().padLeft(2, '0')}';
         creditsDisplay = '∞';
+      } else {
+        premiumText = '';
       }
     }
 
