@@ -105,9 +105,10 @@ class _HomeScreenState extends State<HomeScreen> {
   // Remove static const List<String> ALL_COLUMNS from here
 
   // Use backend keys for selectedColumns
+  // Always present columns
+  static const List<String> alwaysColumns = ['s_no', 'name'];
   List<String> selectedColumns = [
-    's_no', // Use a backend key for S.No. if you want to show serial number
-    'name',
+    ...alwaysColumns,
     'ticker',
     'current_price',
     'market_capitalization',
@@ -116,21 +117,97 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Edit Columns dialog: never repeat columns, always rebuild dialogColumns from selection
   void _editColumns() async {
+    // Remove alwaysColumns from edit options
+    final editableColumns = kAllColumns
+        .where((col) => !alwaysColumns.contains(col))
+        .toList();
     await showDialog<void>(
       context: context,
       builder: (context) => EditColumnsDialog(
-        allColumns: kAllColumns,
-        selectedColumns: selectedColumns,
+        allColumns: editableColumns,
+        selectedColumns: selectedColumns
+            .where((col) => !alwaysColumns.contains(col))
+            .toList(),
         onApply: (newSelected) {
           setState(() {
-            selectedColumns = newSelected;
+            selectedColumns = [...alwaysColumns, ...newSelected];
           });
         },
       ),
     );
   }
 
-  void _sendQuery() {}
+  void _sendQuery() async {
+    final text = _queryController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _isLoadingStocks = true;
+    });
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      String? token = authProvider.idToken;
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
+        }
+        return;
+      }
+      // Always fetch latest credits before query
+      await authProvider.fetchCredits(baseUrl: baseUrl);
+      final chatService = ChatService(
+        llmUrl: '$baseUrl/api/v1/llm/response',
+        screenerUrl: '$baseUrl/api/v1/stocks/screen',
+        token: token!,
+      );
+      final Map<String, dynamic> streamResult = await chatService
+          .sendPromptStreamed(
+            text,
+            onStreamUpdate: (partialMessage, isNewMessage) async {},
+          );
+      if (streamResult['action_type'] == 'screen_stock') {
+        final String llmQuery = streamResult['query'];
+        lastScreenQuery = llmQuery;
+        // Persist lastScreenQuery
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('last_screen_query', llmQuery);
+        final screenerService = ScreenerService(
+          screenerUrl: '$baseUrl/api/v1/stocks/screen',
+          token: token,
+        );
+        final response = await screenerService.fetchStockDataPaginated(
+          query: llmQuery,
+          page: 1,
+          limit: _stocksPerPage,
+        );
+        setState(() {
+          currentTable = List<Map<String, dynamic>>.from(response['data']);
+          _totalStocks = response['total'] ?? currentTable.length;
+          _totalPages = (_totalStocks / _stocksPerPage).ceil();
+          _currentPage = 1;
+        });
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('LLM did not return a valid screen_stock action.'),
+          ),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error fetching stock data: $e')));
+    } finally {
+      setState(() {
+        _isLoadingStocks = false;
+      });
+    }
+  }
 
   // Sort table by column
   void _sortTable(String columnKey) {
@@ -231,7 +308,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     if (widget.initialQuery != null) {
       // Saved Table: always use initialQuery for both header and data
-      lastScreenQuery = widget.initialQuery;
+      lastScreenQuery = widget.initialQuery!;
       _queryController.text = lastScreenQuery ?? '';
       // Fetch data immediately for saved table
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -295,7 +372,11 @@ class _HomeScreenState extends State<HomeScreen> {
         final preferredColumns = authProvider.preferredColumns;
         if (preferredColumns != null && preferredColumns.isNotEmpty) {
           setState(() {
-            selectedColumns = preferredColumns;
+            // Always include alwaysColumns, ignore if not present in preferredColumns
+            final filtered = preferredColumns
+                .where((col) => !alwaysColumns.contains(col))
+                .toList();
+            selectedColumns = [...alwaysColumns, ...filtered];
           });
         }
         final prefs = await SharedPreferences.getInstance();
@@ -340,7 +421,31 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
     if (widget.initialColumns != null && widget.initialColumns!.isNotEmpty) {
-      selectedColumns = List<String>.from(widget.initialColumns!);
+      // Always include alwaysColumns, ignore if not present in initialColumns
+      final filtered = widget.initialColumns!
+          .where((col) => !alwaysColumns.contains(col))
+          .toList();
+      selectedColumns = [...alwaysColumns, ...filtered];
+    } else {
+      // On reload, fetch preferred columns from login API
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final authProvider = Provider.of<AuthProviderSignIn>(
+          context,
+          listen: false,
+        );
+        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+        final preferredColumns = authProvider.preferredColumns;
+        setState(() {
+          if (preferredColumns != null && preferredColumns.isNotEmpty) {
+            final filtered = preferredColumns
+                .where((col) => !alwaysColumns.contains(col))
+                .toList();
+            selectedColumns = [...alwaysColumns, ...filtered];
+          } else {
+            selectedColumns = [...alwaysColumns];
+          }
+        });
+      });
     }
   }
 
@@ -392,6 +497,9 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return;
       }
+
+      // Always fetch latest credits before chat
+      await authProvider.fetchCredits(baseUrl: baseUrl);
 
       final chatService = ChatService(
         llmUrl: '$baseUrl/api/v1/llm/response',
@@ -587,46 +695,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 final desc = descController.text.trim();
                 if (title.isEmpty || desc.isEmpty) return;
                 Navigator.pop(context);
-                final authProvider = Provider.of<AuthProviderSignIn>(
-                  context,
-                  listen: false,
-                );
-                final token = authProvider.idToken;
-                final uid = authProvider.uid ?? '';
-                if (token == null || token.isEmpty || uid.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        "No auth token or UID found. Please log in.",
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                final screenerService = ScreenerService(
-                  screenerUrl: baseUrl,
-                  token: token,
-                );
-                final timestamp_curr = DateTime.now().toIso8601String();
-                final success = await screenerService.saveTable(
-                  title: title,
-                  description: desc,
-                  screenQuery: lastScreenQuery!,
-                  columns: selectedColumns
-                      .where((col) => col != 's_no')
-                      .toList(),
-                  uid: uid,
-                  timestamp: timestamp_curr,
-                );
-                if (success) {
-                  ScaffoldMessenger.of(
+                String notificationMsg = '';
+                Color notificationColor = Colors.green;
+                try {
+                  final authProvider = Provider.of<AuthProviderSignIn>(
                     context,
-                  ).showSnackBar(const SnackBar(content: Text('Table saved!')));
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Failed to save table.')),
+                    listen: false,
                   );
+                  final token = authProvider.idToken;
+                  final uid = authProvider.uid ?? '';
+                  if (token == null || token.isEmpty || uid.isEmpty) {
+                    notificationMsg =
+                        "No auth token or UID found. Please log in.";
+                    notificationColor = Colors.red;
+                  } else {
+                    final screenerService = ScreenerService(
+                      screenerUrl: baseUrl,
+                      token: token,
+                    );
+                    final timestamp_curr = DateTime.now().toIso8601String();
+                    final success = await screenerService.saveTable(
+                      title: title,
+                      description: desc,
+                      screenQuery: lastScreenQuery!,
+                      columns: selectedColumns
+                          .where((col) => col != 's_no')
+                          .toList(),
+                      uid: uid,
+                      timestamp: timestamp_curr,
+                    );
+                    if (success) {
+                      notificationMsg = 'Table saved!';
+                      notificationColor = Colors.green;
+                    } else {
+                      notificationMsg = 'Failed to save table.';
+                      notificationColor = Colors.red;
+                    }
+                  }
+                } catch (e) {
+                  notificationMsg = 'Error saving table: $e';
+                  notificationColor = Colors.red;
                 }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(notificationMsg),
+                    backgroundColor: notificationColor,
+                  ),
+                );
               },
               child: const Text('Save'),
             ),
@@ -639,64 +754,126 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
-    if (isMobile) {
-      return HomeScreenMobile(
-        initialQuery: widget.initialQuery,
-        initialColumns: selectedColumns,
-        title: widget.title,
-        onDelete: widget.onDelete,
-        onBack: widget.onBack,
-        currentTable: currentTable,
-        isLoadingStocks: _isLoadingStocks,
-        stocksPerPage: _stocksPerPage,
-        currentPage: _currentPage,
-        totalStocks: _totalStocks,
-        totalPages: _totalPages,
-        onPageChange: _fetchStocksForPage,
-        onEditColumns: _editColumns,
-        onSaveTable: _saveTable,
-        onSort: _sortTable,
-        sortColumn: _sortColumn,
-        sortAscending: _sortAscending,
-        messages: _messages,
-        isStreaming: _isStreaming,
-        onSendMessage: (text) {
-          setState(() {
-            _messages.add(ChatMessage(text: text, isUser: true));
-          });
-          _sendMessageMobile(text);
-        },
-        lastScreenQuery: lastScreenQuery,
-      );
-    }
-    return Scaffold(
-      backgroundColor: AppColors.darkBackground,
-      appBar: widget.title != null
-          ? AppBar(
-              backgroundColor: AppColors.cardBackground,
-              automaticallyImplyLeading: false,
-              title: Row(
-                children: [
-                  if (widget.onBack != null)
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: widget.onBack,
-                    ),
-                  Text(widget.title!, style: AppTextStyles.heading2),
-                ],
-              ),
-              actions: widget.onDelete != null
-                  ? [
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        tooltip: 'Delete Table',
-                        onPressed: widget.onDelete,
+    return Consumer<AuthProviderSignIn>(
+      builder: (context, authProvider, _) {
+        final credits = authProvider.credits;
+        final premiumExpiry = authProvider.premiumExpiryDate;
+        String premiumText = '';
+        bool isPremiumActive = false;
+        String creditsDisplay = credits.toString();
+        if (premiumExpiry != null) {
+          premiumText =
+              'Premium expires on: ' +
+              '${premiumExpiry.year}-${premiumExpiry.month.toString().padLeft(2, '0')}-${premiumExpiry.day.toString().padLeft(2, '0')}';
+          isPremiumActive = premiumExpiry.isAfter(DateTime.now());
+          if (isPremiumActive) {
+            creditsDisplay = '∞';
+          }
+        }
+        if (isMobile) {
+          return HomeScreenMobile(
+            initialQuery: widget.initialQuery,
+            initialColumns: selectedColumns,
+            title: widget.title,
+            onDelete: widget.onDelete,
+            onBack: widget.onBack,
+            currentTable: currentTable,
+            isLoadingStocks: _isLoadingStocks,
+            stocksPerPage: _stocksPerPage,
+            currentPage: _currentPage,
+            totalStocks: _totalStocks,
+            totalPages: _totalPages,
+            onPageChange: _fetchStocksForPage,
+            onEditColumns: _editColumns,
+            onSaveTable: _saveTable,
+            onSort: _sortTable,
+            sortColumn: _sortColumn,
+            sortAscending: _sortAscending,
+            messages: _messages,
+            isStreaming: _isStreaming,
+            onSendMessage: (text) {
+              setState(() {
+                _messages.add(ChatMessage(text: text, isUser: true));
+              });
+              _sendMessageMobile(text);
+            },
+            lastScreenQuery: lastScreenQuery,
+          );
+        }
+        return Scaffold(
+          backgroundColor: AppColors.darkBackground,
+          appBar: widget.title != null
+              ? AppBar(
+                  backgroundColor: AppColors.cardBackground,
+                  automaticallyImplyLeading: false,
+                  title: Row(
+                    children: [
+                      if (widget.onBack != null)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: Colors.white,
+                          ),
+                          onPressed: widget.onBack,
+                        ),
+                      Text(widget.title!, style: AppTextStyles.heading2),
+                      const SizedBox(width: 24),
+                      // Credits display
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.amber[700],
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.monetization_on,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Credits: $creditsDisplay',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            if (premiumText.isNotEmpty) ...[
+                              const SizedBox(width: 18),
+                              Text(
+                                premiumText,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ]
-                  : null,
-            )
-          : null,
-      body: _buildExploreTab(),
+                    ],
+                  ),
+                  actions: widget.onDelete != null
+                      ? [
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            tooltip: 'Delete Table',
+                            onPressed: widget.onDelete,
+                          ),
+                        ]
+                      : null,
+                )
+              : null,
+          body: _buildExploreTab(),
+        );
+      },
     );
   }
 

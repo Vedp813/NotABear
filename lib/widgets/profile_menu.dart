@@ -16,6 +16,19 @@ class ProfileMenu extends StatelessWidget {
     final String firstName = fullName.split(' ').first;
     final String email = authProvider.email ?? 'No email';
     final int credits = authProvider.credits;
+    final premiumExpiry = authProvider.premiumExpiryDate;
+    String premiumText = '';
+    bool isPremiumActive = false;
+    String creditsDisplay = credits.toString();
+    if (premiumExpiry != null) {
+      premiumText =
+          'Premium expires: ' +
+          '${premiumExpiry.year}-${premiumExpiry.month.toString().padLeft(2, '0')}-${premiumExpiry.day.toString().padLeft(2, '0')}';
+      isPremiumActive = premiumExpiry.isAfter(DateTime.now());
+      if (isPremiumActive) {
+        creditsDisplay = '∞';
+      }
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -76,13 +89,24 @@ class ProfileMenu extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Credits: $credits',
+                              'Credits: $creditsDisplay',
                               style: const TextStyle(
                                 color: AppColors.accent,
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+                            if (premiumText.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                premiumText,
+                                style: const TextStyle(
+                                  color: AppColors.accent,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

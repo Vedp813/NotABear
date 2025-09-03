@@ -9,6 +9,8 @@ import '../screens/home_screen.dart';
 import '../widgets/main_layout.dart';
 import "../config.dart";
 import 'dart:convert';
+import '../constants/app_theme.dart';
+import 'package:screener/screens/google_accent_button.dart';
 
 class GoogleSignInScreen extends StatefulWidget {
   const GoogleSignInScreen({super.key});
@@ -103,37 +105,51 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Google Sign-In")),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ElevatedButton.icon(
-              icon: const Icon(Icons.login),
-              label: const Text("Sign in with Google"),
-              onPressed: signInWithGoogle,
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+      backgroundColor: const Color(0xFF181818),
+      body: Center(
+        child: Container(
+          width: 400,
+          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+          decoration: BoxDecoration(
+            color: const Color(0xFF232323),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
               ),
-            ),
-            const SizedBox(height: 20),
-            if (_idToken != null) ...[
-              const Text(
-                "Firebase ID Token:",
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              SelectableText(_idToken!, style: const TextStyle(fontSize: 12)),
             ],
-            const SizedBox(height: 20),
-            if (_backendResponse != null) ...[
-              const Text(
-                "Backend Response:",
-                style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 18),
+              RichText(
+                text: TextSpan(
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 28,
+                    color: Colors.white,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Welcome to '),
+                    TextSpan(
+                      text: 'Screener',
+                      style: TextStyle(
+                        color: AppColors.accent,
+                      ), // AppColors.accent
+                    ),
+                  ],
+                ),
               ),
-              SelectableText(_backendResponse!),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: GoogleAccentButton(onPressed: signInWithGoogle),
+              ),
             ],
-          ],
+          ),
         ),
       ),
     );

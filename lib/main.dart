@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:screener/config.dart';
 import '../screens/google_signin_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -29,6 +30,10 @@ void main() async {
   }
   final authProvider = AuthProviderSignIn();
   await authProvider.restoreFromCache();
+  // Always fetch latest credits after restoring from cache
+  if (authProvider.idToken != null && authProvider.idToken!.isNotEmpty) {
+    await authProvider.fetchCredits(baseUrl: baseUrl);
+  }
   runApp(
     MultiProvider(
       providers: [ChangeNotifierProvider(create: (_) => authProvider)],
