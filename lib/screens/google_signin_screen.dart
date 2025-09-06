@@ -63,10 +63,9 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         },
       );
 
-      int credits = 0;
-      Map<String, dynamic>? userInfo;
       if (response.statusCode == 200) {
-        userInfo = response.body.isNotEmpty
+        int credits = 0;
+        Map<String, dynamic>? userInfo = response.body.isNotEmpty
             ? userInfoFromResponse(response.body)
             : null;
         if (userInfo != null && userInfo['credits'] != null) {
@@ -74,85 +73,114 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
               ? userInfo['credits']
               : int.tryParse(userInfo['credits'].toString()) ?? 0;
         }
-      }
-      // Set user token, info, and credits in provider
-      final authProvider = context.read<AuthProviderSignIn>();
-      authProvider.setUser(
-        idToken: token ?? '',
-        email: userCredential.user?.email,
-        displayName: userCredential.user?.displayName,
-        photoUrl: userCredential.user?.photoURL,
-        credits: credits,
-      );
-
-      if (userInfo != null && userInfo['preferred_columns'] != null) {
-        authProvider.setPreferredColumns(
-          List<String>.from(userInfo['preferred_columns']),
+        // Set user token, info, and credits in provider
+        final authProvider = context.read<AuthProviderSignIn>();
+        authProvider.setUser(
+          idToken: token ?? '',
+          email: userCredential.user?.email,
+          displayName: userCredential.user?.displayName,
+          photoUrl: userCredential.user?.photoURL,
+          credits: credits,
+        );
+        if (userInfo != null && userInfo['preferred_columns'] != null) {
+          authProvider.setPreferredColumns(
+            List<String>.from(userInfo['preferred_columns']),
+          );
+        }
+        // Navigate to HomePage after successful login
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (context) => const MainPage()),
+        );
+      } else {
+        // Backend login failed, sign out from Firebase and Google
+        await FirebaseAuth.instance.signOut();
+        final GoogleSignIn googleSignIn = GoogleSignIn();
+        await googleSignIn.signOut();
+        setState(
+          () => _backendResponse =
+              "Login failed: ${response.statusCode} ${response.reasonPhrase}",
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Login failed: ${response.statusCode} ${response.reasonPhrase}',
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
-      // Navigate to HomePage after successful login
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const MainPage()),
-      );
-      // ...existing code...
     } catch (e) {
       print("Sign-in failed: $e");
       setState(() => _backendResponse = "Error: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Sign-in failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final horizontalMargin = screenWidth < 500 ? 16.0 : 0.0;
     return Scaffold(
       backgroundColor: const Color(0xFF181818),
       body: Center(
-        child: Container(
-          width: 400,
-          padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
-          decoration: BoxDecoration(
-            color: const Color(0xFF232323),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.3),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 18),
-              Image.asset('assets/Logo.png', width: 48, height: 48),
-              const SizedBox(height: 18),
-              RichText(
-                text: TextSpan(
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 28,
-                    color: Colors.white,
-                  ),
-                  children: [
-                    const TextSpan(text: 'Welcome to '),
-                    TextSpan(
-                      text: 'DalalStreet',
-                      style: TextStyle(color: AppColors.accent),
-                    ),
-                    TextSpan(
-                      text: '.ai',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ],
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: horizontalMargin),
+          child: Container(
+            width: 400,
+            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+            decoration: BoxDecoration(
+              color: const Color(0xFF232323),
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.3),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: GoogleAccentButton(onPressed: signInWithGoogle),
-              ),
-            ],
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 18),
+                Image.asset('assets/Logo.png', width: 48, height: 48),
+                const SizedBox(height: 18),
+                Center(
+                  child: RichText(
+                    textAlign: TextAlign.center,
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 28,
+                        color: Colors.white,
+                      ),
+                      children: [
+                        const TextSpan(text: 'Welcome to '),
+                        TextSpan(
+                          text: 'DalalStreet',
+                          style: TextStyle(color: AppColors.accent),
+                        ),
+                        TextSpan(
+                          text: '.ai',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: GoogleAccentButton(onPressed: signInWithGoogle),
+                ),
+              ],
+            ),
           ),
         ),
       ),

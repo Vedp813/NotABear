@@ -129,6 +129,9 @@ class AuthProviderSignIn extends ChangeNotifier {
 
   Future<void> signOut() async {
     try {
+      // Set Firebase Auth persistence to none so session is not restored on reload
+      await FirebaseAuth.instance.setPersistence(Persistence.NONE);
+
       // Sign out from Google
       final GoogleSignIn googleSignIn = GoogleSignIn();
       await googleSignIn.signOut();
