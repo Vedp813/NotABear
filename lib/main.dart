@@ -85,7 +85,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Stock Screener',
+      title: 'DalalStreet.ai',
       theme: createAppTheme(),
       debugShowCheckedModeBanner: false,
       home: Consumer<AuthProviderSignIn>(

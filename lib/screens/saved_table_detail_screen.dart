@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../widgets/stock_table.dart';
+import '../widgets/sticky_stock_table.dart';
 import '../constants/app_theme.dart';
 import '../provider/auth_provider.dart';
 import '../services/screener_service.dart';

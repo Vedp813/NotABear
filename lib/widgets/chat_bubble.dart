@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 
 class ChatBubble extends StatelessWidget {
   final String message;
@@ -17,10 +18,37 @@ class ChatBubble extends StatelessWidget {
           color: isUser ? Color(0xFF00D4AA) : Colors.grey[300],
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(
-          message,
-          style: TextStyle(color: isUser ? Colors.white : Colors.black87),
-        ),
+        child: isUser
+            ? SelectableText(
+                message,
+                style: const TextStyle(color: Colors.white),
+                enableInteractiveSelection: true,
+              )
+            : MarkdownBody(
+                data: message,
+                selectable: true,
+                styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
+                    .copyWith(
+                      p: const TextStyle(color: Colors.black),
+                      h1: const TextStyle(color: Colors.black),
+                      h2: const TextStyle(color: Colors.black),
+                      h3: const TextStyle(color: Colors.black),
+                      h4: const TextStyle(color: Colors.black),
+                      h5: const TextStyle(color: Colors.black),
+                      h6: const TextStyle(color: Colors.black),
+                      code: const TextStyle(color: Colors.black),
+                      blockquote: const TextStyle(color: Colors.black),
+                      listBullet: const TextStyle(color: Colors.black),
+                      tableBody: const TextStyle(color: Colors.black),
+                      tableHead: const TextStyle(color: Colors.black),
+                      em: const TextStyle(color: Colors.black),
+                      strong: const TextStyle(color: Colors.black),
+                      a: const TextStyle(
+                        color: Colors.black,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+              ),
       ),
     );
   }

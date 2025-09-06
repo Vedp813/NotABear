@@ -56,7 +56,6 @@ class ChatService {
           if (line.isEmpty) return;
 
           if (!line.startsWith('data:')) {
-            print('ChatService: Ignored line: $line');
             return;
           }
 
@@ -89,9 +88,6 @@ class ChatService {
 
   /// Call Screener API with query
   Future<List<dynamic>> fetchScreenResults(String query) async {
-    print('ChatService: Fetching stock results for query "$query"');
-    print('ChatService: Authorization header => Bearer $token');
-
     final response = await http.post(
       Uri.parse(screenerUrl),
       headers: {

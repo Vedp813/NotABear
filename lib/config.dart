@@ -1,6 +1,9 @@
 // Ved's System
 // const String baseUrl = 'http://127.0.0.1:8000';
 // Amish System
-const String baseUrl = 'https://apparent-merely-flea.ngrok-free.app';
+// const String baseUrl = 'https://apparent-merely-flea.ngrok-free.app';
 // Ved's ngrok
 // const String baseUrl = 'https://7ff4a9386939.ngrok-free.app';
+// Hosted URL
+const String baseUrl =
+    'https://screener-backend-production-c7e2.up.railway.app';

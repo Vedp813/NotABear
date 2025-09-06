@@ -1,4 +1,4 @@
-// import 'dart:convert';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,8 +13,10 @@ import '../constants/app_theme.dart';
 import '../config.dart';
 import '../screens/google_signin_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../widgets/edit_columns_dialog.dart'; // For kAllColumns
+import '../widgets/edit_columns_dialog.dart';
 import 'home_screen_mobile.dart';
+import '../screens/payments_screen.dart';
+import '../widgets/main_layout.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? initialQuery;
@@ -35,6 +37,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // Helper to refresh credits from backend (login API)
+  Future<void> refreshCredits() async {
+    final authProvider = Provider.of<AuthProviderSignIn>(
+      context,
+      listen: false,
+    );
+    await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+    setState(() {}); // To trigger UI update if needed
+  }
+
+  // Callback to change tab in MainLayout
+  void _navigateToPaymentsTab() {
+    // Find ancestor MainLayout and call its onTabSelected if available
+    final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
+    if (mainLayout != null && mainLayout.onTabSelected != null) {
+      mainLayout.onTabSelected!(2); // Payments tab index
+      // Listen for when user returns from Payments tab and refresh credits
+      Future.delayed(const Duration(milliseconds: 500), () async {
+        // Optionally, you can use a more robust navigation observer or callback
+        await refreshCredits();
+      });
+    }
+  }
+
   // Generate a new ThreadID using UUID
   void _generateThreadId() {
     threadId = UniqueKey().toString();
@@ -163,8 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return;
       }
-      // Always fetch latest credits before query
-      await authProvider.fetchCredits(baseUrl: baseUrl);
+      // Credits are now managed by Provider and updated only on login or explicit refresh
       final chatService = ChatService(
         llmUrl: '$baseUrl/api/v1/llm/response',
         screenerUrl: '$baseUrl/api/v1/stocks/screen',
@@ -315,25 +340,56 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _generateThreadId();
-    if (widget.initialQuery != null) {
-      // Saved Table: always use initialQuery for both header and data
-      lastScreenQuery = widget.initialQuery!;
-      _queryController.text = lastScreenQuery ?? '';
-      // Fetch data immediately for saved table
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final authProvider = Provider.of<AuthProviderSignIn>(
-          context,
-          listen: false,
-        );
-        if (authProvider.isTokenExpired) {
-          await authProvider.signOut();
-          if (mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-            );
-          }
-          return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final authProvider = Provider.of<AuthProviderSignIn>(
+        context,
+        listen: false,
+      );
+      if (authProvider.isTokenExpired) {
+        await authProvider.signOut();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+          );
         }
+        return;
+      }
+      // Only call login API ONCE on page load
+      await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+
+      // Set up columns from provider or widget.initialColumns
+      List<String>? preferredColumns = authProvider.preferredColumns;
+      if (widget.initialColumns != null && widget.initialColumns!.isNotEmpty) {
+        final filtered = widget.initialColumns!
+            .where((col) => !alwaysColumns.contains(col))
+            .toList();
+        selectedColumns = [...alwaysColumns, ...filtered];
+      } else if (preferredColumns != null && preferredColumns.isNotEmpty) {
+        final filtered = preferredColumns
+            .where((col) => !alwaysColumns.contains(col))
+            .toList();
+        selectedColumns = [...alwaysColumns, ...filtered];
+      } else {
+        selectedColumns = [...alwaysColumns];
+      }
+
+      // Set up query from widget.initialQuery or shared preferences
+      if (widget.initialQuery != null) {
+        lastScreenQuery = widget.initialQuery!;
+        _queryController.text = lastScreenQuery ?? '';
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final cachedQuery = prefs.getString('last_screen_query');
+        lastScreenQuery = cachedQuery;
+        _queryController.text = lastScreenQuery ?? '';
+        _messages.add(
+          ChatMessage(text: "Hello, how can I help you?", isUser: false),
+        );
+      }
+
+      // Fetch data for table if query is available
+      final queryToFetch = widget.initialQuery ?? lastScreenQuery;
+      if (queryToFetch != null && queryToFetch.isNotEmpty) {
         setState(() => _isLoadingStocks = true);
         final token = authProvider.idToken;
         if (token != null && token.isNotEmpty) {
@@ -343,7 +399,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
           try {
             final response = await screenerService.fetchStockDataPaginated(
-              query: widget.initialQuery!,
+              query: queryToFetch,
               page: _currentPage,
               limit: _stocksPerPage,
             );
@@ -360,102 +416,8 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() => _isLoadingStocks = false);
           }
         }
-      });
-    } else {
-      // Home Screen: use shared preferences query
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final authProvider = Provider.of<AuthProviderSignIn>(
-          context,
-          listen: false,
-        );
-        if (authProvider.isTokenExpired) {
-          await authProvider.signOut();
-          if (mounted) {
-            Navigator.of(context).pushReplacement(
-              MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-            );
-          }
-          return;
-        }
-        setState(() {});
-        final preferredColumns = authProvider.preferredColumns;
-        if (preferredColumns != null && preferredColumns.isNotEmpty) {
-          setState(() {
-            // Always include alwaysColumns, ignore if not present in preferredColumns
-            final filtered = preferredColumns
-                .where((col) => !alwaysColumns.contains(col))
-                .toList();
-            selectedColumns = [...alwaysColumns, ...filtered];
-          });
-        }
-        final prefs = await SharedPreferences.getInstance();
-        final cachedQuery = prefs.getString('last_screen_query');
-        setState(() {
-          lastScreenQuery = cachedQuery;
-          _queryController.text = lastScreenQuery ?? '';
-          _messages.add(
-            ChatMessage(text: "Hello, how can I help you?", isUser: false),
-          );
-        });
-        if (cachedQuery != null && cachedQuery.isNotEmpty) {
-          setState(() => _isLoadingStocks = true);
-          final token = authProvider.idToken;
-          if (token != null && token.isNotEmpty) {
-            final screenerService = ScreenerService(
-              screenerUrl: '$baseUrl/api/v1/stocks/screen',
-              token: token,
-            );
-            try {
-              final response = await screenerService.fetchStockDataPaginated(
-                query: cachedQuery,
-                page: _currentPage,
-                limit: _stocksPerPage,
-              );
-              setState(() {
-                currentTable = List<Map<String, dynamic>>.from(
-                  response['data'],
-                );
-                _totalStocks = response['total'] ?? currentTable.length;
-                _totalPages = (_totalStocks / _stocksPerPage).ceil();
-              });
-            } catch (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Error fetching stock data: $e')),
-              );
-            } finally {
-              setState(() => _isLoadingStocks = false);
-            }
-          }
-        }
-      });
-    }
-    if (widget.initialColumns != null && widget.initialColumns!.isNotEmpty) {
-      // Always include alwaysColumns, ignore if not present in initialColumns
-      final filtered = widget.initialColumns!
-          .where((col) => !alwaysColumns.contains(col))
-          .toList();
-      selectedColumns = [...alwaysColumns, ...filtered];
-    } else {
-      // On reload, fetch preferred columns from login API
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        final authProvider = Provider.of<AuthProviderSignIn>(
-          context,
-          listen: false,
-        );
-        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
-        final preferredColumns = authProvider.preferredColumns;
-        setState(() {
-          if (preferredColumns != null && preferredColumns.isNotEmpty) {
-            final filtered = preferredColumns
-                .where((col) => !alwaysColumns.contains(col))
-                .toList();
-            selectedColumns = [...alwaysColumns, ...filtered];
-          } else {
-            selectedColumns = [...alwaysColumns];
-          }
-        });
-      });
-    }
+      }
+    });
   }
 
   @override
@@ -508,9 +470,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      // Always fetch latest credits before chat
-      await authProvider.fetchCredits(baseUrl: baseUrl);
-
       final chatService = ChatService(
         llmUrl: '$baseUrl/api/v1/llm/response',
         screenerUrl: '$baseUrl/api/v1/stocks/screen',
@@ -535,6 +494,9 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             threadId: threadId,
           );
+
+      // Refresh credits after chat action
+      await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
 
       // After streaming finishes, check if a screen_stock instruction was emitted
       try {
@@ -565,6 +527,57 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _isLoadingStocks = false);
       }
     } catch (e) {
+      bool showRechargeDialog = false;
+      try {
+        final errorStr = e.toString();
+        final RegExp jsonRegExp = RegExp(r'\{.*\}');
+        final match = jsonRegExp.firstMatch(errorStr);
+        if (match != null) {
+          final jsonString = match.group(0);
+          if (jsonString != null) {
+            final Map<String, dynamic> errorJson = jsonDecode(jsonString);
+            if (errorJson.containsKey('detail') && errorJson['detail'] is Map) {
+              final detail = errorJson['detail'];
+              if (detail['action_type'] == 'recharge_credits') {
+                showRechargeDialog = true;
+              }
+            }
+          }
+        }
+        if (!showRechargeDialog &&
+            errorStr.contains('action_type') &&
+            errorStr.contains('recharge_credits')) {
+          showRechargeDialog = true;
+        }
+      } catch (_) {}
+      if (showRechargeDialog && mounted) {
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Insufficient Credits'),
+            content: const Text(
+              'You have insufficient credits and no premium access. Please recharge to continue.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _navigateToPaymentsTab();
+                },
+                child: const Text('Go to Payments'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        setState(() {
+          _isStreaming = false;
+        });
+        return;
+      }
       setState(() {
         _messages.add(ChatMessage(text: "Error: $e", isUser: false));
       });
@@ -627,6 +640,45 @@ class _HomeScreenState extends State<HomeScreen> {
             threadId: threadId,
           );
 
+      // Refresh credits after chat action
+      await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+
+      // Check for insufficient credits/premium error and show dialog
+      if (streamResult['action_type'] == 'recharge_credits') {
+        if (mounted) {
+          await showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Insufficient Credits'),
+              content: const Text(
+                'You have insufficient credits and no premium access. Please recharge to continue.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MainLayout(child: PaymentsScreen()),
+                      ),
+                    );
+                  },
+                  child: const Text('Go to Payments'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          );
+          setState(() {
+            _isStreaming = false;
+          });
+        }
+        return;
+      }
+
       // After streaming finishes, check if a screen_stock instruction was emitted
       try {
         if (streamResult['action_type'] == 'screen_stock') {
@@ -661,9 +713,73 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _isLoadingStocks = false);
       }
     } catch (e) {
-      setState(() {
-        _messages.add(ChatMessage(text: "Error: $e", isUser: false));
-      });
+      bool showRechargeDialog = false;
+      // Try to parse error as JSON and check for action_type
+      try {
+        final errorStr = e.toString();
+        // Try to extract JSON from error string
+        final RegExp jsonRegExp = RegExp(r'\{.*\}');
+        final match = jsonRegExp.firstMatch(errorStr);
+        if (match != null) {
+          final jsonString = match.group(0);
+          if (jsonString != null) {
+            final Map<String, dynamic> errorJson = jsonDecode(jsonString);
+            if (errorJson.containsKey('detail') && errorJson['detail'] is Map) {
+              final detail = errorJson['detail'];
+              if (detail['action_type'] == 'recharge_credits') {
+                showRechargeDialog = true;
+              }
+            }
+          }
+        }
+        // Fallback: string search
+        if (!showRechargeDialog &&
+            errorStr.contains('action_type') &&
+            errorStr.contains('recharge_credits')) {
+          showRechargeDialog = true;
+        }
+      } catch (_) {}
+      if (showRechargeDialog) {
+        if (mounted) {
+          print('DEBUG: Showing insufficient credits dialog');
+          await showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Insufficient Credits'),
+              content: const Text(
+                'You have insufficient credits and no premium access. Please recharge to continue.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MainLayout(child: PaymentsScreen()),
+                      ),
+                    );
+                  },
+                  child: const Text('Go to Payments'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          );
+          setState(() {
+            _isStreaming = false;
+          });
+        }
+        return;
+      } else {
+        if (mounted) {
+          setState(() {
+            _messages.add(ChatMessage(text: "Error: $e", isUser: false));
+          });
+        }
+      }
     } finally {
       setState(() {
         _isStreaming = false;
@@ -700,16 +816,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
             ElevatedButton(
               onPressed: () async {
                 final title = titleController.text.trim();
                 final desc = descController.text.trim();
                 if (title.isEmpty || desc.isEmpty) return;
-                Navigator.pop(context);
                 try {
                   final authProvider = Provider.of<AuthProviderSignIn>(
                     context,
@@ -758,25 +869,65 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                     }
                   }
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        snackMsg,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                  Navigator.of(context).pop(); // Close the save dialog
+                  // Show confirmation dialog that auto-dismisses
+                  bool dialogClosed = false;
+                  showDialog(
+                    context: context,
+                    barrierDismissible: true,
+                    builder: (context) {
+                      Future.delayed(const Duration(seconds: 4), () {
+                        if (!dialogClosed && Navigator.of(context).canPop()) {
+                          dialogClosed = true;
+                          Navigator.of(context).pop();
+                        }
+                      });
+                      return AlertDialog(
+                        backgroundColor: snackColor == Colors.green
+                            ? Colors.green[700]
+                            : Colors.red[700],
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                      ),
-                      backgroundColor: snackColor,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      margin: const EdgeInsets.all(16),
-                      duration: const Duration(seconds: 2),
-                    ),
+                        content: Row(
+                          children: [
+                            Icon(
+                              snackColor == Colors.green
+                                  ? Icons.check_circle
+                                  : Icons.error,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                snackMsg,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () {
+                              if (!dialogClosed) {
+                                dialogClosed = true;
+                                Navigator.of(context).pop();
+                              }
+                            },
+                            child: const Text(
+                              'OK',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   );
                 } catch (e) {
+                  Navigator.of(context).pop(); // Close the save dialog
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
@@ -798,6 +949,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               child: const Text('Save'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
             ),
           ],
         );

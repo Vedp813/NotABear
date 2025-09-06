@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../widgets/stock_table.dart';
+import '../widgets/sticky_stock_table.dart';
 import '../constants/app_theme.dart';
 
 class StockTableCard extends StatelessWidget {
@@ -207,7 +207,7 @@ class StockTableCard extends StatelessWidget {
                   )
                 : Padding(
                     padding: const EdgeInsets.all(AppSpacing.sm),
-                    child: StockTable(
+                    child: StickyStockTable(
                       stocks: currentTable,
                       selectedColumns: columns,
                       allColumns: allColumns,

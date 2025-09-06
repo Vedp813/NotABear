@@ -20,27 +20,31 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
         return AppBar(
           backgroundColor: AppColors.cardBackground,
           elevation: isMobile ? 1 : 0,
+          automaticallyImplyLeading: false,
           title: Row(
             children: [
-              Container(
+              Image.asset(
+                'assets/Logo.png',
                 width: isMobile ? 28 : 32,
                 height: isMobile ? 28 : 32,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppBorderRadius.md),
-                ),
-                child: Icon(
-                  Icons.show_chart,
-                  color: AppColors.darkBackground,
-                  size: isMobile ? 16 : 20,
-                ),
               ),
               SizedBox(width: isMobile ? 8 : AppSpacing.sm),
-              Text(
-                "Stock Screener",
-                style: isMobile
-                    ? AppTextStyles.heading3.copyWith(fontSize: 16)
-                    : AppTextStyles.heading2,
+              RichText(
+                text: TextSpan(
+                  style: isMobile
+                      ? AppTextStyles.heading3.copyWith(fontSize: 16)
+                      : AppTextStyles.heading2,
+                  children: [
+                    TextSpan(
+                      text: 'DalalStreet',
+                      style: TextStyle(color: AppColors.accent),
+                    ),
+                    TextSpan(
+                      text: '.ai',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
               ),
               const Spacer(),
               if (!isMobile) ...[
