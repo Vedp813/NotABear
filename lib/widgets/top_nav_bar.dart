@@ -25,26 +25,18 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
             children: [
               Image.asset(
                 'assets/Logo.png',
-                width: isMobile ? 28 : 32,
-                height: isMobile ? 28 : 32,
+                width: isMobile ? 44 : 56,
+                height: isMobile ? 44 : 56,
               ),
               SizedBox(width: isMobile ? 8 : AppSpacing.sm),
-              RichText(
-                text: TextSpan(
-                  style: isMobile
-                      ? AppTextStyles.heading3.copyWith(fontSize: 16)
-                      : AppTextStyles.heading2,
-                  children: [
-                    TextSpan(
-                      text: 'DalalStreet',
-                      style: TextStyle(color: AppColors.accent),
-                    ),
-                    TextSpan(
-                      text: '.ai',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ],
-                ),
+              Text(
+                'notabear',
+                style: isMobile
+                    ? AppTextStyles.heading3.copyWith(
+                        fontSize: 16,
+                        color: AppColors.accent,
+                      )
+                    : AppTextStyles.heading2.copyWith(color: AppColors.accent),
               ),
               const Spacer(),
               if (!isMobile) ...[

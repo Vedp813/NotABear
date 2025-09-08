@@ -23,7 +23,9 @@ class ScreenerService {
       if (data is Map && data.containsKey('data')) {
         return Map<String, dynamic>.from(data);
       } else {
-        throw Exception('Unexpected response format: ${response.body}');
+        throw Exception(
+          'Unexpected response format: [31m${response.body}[0m',
+        );
       }
     } else {
       throw Exception(
@@ -59,7 +61,8 @@ class ScreenerService {
       body: jsonEncode(payload),
     );
     if (response.statusCode != 200) {
-      print(
+      // Throw a detailed error so UI can extract and show the backend message
+      throw Exception(
         'SaveTable error: status=${response.statusCode}, body=${response.body}',
       );
     }
@@ -76,8 +79,6 @@ class ScreenerService {
     required String query,
   }) async {
     final url = Uri.parse(screenerUrl);
-    print('ScreenerService: POST $screenerUrl');
-    print('ScreenerService: Authorization header => Bearer $token');
 
     final response = await http.post(
       url,

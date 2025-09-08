@@ -79,6 +79,8 @@ class EditColumnsDialog extends StatefulWidget {
 }
 
 class _EditColumnsDialogState extends State<EditColumnsDialog> {
+  String _searchText = '';
+  late TextEditingController _searchController;
   late List<String> selected;
   late Set<String> tempSelected;
   late List<String> dialogColumns;
@@ -92,6 +94,13 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
       ...selected,
       ...widget.allColumns.where((c) => !selected.contains(c)),
     ];
+    _searchController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _onReorder(int oldIndex, int newIndex) {
@@ -129,6 +138,9 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
   @override
   Widget build(BuildContext context) {
     int selectedCount = tempSelected.length;
+    final filteredColumns = dialogColumns
+        .where((col) => col.toLowerCase().contains(_searchText.toLowerCase()))
+        .toList();
     return AlertDialog(
       title: Row(
         children: const [
@@ -140,54 +152,85 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
       content: SizedBox(
         width: 400,
         height: 400,
-        child: ReorderableListView(
-          buildDefaultDragHandles: false,
-          onReorder: _onReorder,
-          children: List.generate(dialogColumns.length, (i) {
-            final column = dialogColumns[i];
-            final isSelected = tempSelected.contains(column);
-            return Card(
-              key: ValueKey(column),
-              margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-              elevation: isSelected ? 3 : 0,
-              color: isSelected ? const Color(0xFFE0E0E0) : Colors.transparent,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: TextField(
+                controller: _searchController,
+                decoration: const InputDecoration(
+                  hintText: 'Search columns...',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (val) => setState(() => _searchText = val),
               ),
-              child: Row(
-                children: [
-                  // Disable drag for name
-                  if (isSelected && column != 'name')
-                    ReorderableDragStartListener(
-                      index: i,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Icon(Icons.drag_handle, color: Colors.grey[700]),
-                      ),
+            ),
+            Expanded(
+              child: ReorderableListView(
+                buildDefaultDragHandles: false,
+                onReorder: _onReorder,
+                children: List.generate(filteredColumns.length, (i) {
+                  final column = filteredColumns[i];
+                  final isSelected = tempSelected.contains(column);
+                  return Card(
+                    key: ValueKey(column),
+                    margin: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 8,
                     ),
-                  Expanded(
-                    child: CheckboxListTile(
-                      title: Text(
-                        column,
-                        style: TextStyle(
-                          color: isSelected ? Colors.black87 : Colors.grey[400],
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.normal,
+                    elevation: isSelected ? 3 : 0,
+                    color: isSelected
+                        ? const Color(0xFFE0E0E0)
+                        : Colors.transparent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        if (isSelected && column != 'name')
+                          ReorderableDragStartListener(
+                            index: dialogColumns.indexOf(column),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                              ),
+                              child: Icon(
+                                Icons.drag_handle,
+                                color: Colors.grey[700],
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: CheckboxListTile(
+                            title: Text(
+                              column,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? Colors.black87
+                                    : Colors.grey[400],
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.normal,
+                              ),
+                            ),
+                            value: isSelected,
+                            activeColor: Theme.of(context).colorScheme.primary,
+                            checkColor: Colors.white,
+                            onChanged: column == 'name'
+                                ? null
+                                : (checked) =>
+                                      _onCheck(column, checked ?? false),
+                          ),
                         ),
-                      ),
-                      value: isSelected,
-                      activeColor: Theme.of(context).colorScheme.primary,
-                      checkColor: Colors.white,
-                      onChanged: column == 'name'
-                          ? null
-                          : (checked) => _onCheck(column, checked ?? false),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                }),
               ),
-            );
-          }),
+            ),
+          ],
         ),
       ),
       actions: [

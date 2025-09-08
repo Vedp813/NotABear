@@ -214,67 +214,76 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
                           child: Column(
                             children: [
                               // Pagination
-                              if (widget.totalPages > 1)
+                              if (widget.totalPages > 1 ||
+                                  widget.totalStocks > 0)
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.chevron_left,
-                                        color: Colors.white,
+                                    if (widget.totalPages > 1)
+                                      Row(
+                                        children: [
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.chevron_left,
+                                              color: Colors.white,
+                                            ),
+                                            onPressed:
+                                                widget.currentPage > 1 &&
+                                                    !widget.isLoadingStocks
+                                                ? () => widget.onPageChange(
+                                                    widget.currentPage - 1,
+                                                  )
+                                                : null,
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.cardBackground,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                            ),
+                                            child: Text(
+                                              '${widget.currentPage} / ${widget.totalPages}',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.chevron_right,
+                                              color: Colors.white,
+                                            ),
+                                            onPressed:
+                                                widget.currentPage <
+                                                        widget.totalPages &&
+                                                    !widget.isLoadingStocks
+                                                ? () => widget.onPageChange(
+                                                    widget.currentPage + 1,
+                                                  )
+                                                : null,
+                                          ),
+                                        ],
                                       ),
-                                      onPressed:
-                                          widget.currentPage > 1 &&
-                                              !widget.isLoadingStocks
-                                          ? () => widget.onPageChange(
-                                              widget.currentPage - 1,
-                                            )
-                                          : null,
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.cardBackground,
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Text(
-                                        '${widget.currentPage} / ${widget.totalPages}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w500,
+                                    if (widget.totalStocks > 0)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 8.0,
+                                        ),
+                                        child: Text(
+                                          'Total stocks: ${widget.totalStocks}',
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 14,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.chevron_right,
-                                        color: Colors.white,
-                                      ),
-                                      onPressed:
-                                          widget.currentPage <
-                                                  widget.totalPages &&
-                                              !widget.isLoadingStocks
-                                          ? () => widget.onPageChange(
-                                              widget.currentPage + 1,
-                                            )
-                                          : null,
-                                    ),
                                   ],
-                                ),
-                              // Total stocks
-                              if (widget.totalStocks > 0)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    'Total stocks: ${widget.totalStocks}',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 14,
-                                    ),
-                                  ),
                                 ),
                             ],
                           ),

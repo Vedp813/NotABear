@@ -8,75 +8,139 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import "provider/auth_provider.dart";
-import '../screens/home_screen.dart';
 import 'constants/app_theme.dart';
-import '../screens/saved_tables_screens.dart';
-import '../screens/payments_screen.dart';
 import '../screens/main_page.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
-  if (kIsWeb) {
-    await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
-        authDomain: "screener-backend-298af.firebaseapp.com",
-        projectId: "screener-backend-298af",
-        storageBucket: "screener-backend-298af.firebasestorage.app",
-        messagingSenderId: "523529661038",
-        appId: "1:523529661038:web:07a68e74615a7e526f147f",
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF181818),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Animated spinning logo
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(seconds: 1),
+                curve: Curves.linear,
+                builder: (context, value, child) {
+                  return Transform.rotate(
+                    angle: value * 6.28319, // 2*pi radians
+                    child: child,
+                  );
+                },
+                onEnd: () {},
+                child: Image.asset('assets/Logo.png', width: 64, height: 64),
+              ),
+            ),
+          ],
+        ),
       ),
     );
-  } else {
-    await Firebase.initializeApp(); // Use native config for Android/iOS
   }
-  final authProvider = AuthProviderSignIn();
-  // Try to get a fresh token from Firebase Auth
-  final freshToken = await authProvider.getFreshIdToken();
-  if (freshToken != null && freshToken.isNotEmpty) {
-    // Call login API with fresh token to get user info
-    final response = await http.post(
-      Uri.parse("$baseUrl/api/v1/auth/login"),
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer $freshToken",
-      },
-    );
-    if (response.statusCode == 200) {
-      final Map<String, dynamic> userInfo = response.body.isNotEmpty
-          ? Map<String, dynamic>.from(jsonDecode(response.body))
-          : {};
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-      authProvider.setUser(
-        idToken: freshToken,
-        email: userInfo['email'] ?? firebaseUser?.email,
-        displayName: userInfo['display_name'] ?? firebaseUser?.displayName,
-        photoUrl: userInfo['photo_url'] ?? firebaseUser?.photoURL,
-        credits: userInfo['credits'] is int
-            ? userInfo['credits']
-            : int.tryParse(userInfo['credits']?.toString() ?? '') ?? 0,
+}
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AppLoader());
+}
+
+class AppLoader extends StatefulWidget {
+  const AppLoader({super.key});
+
+  @override
+  State<AppLoader> createState() => _AppLoaderState();
+}
+
+class _AppLoaderState extends State<AppLoader> {
+  bool _initialized = false;
+  late AuthProviderSignIn _authProvider;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    if (kIsWeb) {
+      await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+          authDomain: "screener-backend-298af.firebaseapp.com",
+          projectId: "screener-backend-298af",
+          storageBucket: "screener-backend-298af.firebasestorage.app",
+          messagingSenderId: "523529661038",
+          appId: "1:523529661038:web:07a68e74615a7e526f147f",
+        ),
       );
-      if (userInfo['preferred_columns'] != null) {
-        authProvider.setPreferredColumns(
-          List<String>.from(userInfo['preferred_columns']),
+    } else {
+      await Firebase.initializeApp();
+    }
+    _authProvider = AuthProviderSignIn();
+    final freshToken = await _authProvider.getFreshIdToken();
+    if (freshToken != null && freshToken.isNotEmpty) {
+      final response = await http.post(
+        Uri.parse("$baseUrl/api/v1/auth/login"),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $freshToken",
+        },
+      );
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> userInfo = response.body.isNotEmpty
+            ? Map<String, dynamic>.from(jsonDecode(response.body))
+            : {};
+        final firebaseUser = FirebaseAuth.instance.currentUser;
+        _authProvider.setUser(
+          idToken: freshToken,
+          email: userInfo['email'] ?? firebaseUser?.email,
+          displayName: userInfo['display_name'] ?? firebaseUser?.displayName,
+          photoUrl: userInfo['photo_url'] ?? firebaseUser?.photoURL,
+          credits: userInfo['credits'] is int
+              ? userInfo['credits']
+              : int.tryParse(userInfo['credits']?.toString() ?? '') ?? 0,
         );
-      }
-      if (userInfo['premium_expiry_date'] != null) {
-        final premiumDate = DateTime.tryParse(userInfo['premium_expiry_date']);
-        if (premiumDate != null) {
-          // Use a public setter or method if available, otherwise add one
-          authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+        if (userInfo['preferred_columns'] != null) {
+          _authProvider.setPreferredColumns(
+            List<String>.from(userInfo['preferred_columns']),
+          );
+        }
+        if (userInfo['premium_expiry_date'] != null) {
+          final premiumDate = DateTime.tryParse(
+            userInfo['premium_expiry_date'],
+          );
+          if (premiumDate != null) {
+            _authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+          }
         }
       }
     }
+    setState(() {
+      _initialized = true;
+    });
   }
-  runApp(
-    MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => authProvider)],
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_initialized) {
+      return const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: SplashScreen(),
+      );
+    }
+    return MultiProvider(
+      providers: [ChangeNotifierProvider(create: (_) => _authProvider)],
       child: const MyApp(),
-    ),
-  );
+    );
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -85,7 +149,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'DalalStreet.ai',
+      title: 'notabear',
       theme: createAppTheme(),
       debugShowCheckedModeBanner: false,
       home: Consumer<AuthProviderSignIn>(

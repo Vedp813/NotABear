@@ -44,14 +44,16 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'key': razorpayKey,
       'amount': data['amount'],
       'currency': data['currency'] ?? 'INR',
-      'name': 'Screener App',
+      'name': 'Notabear',
       'description': planName,
       'order_id': data['order_id'],
-      'handler': allowInterop((response) {
+      'handler': allowInterop((response) async {
         window.alert(
           'Payment successful! Payment ID: ' + response.razorpay_payment_id,
         );
         print('Full response: ' + response.toString());
+        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+        if (mounted) setState(() {});
       }),
       'prefill': {
         'name': authProvider.displayName ?? 'User',

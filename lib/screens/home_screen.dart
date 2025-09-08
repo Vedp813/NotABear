@@ -383,7 +383,10 @@ class _HomeScreenState extends State<HomeScreen> {
         lastScreenQuery = cachedQuery;
         _queryController.text = lastScreenQuery ?? '';
         _messages.add(
-          ChatMessage(text: "Hello, how can I help you?", isUser: false),
+          ChatMessage(
+            text: "Make a screen that spots multibaggers like warren buffet",
+            isUser: false,
+          ),
         );
       }
 
@@ -859,8 +862,31 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                     } catch (e) {
                       String errorMsg = e.toString();
-                      if (errorMsg.contains('409') &&
-                          errorMsg.contains('detail')) {
+                      String reason = '';
+                      // Try to extract a user-friendly reason from backend error JSON
+                      final jsonRegExp = RegExp(r'\{.*\}');
+                      final match = jsonRegExp.firstMatch(errorMsg);
+                      if (match != null) {
+                        try {
+                          final Map<String, dynamic> errorJson = jsonDecode(
+                            match.group(0)!,
+                          );
+                          if (errorJson.containsKey('detail')) {
+                            final detail = errorJson['detail'];
+                            if (detail is String) {
+                              reason = detail;
+                            } else if (detail is Map && detail['msg'] != null) {
+                              reason = detail['msg'].toString();
+                            }
+                          } else if (errorJson.containsKey('message')) {
+                            reason = errorJson['message'].toString();
+                          }
+                        } catch (_) {}
+                      }
+                      if (reason.isNotEmpty) {
+                        snackMsg = "Failed to save table: $reason";
+                        snackColor = Colors.red;
+                      } else if (errorMsg.contains('409')) {
                         snackMsg = "Failed to save table: $errorMsg";
                         snackColor = Colors.red;
                       } else {

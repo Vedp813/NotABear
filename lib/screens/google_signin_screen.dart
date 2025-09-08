@@ -149,7 +149,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 18),
-                Image.asset('assets/Logo.png', width: 48, height: 48),
+                Image.asset('assets/Logo.png', width: 160, height: 160),
                 const SizedBox(height: 18),
                 Center(
                   child: RichText(
@@ -163,12 +163,8 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                       children: [
                         const TextSpan(text: 'Welcome to '),
                         TextSpan(
-                          text: 'DalalStreet',
+                          text: 'notabear',
                           style: TextStyle(color: AppColors.accent),
-                        ),
-                        TextSpan(
-                          text: '.ai',
-                          style: TextStyle(color: Colors.white),
                         ),
                       ],
                     ),

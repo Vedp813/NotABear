@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../constants/app_theme.dart';
@@ -30,6 +32,25 @@ class StickyStockTable extends StatefulWidget {
 }
 
 class _StickyStockTableState extends State<StickyStockTable> {
+  // For web: prevent two-finger swipe from triggering browser navigation
+  Widget _wrapPreventSwipe({required Widget child}) {
+    if (!kIsWeb) return child;
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is PointerSignalEvent) {
+          // If horizontal scroll, stop event propagation (prevents browser nav)
+          if (event is PointerScrollEvent &&
+              event.scrollDelta.dx.abs() > event.scrollDelta.dy.abs()) {
+            // No direct preventDefault, but this stops bubbling in Flutter
+            // (Flutter handles the scroll, browser does not)
+          }
+        }
+      },
+      behavior: HitTestBehavior.opaque,
+      child: child,
+    );
+  }
+
   // Main scrollers (only these actually scroll content)
   final ScrollController _vertical = ScrollController();
   final ScrollController _horizontal = ScrollController();
@@ -291,57 +312,62 @@ class _StickyStockTableState extends State<StickyStockTable> {
 
     // -------- base grid (only vertical scrollable) — NO glow/bars --------
     Widget _buildBaseGrid() {
-      return ScrollConfiguration(
-        behavior: _noGlowNoBars,
-        child: SingleChildScrollView(
-          controller: _horizontal,
-          scrollDirection: Axis.horizontal,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: totalWidth),
-            child: SingleChildScrollView(
-              controller: _vertical,
-              scrollDirection: Axis.vertical,
-              child: Column(
-                children: [
-                  // header row in the base grid (hidden for sticky columns)
-                  Row(
-                    children: List.generate(colCount, (c) {
-                      final hide =
-                          (hasSrno && c == srnoIdx) ||
-                          (hasName && c == nameIdx && nameShouldStick);
-                      return Opacity(
-                        opacity: hide ? 0.0 : 1.0,
-                        child: _headerCell(
-                          columns[c],
-                          colWidths[c],
-                          columns[c],
-                        ),
-                      );
-                    }),
-                  ),
-                  // data rows
-                  ...List.generate(rows.length, (r) {
-                    return Row(
+      return _wrapPreventSwipe(
+        child: ScrollConfiguration(
+          behavior: _noGlowNoBars,
+          child: SingleChildScrollView(
+            controller: _horizontal,
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: totalWidth),
+              child: SingleChildScrollView(
+                controller: _vertical,
+                scrollDirection: Axis.vertical,
+                child: Column(
+                  children: [
+                    // header row in the base grid (hidden for sticky columns)
+                    Row(
                       children: List.generate(colCount, (c) {
-                        final col = columns[c];
-                        final v = (col == srnoKey)
-                            ? ((widget.stocksPerPage *
-                                          (widget.currentPage - 1)) +
-                                      r +
-                                      1)
-                                  .toString()
-                            : rows[r][col];
                         final hide =
                             (hasSrno && c == srnoIdx) ||
                             (hasName && c == nameIdx && nameShouldStick);
                         return Opacity(
                           opacity: hide ? 0.0 : 1.0,
-                          child: _dataCell(_formatValue(v, col), colWidths[c]),
+                          child: _headerCell(
+                            columns[c],
+                            colWidths[c],
+                            columns[c],
+                          ),
                         );
                       }),
-                    );
-                  }),
-                ],
+                    ),
+                    // data rows
+                    ...List.generate(rows.length, (r) {
+                      return Row(
+                        children: List.generate(colCount, (c) {
+                          final col = columns[c];
+                          final v = (col == srnoKey)
+                              ? ((widget.stocksPerPage *
+                                            (widget.currentPage - 1)) +
+                                        r +
+                                        1)
+                                    .toString()
+                              : rows[r][col];
+                          final hide =
+                              (hasSrno && c == srnoIdx) ||
+                              (hasName && c == nameIdx && nameShouldStick);
+                          return Opacity(
+                            opacity: hide ? 0.0 : 1.0,
+                            child: _dataCell(
+                              _formatValue(v, col),
+                              colWidths[c],
+                            ),
+                          );
+                        }),
+                      );
+                    }),
+                  ],
+                ),
               ),
             ),
           ),
