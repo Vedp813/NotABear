@@ -163,11 +163,21 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                       children: [
                         const TextSpan(text: 'Welcome to '),
                         TextSpan(
-                          text: 'notabear',
+                          text: 'Notabear',
                           style: TextStyle(color: AppColors.accent),
                         ),
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Your wealth-hunting bear.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
                   ),
                 ),
                 const SizedBox(height: 32),

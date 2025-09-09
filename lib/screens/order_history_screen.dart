@@ -230,9 +230,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.blackBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.cardBackground,
+        backgroundColor: AppColors.blackBackground,
         title: Text('Order History', style: AppTextStyles.heading2),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),

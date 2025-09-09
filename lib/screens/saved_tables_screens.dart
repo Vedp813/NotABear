@@ -18,13 +18,133 @@ class SavedTablesScreen extends StatefulWidget {
 }
 
 class _SavedTablesScreenState extends State<SavedTablesScreen> {
+  Future<void> deleteTable(int index) async {
+    final table = savedTables[index];
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Table'),
+        content: Text('Are you sure you want to delete "${table['title']}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      // TODO: Call your delete API here if needed
+      setState(() {
+        savedTables.removeAt(index);
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Table deleted.')));
+    }
+  }
+
+  Future<void> editTableDialog(int index) async {
+    final table = savedTables[index];
+    final titleController = TextEditingController(text: table['title'] ?? '');
+    final descController = TextEditingController(
+      text: table['description'] ?? '',
+    );
+    bool isLoading = false;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text('Edit Table'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: descController,
+                  decoration: const InputDecoration(labelText: 'Description'),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: isLoading
+                    ? null
+                    : () async {
+                        setState(() => isLoading = true);
+                        final authProvider = Provider.of<AuthProviderSignIn>(
+                          context,
+                          listen: false,
+                        );
+                        final token = authProvider.idToken ?? '';
+                        final url = Uri.parse('$baseUrl/api/v1/screen/edit');
+                        final res = await http.put(
+                          url,
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer $token',
+                          },
+                          body: jsonEncode({
+                            'old_title': table['title'],
+                            'new_title': titleController.text.trim(),
+                            'description': descController.text.trim(),
+                          }),
+                        );
+                        setState(() => isLoading = false);
+                        if (res.statusCode == 200) {
+                          Navigator.pop(context, true);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Failed to update: ${res.body}'),
+                            ),
+                          );
+                        }
+                      },
+                child: isLoading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Save'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (result == true) {
+      await fetchSavedTables();
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Table updated.')));
+    }
+  }
+
   void openTableDetail(Map<String, dynamic> table) async {
-    Navigator.push(
+    final updated = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => SavedTableDetailScreen(table: table),
       ),
     );
+    if (updated == true) {
+      fetchSavedTables();
+    }
   }
 
   List<Map<String, dynamic>> savedTables = [];
@@ -101,7 +221,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.blackBackground,
       body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : savedTables.isEmpty
@@ -115,53 +235,101 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
               itemCount: savedTables.length,
               itemBuilder: (context, index) {
                 final table = savedTables[index];
-                return Card(
-                  margin: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    0,
-                  ),
-                  elevation: 0,
-                  color: AppColors.cardBackground,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppBorderRadius.lg),
-                    side: const BorderSide(
-                      color: AppColors.borderColor,
-                      width: 1,
+                return Dismissible(
+                  key: ValueKey(table['title'] ?? index),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    color: Colors.red,
+                    child: const Icon(
+                      Icons.delete,
+                      color: Colors.white,
+                      size: 32,
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                table['title'] ?? '',
-                                style: AppTextStyles.heading2,
-                              ),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                table['description'] ?? '',
-                                style: AppTextStyles.bodyMedium,
-                              ),
-                            ],
+                  confirmDismiss: (_) async {
+                    await deleteTable(index);
+                    return false; // Don't auto-dismiss, we handle removal
+                  },
+                  child: Card(
+                    margin: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    elevation: 0,
+                    color: AppColors.cardBackground,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppBorderRadius.lg),
+                      side: const BorderSide(
+                        color: AppColors.borderColor,
+                        width: 1,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            table['title'] ?? '',
+                                            style: AppTextStyles.heading2,
+                                          ),
+                                          const SizedBox(height: AppSpacing.sm),
+                                          Text(
+                                            table['description'] ?? '',
+                                            style: AppTextStyles.bodyMedium,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.edit,
+                                            color: Colors.white70,
+                                          ),
+                                          tooltip: 'Edit',
+                                          onPressed: () =>
+                                              editTableDialog(index),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        ElevatedButton.icon(
+                                          onPressed: () =>
+                                              openTableDetail(table),
+                                          icon: const Icon(Icons.table_chart),
+                                          label: const Text('Open Table'),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: AppColors.accent,
+                                            foregroundColor:
+                                                AppColors.darkBackground,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () => openTableDetail(table),
-                          icon: const Icon(Icons.table_chart),
-                          label: const Text('Open Table'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            foregroundColor: AppColors.darkBackground,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );

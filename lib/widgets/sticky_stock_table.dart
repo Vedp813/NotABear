@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -34,21 +33,8 @@ class StickyStockTable extends StatefulWidget {
 class _StickyStockTableState extends State<StickyStockTable> {
   // For web: prevent two-finger swipe from triggering browser navigation
   Widget _wrapPreventSwipe({required Widget child}) {
-    if (!kIsWeb) return child;
-    return Listener(
-      onPointerSignal: (event) {
-        if (event is PointerSignalEvent) {
-          // If horizontal scroll, stop event propagation (prevents browser nav)
-          if (event is PointerScrollEvent &&
-              event.scrollDelta.dx.abs() > event.scrollDelta.dy.abs()) {
-            // No direct preventDefault, but this stops bubbling in Flutter
-            // (Flutter handles the scroll, browser does not)
-          }
-        }
-      },
-      behavior: HitTestBehavior.opaque,
-      child: child,
-    );
+    // No-op: see comments in previous attempts. Flutter web cannot fully block browser navigation gestures from Dart.
+    return child;
   }
 
   // Main scrollers (only these actually scroll content)
@@ -467,45 +453,6 @@ class _StickyStockTableState extends State<StickyStockTable> {
       );
     }
 
-    // -------- sticky Sr.No column (mirror) — non-interactive so drags fall through --------
-    Widget _buildStickySrnoColumn() {
-      if (!hasSrno) return const SizedBox.shrink();
-      return Positioned(
-        top: headerHeight,
-        left: 0,
-        bottom: 0,
-        child: ClipRect(
-          child: SizedBox(
-            width: colWidths[srnoIdx],
-            child: ScrollConfiguration(
-              behavior: _noGlowNoBars,
-              child: IgnorePointer(
-                ignoring: true,
-                child: ListView.builder(
-                  controller: _srnoMirror,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: EdgeInsets.zero,
-                  itemExtent: rowHeight,
-                  itemCount: rows.length,
-                  itemBuilder: (_, r) {
-                    final v =
-                        ((widget.stocksPerPage * (widget.currentPage - 1)) +
-                                r +
-                                1)
-                            .toString();
-                    return Container(
-                      color: AppColors.cardBackground,
-                      child: _dataCell(v, colWidths[srnoIdx]),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     // -------- sticky Name column (mirror) — non-interactive so drags fall through --------
     Widget _buildStickyNameColumn() {
       if (!(hasSrno && hasName && nameShouldStick))
@@ -571,7 +518,43 @@ class _StickyStockTableState extends State<StickyStockTable> {
                 children: [
                   Positioned.fill(child: _buildBaseGrid()),
                   _buildStickyHeader(),
-                  _buildStickySrnoColumn(),
+                  // Inline sticky Sr.No column
+                  if (hasSrno)
+                    Positioned(
+                      top: headerHeight,
+                      left: 0,
+                      bottom: 0,
+                      child: ClipRect(
+                        child: SizedBox(
+                          width: colWidths[srnoIdx],
+                          child: ScrollConfiguration(
+                            behavior: _noGlowNoBars,
+                            child: IgnorePointer(
+                              ignoring: true,
+                              child: ListView.builder(
+                                controller: _srnoMirror,
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: EdgeInsets.zero,
+                                itemExtent: rowHeight,
+                                itemCount: rows.length,
+                                itemBuilder: (_, r) {
+                                  final v =
+                                      ((widget.stocksPerPage *
+                                                  (widget.currentPage - 1)) +
+                                              r +
+                                              1)
+                                          .toString();
+                                  return Container(
+                                    color: AppColors.cardBackground,
+                                    child: _dataCell(v, colWidths[srnoIdx]),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   _buildStickyNameColumn(),
                 ],
               ),

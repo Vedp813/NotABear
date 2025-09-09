@@ -37,8 +37,19 @@ class SplashScreen extends StatelessWidget {
                   );
                 },
                 onEnd: () {},
-                child: Image.asset('assets/Logo.png', width: 64, height: 64),
+                child: Image.asset('assets/Logo.png', width: 120, height: 120),
               ),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Notabear: Your wealth-hunting bear.',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.2,
+              ),
+              textAlign: TextAlign.center,
             ),
           ],
         ),

@@ -17,7 +17,9 @@ class AuthProviderSignIn extends ChangeNotifier {
     if (idToken == null) return;
     try {
       final response = await http.post(
-        Uri.parse("$baseUrl/api/v1/auth/login"),
+        Uri.parse(
+          "$baseUrl/api/v1/auth/login?t=${DateTime.now().millisecondsSinceEpoch}",
+        ),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer $idToken",

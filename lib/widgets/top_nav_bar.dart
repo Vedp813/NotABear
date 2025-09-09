@@ -30,7 +30,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               SizedBox(width: isMobile ? 8 : AppSpacing.sm),
               Text(
-                'notabear',
+                'Notabear',
                 style: isMobile
                     ? AppTextStyles.heading3.copyWith(
                         fontSize: 16,
@@ -40,38 +40,32 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
               ),
               const Spacer(),
               if (!isMobile) ...[
-                TextButton(
-                  onPressed: () {
+                _NavTabUnderline(
+                  label: 'Home',
+                  selected: selectedIndex == 0,
+                  onTap: () {
                     if (selectedIndex != 0 && onTabSelected != null) {
                       onTabSelected!(0);
                     }
                   },
-                  child: const Text(
-                    'Home',
-                    style: TextStyle(color: Colors.white, fontSize: 18),
-                  ),
                 ),
-                TextButton(
-                  onPressed: () {
+                _NavTabUnderline(
+                  label: 'Screens',
+                  selected: selectedIndex == 1,
+                  onTap: () {
                     if (selectedIndex != 1 && onTabSelected != null) {
                       onTabSelected!(1);
                     }
                   },
-                  child: const Text(
-                    'Screens',
-                    style: TextStyle(color: Colors.white, fontSize: 18),
-                  ),
                 ),
-                TextButton(
-                  onPressed: () {
+                _NavTabUnderline(
+                  label: 'Payments',
+                  selected: selectedIndex == 2,
+                  onTap: () {
                     if (selectedIndex != 2 && onTabSelected != null) {
                       onTabSelected!(2);
                     }
                   },
-                  child: const Text(
-                    'Payments',
-                    style: TextStyle(color: Colors.white, fontSize: 18),
-                  ),
                 ),
                 const SizedBox(width: 16),
               ] else ...[
@@ -130,6 +124,20 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                                   if (selectedIndex != 2 &&
                                       onTabSelected != null) {
                                     onTabSelected!(2);
+                                  }
+                                },
+                              ),
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.gavel,
+                                  color: Colors.white,
+                                ),
+                                title: const Text('Legal & Support'),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  if (selectedIndex != 3 &&
+                                      onTabSelected != null) {
+                                    onTabSelected!(3);
                                   }
                                 },
                               ),
@@ -199,6 +207,66 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         );
       },
+    );
+  }
+}
+
+// Custom widget for nav tab with underline
+
+class _NavTabUnderline extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavTabUnderline({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_NavTabUnderline> createState() => _NavTabUnderlineState();
+}
+
+class _NavTabUnderlineState extends State<_NavTabUnderline> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool showBg = widget.selected || _isHovered;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      cursor: SystemMouseCursors.click,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: showBg
+              ? AppColors.cardBackground.withOpacity(0.7)
+              : Colors.transparent,
+          border: Border(
+            bottom: BorderSide(
+              color: widget.selected ? Colors.white : Colors.transparent,
+              width: 3,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: (widget.selected || _isHovered)
+                    ? FontWeight.bold
+                    : FontWeight.normal,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -16,6 +16,33 @@ class PaymentsScreen extends StatefulWidget {
 }
 
 class _PaymentsScreenState extends State<PaymentsScreen> {
+  // Helper widget for plan features with tick
+  Widget _planFeature(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          Icon(Icons.check_circle, color: AppColors.accent, size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              style: AppTextStyles.bodyLarge,
+              textAlign: TextAlign.center,
+              maxLines: null,
+              softWrap: true,
+              overflow: TextOverflow.visible,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _isLoading = false;
   Future<void> _openCheckoutWeb(int amount, String planName) async {
     final authProvider = Provider.of<AuthProviderSignIn>(
       context,
@@ -48,12 +75,17 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'description': planName,
       'order_id': data['order_id'],
       'handler': allowInterop((response) async {
+        if (mounted) setState(() => _isLoading = true);
+        // Wait for the backend to update and fetch the new expiry date
+        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+        // Optionally, you can add a small delay to ensure backend propagation
+        // await Future.delayed(const Duration(seconds: 1));
+        if (mounted) setState(() => _isLoading = false);
+        // Optionally, show a success message after loading
         window.alert(
           'Payment successful! Payment ID: ' + response.razorpay_payment_id,
         );
         print('Full response: ' + response.toString());
-        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
-        if (mounted) setState(() {});
       }),
       'prefill': {
         'name': authProvider.displayName ?? 'User',
@@ -73,88 +105,107 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.blackBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              const SizedBox(height: 16),
-              Text(
-                'Choose Your Plan',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isMobile = constraints.maxWidth < 800;
+        child: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.accent),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    Text(
+                      'Choose Your Plan',
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 32),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isMobile = constraints.maxWidth < 800;
 
-                  if (isMobile) {
-                    // Mobile layout: Stack cards vertically
-                    return Column(
-                      children: [
-                        _buildPlanCard(
-                          context,
-                          title: 'Monthly Unlimited',
-                          price: '₹ 399',
-                          period: '/mo',
-                          features: ['Unlimited Queries'],
-                          amount: 399,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildPlanCard(
-                          context,
-                          title: 'Yearly Unlimited',
-                          price: '₹ 3999',
-                          period: '/yr',
-                          features: ['Unlimited Queries'],
-                          amount: 3999,
-                        ),
-                      ],
-                    );
-                  } else {
-                    // Desktop layout: Horizontal row
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 48.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _buildPlanCard(
-                              context,
-                              title: 'Monthly Unlimited',
-                              price: '₹ 399',
-                              period: '/mo',
-                              features: ['Unlimited Queries'],
-                              amount: 399,
+                        if (isMobile) {
+                          // Mobile layout: Stack cards vertically
+                          final planFeatures = [
+                            'Unlimited queries',
+                            'Analyse stocks',
+                            'Screen stocks',
+                            'Lock in today — new amazing features could raise the price soon 😉',
+                          ];
+                          return Column(
+                            children: [
+                              _buildPlanCard(
+                                context,
+                                title: 'Monthly Unlimited',
+                                price: '₹ 399',
+                                period: '/mo',
+                                features: planFeatures,
+                                amount: 399,
+                              ),
+                              const SizedBox(height: 16),
+                              _buildPlanCard(
+                                context,
+                                title: 'Yearly Unlimited',
+                                price: '₹ 3999',
+                                period: '/yr',
+                                features: planFeatures,
+                                amount: 3999,
+                              ),
+                            ],
+                          );
+                        } else {
+                          // Desktop layout: Horizontal row
+                          final planFeatures = [
+                            'Unlimited queries',
+                            'Analyse stocks',
+                            'Screen stocks',
+                            'Lock in today — new amazing features could raise the price soon 😉',
+                          ];
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 48.0,
                             ),
-                          ),
-                          const SizedBox(width: 32),
-                          Expanded(
-                            child: _buildPlanCard(
-                              context,
-                              title: 'Yearly Unlimited',
-                              price: '₹ 3999',
-                              period: '/yr',
-                              features: ['Unlimited Queries'],
-                              amount: 3999,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _buildPlanCard(
+                                    context,
+                                    title: 'Monthly Unlimited',
+                                    price: '₹ 399',
+                                    period: '/mo',
+                                    features: planFeatures,
+                                    amount: 399,
+                                  ),
+                                ),
+                                const SizedBox(width: 32),
+                                Expanded(
+                                  child: _buildPlanCard(
+                                    context,
+                                    title: 'Yearly Unlimited',
+                                    price: '₹ 3999',
+                                    period: '/yr',
+                                    features: planFeatures,
+                                    amount: 3999,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                },
+                          );
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 32),
+                  ],
+                ),
               ),
-              const SizedBox(height: 32),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -188,14 +239,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            title,
-            style: AppTextStyles.heading2,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 16),
+          // Price at the top
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -217,45 +261,37 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          ...features.map(
-            (feature) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.check_circle, color: AppColors.accent, size: 20),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      feature,
-                      style: AppTextStyles.bodyLarge,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          const SizedBox(height: 12),
+          // Plan title
+          Text(
+            title,
+            style: AppTextStyles.heading2,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          // List of features, each with a tick, one per line
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: features.map((feature) => _planFeature(feature)).toList(),
           ),
           const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                elevation: 0,
+          // Get Plan button wraps content
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
               ),
-              onPressed: () => _openCheckoutWeb(amount, title),
-              child: const Text(
-                'Get This Plan',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+            ),
+            onPressed: () => _openCheckoutWeb(amount, title),
+            child: const Text(
+              'Get This Plan',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
           ),
         ],

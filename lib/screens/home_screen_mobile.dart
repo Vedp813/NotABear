@@ -111,7 +111,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
         widget.onDelete != null;
 
     return Scaffold(
-      backgroundColor: AppColors.darkBackground,
+      backgroundColor: AppColors.blackBackground,
       appBar: showAppBar
           ? AppBar(
               backgroundColor: AppColors.cardBackground,

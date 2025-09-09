@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
 import '../screens/order_history_screen.dart';
+import '../screens/legal_support_screen.dart';
 
 class ProfileMenu extends StatelessWidget {
   final VoidCallback onLogout;
@@ -132,6 +133,19 @@ class ProfileMenu extends StatelessWidget {
               ),
             ),
             PopupMenuItem<int>(
+              value: 2,
+              child: Row(
+                children: [
+                  const Icon(Icons.gavel, color: Colors.white),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Legal & Support',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+            PopupMenuItem<int>(
               value: 1,
               child: Row(
                 children: [
@@ -152,6 +166,13 @@ class ProfileMenu extends StatelessWidget {
               );
             } else if (value == 1) {
               onLogout();
+            } else if (value == 2) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const LegalSupportScreen(),
+                ),
+              );
             }
           },
           child: Row(

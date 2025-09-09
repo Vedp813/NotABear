@@ -24,6 +24,7 @@ class HomeScreen extends StatefulWidget {
   final String? title;
   final VoidCallback? onDelete;
   final VoidCallback? onBack;
+  final VoidCallback? onEdit;
   const HomeScreen({
     super.key,
     this.initialQuery,
@@ -31,6 +32,7 @@ class HomeScreen extends StatefulWidget {
     this.title,
     this.onDelete,
     this.onBack,
+    this.onEdit,
   });
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -1043,7 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Mobile chat handler with threadId
 
         return Scaffold(
-          backgroundColor: AppColors.darkBackground,
+          backgroundColor: AppColors.blackBackground,
           appBar: widget.title != null
               ? AppBar(
                   backgroundColor: AppColors.cardBackground,
@@ -1061,15 +1063,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(widget.title!, style: AppTextStyles.heading2),
                     ],
                   ),
-                  actions: widget.onDelete != null
-                      ? [
-                          IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
-                            tooltip: 'Delete Table',
-                            onPressed: widget.onDelete,
-                          ),
-                        ]
-                      : null,
+                  actions: [
+                    if (widget.onEdit != null)
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: Colors.white70),
+                        tooltip: 'Edit Table',
+                        onPressed: widget.onEdit,
+                      ),
+                    if (widget.onDelete != null)
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        tooltip: 'Delete Table',
+                        onPressed: widget.onDelete,
+                      ),
+                  ],
                 )
               : null,
           body: _buildExploreTab(),
@@ -1081,7 +1088,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildExploreTab() {
     // Desktop layout
     return Container(
-      color: AppColors.darkBackground,
+      color: AppColors.blackBackground,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1100,7 +1107,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: Colors.grey[800],
+                      color: AppColors.cardBackground,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

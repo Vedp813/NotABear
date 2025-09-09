@@ -14,11 +14,12 @@ class AppColors {
   static const Color error = Color(0xFFFF6B6B);
   static const Color success = Color(0xFF51CF66);
   static const Color warning = Color(0xFFFFD43B);
-  
+  static const Color blackBackground = Color(0xFF000000);
+
   // Chart colors for positive/negative values
   static const Color positive = Color(0xFF00D4AA);
   static const Color negative = Color(0xFFFF6B6B);
-  
+
   // Sidebar colors
   static const Color sidebarBackground = Color(0xFF1A1A1A);
   static const Color sidebarHover = Color(0xFF2A2A2A);
@@ -32,45 +33,45 @@ class AppTextStyles {
     color: AppColors.textPrimary,
     letterSpacing: -0.5,
   );
-  
+
   static const TextStyle heading2 = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
     letterSpacing: -0.3,
   );
-  
+
   static const TextStyle heading3 = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w600,
     color: AppColors.textPrimary,
   );
-  
+
   static const TextStyle bodyLarge = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.w400,
     color: AppColors.textPrimary,
   );
-  
+
   static const TextStyle bodyMedium = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w400,
     color: AppColors.textSecondary,
   );
-  
+
   static const TextStyle bodySmall = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.w400,
     color: AppColors.textTertiary,
   );
-  
+
   static const TextStyle caption = TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w500,
     color: AppColors.textTertiary,
     letterSpacing: 0.5,
   );
-  
+
   static const TextStyle button = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w600,
@@ -96,19 +97,11 @@ class AppBorderRadius {
 
 class AppShadows {
   static const List<BoxShadow> cardShadow = [
-    BoxShadow(
-      color: Color(0x0A000000),
-      blurRadius: 8,
-      offset: Offset(0, 2),
-    ),
+    BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2)),
   ];
-  
+
   static const List<BoxShadow> elevatedShadow = [
-    BoxShadow(
-      color: Color(0x14000000),
-      blurRadius: 16,
-      offset: Offset(0, 4),
-    ),
+    BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4)),
   ];
 }
 
