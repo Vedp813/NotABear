@@ -127,20 +127,6 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                                   }
                                 },
                               ),
-                              ListTile(
-                                leading: const Icon(
-                                  Icons.gavel,
-                                  color: Colors.white,
-                                ),
-                                title: const Text('Legal & Support'),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  if (selectedIndex != 3 &&
-                                      onTabSelected != null) {
-                                    onTabSelected!(3);
-                                  }
-                                },
-                              ),
                             ],
                           ),
                         ),
