@@ -104,7 +104,7 @@ class LegalSupportScreen extends StatelessWidget {
                       _sectionTitle('2. Privacy Policy'),
                       const SizedBox(height: 8),
                       _subsectionTitle(
-                        'Notabear (“we,” “our,” “us”) values your privacy. This Privacy Policy explains how we collect, use, and protect your information.',
+                        'Notabear values your privacy. This Privacy Policy explains how we collect, use, and protect your information.',
                       ),
                       const SizedBox(height: 12),
                       _subsectionTitle('Information We Collect'),
