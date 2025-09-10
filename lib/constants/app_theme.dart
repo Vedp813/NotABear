@@ -125,6 +125,8 @@ ThemeData createAppTheme() {
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.cardBackground,
       elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       centerTitle: false,
       titleTextStyle: AppTextStyles.heading2,
       iconTheme: IconThemeData(color: AppColors.textPrimary),

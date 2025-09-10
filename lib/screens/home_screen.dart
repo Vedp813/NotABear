@@ -39,6 +39,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  // For resizable chatbox
+  double _chatPanelFraction = 0.38; // default fraction of width for chat
+  double _minChatFraction = 0.22;
+  double _maxChatFraction = 0.6;
+  static const String kStartingMessage =
+      'You can try asking queries like:\n'
+      '1) "Make a screen that spots multibaggers like warren buffet"\n'
+      '2) "Compare tata motors vs reliance"\n'
+      '3) "I want a screen that takes pe ratio, sales and operating profits into consideration and lists out the best stocks"';
   // Helper to refresh credits from backend (login API)
   Future<void> refreshCredits() async {
     final authProvider = Provider.of<AuthProviderSignIn>(
@@ -384,12 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final cachedQuery = prefs.getString('last_screen_query');
         lastScreenQuery = cachedQuery;
         _queryController.text = lastScreenQuery ?? '';
-        _messages.add(
-          ChatMessage(
-            text: "Make a screen that spots multibaggers like warren buffet",
-            isUser: false,
-          ),
-        );
+        _messages.add(ChatMessage(text: kStartingMessage, isUser: false));
       }
 
       // Fetch data for table if query is available
@@ -518,10 +522,16 @@ class _HomeScreenState extends State<HomeScreen> {
             token: token,
           );
 
-          final List<Map<String, dynamic>> stockDataList = await screenerService
-              .fetchStockData(query: query);
+          final response = await screenerService.fetchStockDataPaginated(
+            query: query,
+            page: 1,
+            limit: _stocksPerPage,
+          );
           setState(() {
-            currentTable = stockDataList;
+            currentTable = List<Map<String, dynamic>>.from(response['data']);
+            _totalStocks = response['total'] ?? currentTable.length;
+            _totalPages = (_totalStocks / _stocksPerPage).ceil();
+            _currentPage = 1;
           });
         }
       } catch (e) {
@@ -997,20 +1007,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if ((authProvider.idToken?.isNotEmpty ?? false) && threadId.isEmpty) {
           _generateThreadId();
         }
-        final credits = authProvider.credits;
-        final premiumExpiry = authProvider.premiumExpiryDate;
-        String premiumText = '';
-        bool isPremiumActive = false;
-        String creditsDisplay = credits.toString();
-        if (premiumExpiry != null) {
-          premiumText =
-              'Premium expires on: ' +
-              '${premiumExpiry.year}-${premiumExpiry.month.toString().padLeft(2, '0')}-${premiumExpiry.day.toString().padLeft(2, '0')}';
-          isPremiumActive = premiumExpiry.isAfter(DateTime.now());
-          if (isPremiumActive) {
-            creditsDisplay = '∞';
-          }
-        }
+        // Removed unused variables: credits, premiumText, creditsDisplay, isPremiumActive, premiumExpiry
         if (isMobile) {
           return HomeScreenMobile(
             initialQuery: widget.initialQuery,
@@ -1087,173 +1084,303 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildExploreTab() {
     // Desktop layout
-    return Container(
-      color: AppColors.blackBackground,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (lastScreenQuery != null && lastScreenQuery!.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 12,
-                    ),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBackground,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Query: ${lastScreenQuery!}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: StockTableCard(
-                          currentTable: currentTable,
-                          selectedColumns: selectedColumns,
-                          allColumns: kAllColumns, // Pass all backend columns
-                          isLoadingStocks: _isLoadingStocks,
-                          onEditColumns: _editColumns,
-                          onSaveTable: _saveTable,
-                          stocksPerPage: _stocksPerPage,
-                          currentPage: _currentPage,
-                          onSort: _sortTable,
-                          sortColumn: _sortColumn,
-                          sortAscending: _sortAscending,
-                        ),
-                      ),
-                      if (_totalPages > 1)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: [
-                              // Pagination controls (centered)
-                              Expanded(
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_left),
-                                      onPressed:
-                                          _currentPage > 1 && !_isLoadingStocks
-                                          ? () => _fetchStocksForPage(
-                                              _currentPage - 1,
-                                            )
-                                          : null,
-                                    ),
-                                    ..._buildSmartPagination(),
-                                    IconButton(
-                                      icon: const Icon(Icons.chevron_right),
-                                      onPressed:
-                                          _currentPage < _totalPages &&
-                                              !_isLoadingStocks
-                                          ? () => _fetchStocksForPage(
-                                              _currentPage + 1,
-                                            )
-                                          : null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // Total stocks (right aligned)
-                              Text(
-                                'Total stocks: $_totalStocks',
-                                style: const TextStyle(
-                                  color: Colors.white38,
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final totalWidth = constraints.maxWidth;
+        return Container(
+          color: AppColors.blackBackground,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.md,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            flex: 2,
-            child: Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _isChatMode ? 'Chat Assistant' : 'Query Execution',
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: ((1 - _chatPanelFraction) * 1000).toInt(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (lastScreenQuery != null && lastScreenQuery!.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 12,
+                        ),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.cardBackground,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Query: ${lastScreenQuery!}',
                           style: const TextStyle(
-                            fontSize: 20,
+                            color: Colors.white,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _isChatMode = !_isChatMode;
-                            });
-                          },
-                          child: Text(
-                            _isChatMode ? 'Switch to Query' : 'Switch to Chat',
+                      ),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: StockTableCard(
+                              currentTable: currentTable,
+                              selectedColumns: selectedColumns,
+                              allColumns:
+                                  kAllColumns, // Pass all backend columns
+                              isLoadingStocks: _isLoadingStocks,
+                              onEditColumns: _editColumns,
+                              onSaveTable: _saveTable,
+                              stocksPerPage: _stocksPerPage,
+                              currentPage: _currentPage,
+                              onSort: _sortTable,
+                              sortColumn: _sortColumn,
+                              sortAscending: _sortAscending,
+                            ),
                           ),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.accent,
-                          ),
+                          if (_totalPages > 1)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                children: [
+                                  // Pagination controls (centered)
+                                  Expanded(
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        IconButton(
+                                          icon: const Icon(Icons.chevron_left),
+                                          onPressed:
+                                              _currentPage > 1 &&
+                                                  !_isLoadingStocks
+                                              ? () => _fetchStocksForPage(
+                                                  _currentPage - 1,
+                                                )
+                                              : null,
+                                        ),
+                                        ..._buildSmartPagination(),
+                                        IconButton(
+                                          icon: const Icon(Icons.chevron_right),
+                                          onPressed:
+                                              _currentPage < _totalPages &&
+                                                  !_isLoadingStocks
+                                              ? () => _fetchStocksForPage(
+                                                  _currentPage + 1,
+                                                )
+                                              : null,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Total stocks (right aligned)
+                                  Text(
+                                    'Total stocks: $_totalStocks',
+                                    style: const TextStyle(
+                                      color: Colors.white38,
+                                      fontWeight: FontWeight.w400,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Drag handle
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragUpdate: (details) {
+                  setState(() {
+                    double newFraction =
+                        _chatPanelFraction - details.delta.dx / totalWidth;
+                    if (newFraction < 0.22) newFraction = 0.22;
+                    if (newFraction > 0.6) newFraction = 0.6;
+                    _chatPanelFraction = newFraction;
+                  });
+                },
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeLeftRight,
+                  child: Container(
+                    width: 12,
+                    height: double.infinity,
+                    color: Colors.transparent,
+                    child: Center(
+                      child: Container(
+                        width: 4,
+                        height: 60,
+                        decoration: BoxDecoration(
+                          color: Colors.grey[700],
+                          borderRadius: BorderRadius.circular(2),
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: _isChatMode
-                        ? Column(
-                            children: [
-                              Expanded(
-                                child: ListView.builder(
-                                  controller: _chatScrollController,
-                                  padding: const EdgeInsets.all(12),
-                                  itemCount:
-                                      _messages.length + (_isStreaming ? 1 : 0),
-                                  itemBuilder: (context, index) {
-                                    if (_isStreaming &&
-                                        index == _messages.length) {
-                                      return const ChatBubble(
-                                        message: "Typing...",
-                                        isUser: false,
-                                      );
-                                    }
-                                    final msg = _messages[index];
-                                    return ChatBubble(
-                                      message: msg.text,
-                                      isUser: msg.isUser,
-                                    );
-                                  },
-                                ),
+                ),
+              ),
+              Expanded(
+                flex: (_chatPanelFraction * 1000).toInt(),
+                child: Card(
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _isChatMode
+                                  ? 'Chat Assistant'
+                                  : 'Query Execution',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
                               ),
-                              const Divider(height: 1),
-                              Padding(
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _isChatMode = !_isChatMode;
+                                });
+                              },
+                              child: Text(
+                                _isChatMode
+                                    ? 'Switch to Query'
+                                    : 'Switch to Chat',
+                              ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: _isChatMode
+                            ? Column(
+                                children: [
+                                  // Starting message for chat
+                                  if (_messages.isEmpty && !_isStreaming)
+                                    Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Card(
+                                        color: AppColors.cardBackground,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16.0),
+                                          child: Text(
+                                            kStartingMessage,
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: ListView.builder(
+                                      controller: _chatScrollController,
+                                      padding: const EdgeInsets.all(12),
+                                      itemCount:
+                                          _messages.length +
+                                          (_isStreaming ? 1 : 0),
+                                      itemBuilder: (context, index) {
+                                        if (_isStreaming &&
+                                            index == _messages.length) {
+                                          return const ChatBubble(
+                                            message: "Typing...",
+                                            isUser: false,
+                                          );
+                                        }
+                                        final msg = _messages[index];
+                                        return ChatBubble(
+                                          message: msg.text,
+                                          isUser: msg.isUser,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12.0),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: KeyboardListener(
+                                            focusNode: FocusNode(),
+                                            onKeyEvent: (KeyEvent event) {
+                                              if (event is KeyDownEvent &&
+                                                  event.logicalKey ==
+                                                      LogicalKeyboardKey
+                                                          .enter &&
+                                                  !HardwareKeyboard
+                                                      .instance
+                                                      .isShiftPressed) {
+                                                _sendMessage();
+                                                setState(() {
+                                                  _chatController.clear();
+                                                });
+                                              }
+                                            },
+                                            child: TextField(
+                                              controller: _chatController,
+                                              maxLines: null,
+                                              minLines: 1,
+                                              keyboardType:
+                                                  TextInputType.multiline,
+                                              textInputAction:
+                                                  TextInputAction.newline,
+                                              decoration: const InputDecoration(
+                                                hintText:
+                                                    'Type your message...',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        ElevatedButton(
+                                          onPressed: _isStreaming
+                                              ? null
+                                              : () {
+                                                  _sendMessage();
+                                                  setState(() {
+                                                    _chatController.clear();
+                                                  });
+                                                },
+                                          child: _isStreaming
+                                              ? const SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                              : const Text('Send'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Padding(
                                 padding: const EdgeInsets.all(12.0),
                                 child: Row(
                                   children: [
@@ -1267,21 +1394,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                               !HardwareKeyboard
                                                   .instance
                                                   .isShiftPressed) {
-                                            _sendMessage();
-                                            setState(() {
-                                              _chatController.clear();
-                                            });
+                                            _sendQuery();
                                           }
                                         },
                                         child: TextField(
-                                          controller: _chatController,
+                                          controller: _queryController,
                                           maxLines: null,
                                           minLines: 1,
                                           keyboardType: TextInputType.multiline,
                                           textInputAction:
                                               TextInputAction.newline,
                                           decoration: const InputDecoration(
-                                            hintText: 'Type your message...',
+                                            hintText: 'Enter your query...',
                                             border: OutlineInputBorder(),
                                           ),
                                         ),
@@ -1289,15 +1413,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     ElevatedButton(
-                                      onPressed: _isStreaming
+                                      onPressed: _isLoadingStocks
                                           ? null
-                                          : () {
-                                              _sendMessage();
-                                              setState(() {
-                                                _chatController.clear();
-                                              });
-                                            },
-                                      child: _isStreaming
+                                          : _sendQuery,
+                                      child: _isLoadingStocks
                                           ? const SizedBox(
                                               width: 18,
                                               height: 18,
@@ -1310,63 +1429,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                            ],
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: KeyboardListener(
-                                    focusNode: FocusNode(),
-                                    onKeyEvent: (KeyEvent event) {
-                                      if (event is KeyDownEvent &&
-                                          event.logicalKey ==
-                                              LogicalKeyboardKey.enter &&
-                                          !HardwareKeyboard
-                                              .instance
-                                              .isShiftPressed) {
-                                        _sendQuery();
-                                      }
-                                    },
-                                    child: TextField(
-                                      controller: _queryController,
-                                      maxLines: null,
-                                      minLines: 1,
-                                      keyboardType: TextInputType.multiline,
-                                      textInputAction: TextInputAction.newline,
-                                      decoration: const InputDecoration(
-                                        hintText: 'Enter your query...',
-                                        border: OutlineInputBorder(),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ElevatedButton(
-                                  onPressed: _isLoadingStocks
-                                      ? null
-                                      : _sendQuery,
-                                  child: _isLoadingStocks
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Text('Send'),
-                                ),
-                              ],
-                            ),
-                          ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

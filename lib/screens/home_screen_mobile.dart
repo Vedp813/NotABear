@@ -59,6 +59,11 @@ class HomeScreenMobile extends StatefulWidget {
 
 class _HomeScreenMobileState extends State<HomeScreenMobile>
     with SingleTickerProviderStateMixin {
+  static const String kStartingMessage =
+      'You can try asking queries like:\n'
+      '1) "Make a screen that spots multibaggers like warren buffet"\n'
+      '2) "Compare tata motors vs reliance"\n'
+      '3) "I want a screen that takes pe ratio, sales and operating profits into consideration and lists out the best stocks"';
   // ThreadID for chat context
   String threadId = '';
   late TabController _tabController;
@@ -450,39 +455,76 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
     return Column(
       children: [
         Expanded(
-          child: widget.messages.isEmpty
-              ? Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(24),
-                  margin: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBackground,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.chat_bubble_outline,
-                        size: 64,
-                        color: Colors.grey[600],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Start a conversation',
-                        style: TextStyle(
-                          color: Colors.grey[400],
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
+          child: widget.messages.isEmpty && !widget.isStreaming
+              ? SingleChildScrollView(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(24),
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBackground,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.chat_bubble_outline,
+                          size: 64,
+                          color: Colors.grey[600],
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Ask questions about stocks or request data analysis',
-                        style: TextStyle(color: Colors.grey[600], fontSize: 14),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        Text(
+                          'Start a conversation',
+                          style: TextStyle(
+                            color: Colors.grey[400],
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Ask questions about stocks or request data analysis',
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 14,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        Card(
+                          color: AppColors.cardBackground,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: SelectionArea(
+                              selectionControls: null,
+                              child: Theme(
+                                data: Theme.of(context).copyWith(
+                                  textSelectionTheme:
+                                      const TextSelectionThemeData(
+                                        selectionColor: Color(
+                                          0xFFB2DFDB,
+                                        ), // Teal 100
+                                        cursorColor: Colors.teal,
+                                        selectionHandleColor: Colors.teal,
+                                      ),
+                                ),
+                                child: Text(
+                                  kStartingMessage,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : ListView.builder(

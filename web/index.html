@@ -60,7 +60,25 @@
   <link rel="icon" type="image/png" href="assets/Logo.png" />
 
   <title>Notabear: Your wealth-hunting bear.</title>
-  <link rel="manifest" href="manifest.json">
+  <script>
+    // Versioning for cache busting
+    fetch('version.json')
+      .then(r => r.json())
+      .then(v => {
+        const version = v.build || v.version || Date.now();
+        // Update manifest and favicon links
+        document.querySelectorAll('link[rel="manifest"]').forEach(link => {
+          link.href = `manifest.json?v=${version}`;
+        });
+        document.querySelectorAll('link[rel="icon"]').forEach(link => {
+          link.href = `assets/Logo.png?v=${version}`;
+        });
+        // Update flutter_bootstrap.js
+        const script = document.querySelector('script[src^="flutter_bootstrap.js"]');
+        if (script) script.src = `flutter_bootstrap.js?v=${version}`;
+      });
+  </script>
+  <link rel="manifest" href="manifest.json?v=20250908">
 </head>
 
 <body>

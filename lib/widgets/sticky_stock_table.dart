@@ -31,9 +31,13 @@ class StickyStockTable extends StatefulWidget {
 }
 
 class _StickyStockTableState extends State<StickyStockTable> {
+  // Axis lock state
+  bool _isVerticalScrolling = false;
+  bool _isHorizontalScrolling = false;
   // For web: prevent two-finger swipe from triggering browser navigation
   Widget _wrapPreventSwipe({required Widget child}) {
-    // No-op: see comments in previous attempts. Flutter web cannot fully block browser navigation gestures from Dart.
+    // NOTE: Flutter web cannot fully block browser navigation gestures (e.g., two-finger swipe for back/forward) from Dart code.
+    // This is a browser-level limitation and cannot be solved in-app.
     return child;
   }
 
@@ -260,6 +264,7 @@ class _StickyStockTableState extends State<StickyStockTable> {
             width: width,
             height: headerHeight,
             padding: const EdgeInsets.symmetric(horizontal: 16),
+            // Match header color to navbar
             color: AppColors.surfaceColor,
             child: Row(
               children: [
@@ -299,60 +304,89 @@ class _StickyStockTableState extends State<StickyStockTable> {
     // -------- base grid (only vertical scrollable) — NO glow/bars --------
     Widget _buildBaseGrid() {
       return _wrapPreventSwipe(
-        child: ScrollConfiguration(
-          behavior: _noGlowNoBars,
-          child: SingleChildScrollView(
-            controller: _horizontal,
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: totalWidth),
-              child: SingleChildScrollView(
-                controller: _vertical,
-                scrollDirection: Axis.vertical,
-                child: Column(
-                  children: [
-                    // header row in the base grid (hidden for sticky columns)
-                    Row(
-                      children: List.generate(colCount, (c) {
-                        final hide =
-                            (hasSrno && c == srnoIdx) ||
-                            (hasName && c == nameIdx && nameShouldStick);
-                        return Opacity(
-                          opacity: hide ? 0.0 : 1.0,
-                          child: _headerCell(
-                            columns[c],
-                            colWidths[c],
-                            columns[c],
-                          ),
-                        );
-                      }),
-                    ),
-                    // data rows
-                    ...List.generate(rows.length, (r) {
-                      return Row(
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification is ScrollStartNotification) {
+              if (notification.metrics.axis == Axis.vertical) {
+                setState(() {
+                  _isVerticalScrolling = true;
+                  _isHorizontalScrolling = false;
+                });
+              } else if (notification.metrics.axis == Axis.horizontal) {
+                setState(() {
+                  _isHorizontalScrolling = true;
+                  _isVerticalScrolling = false;
+                });
+              }
+            } else if (notification is ScrollEndNotification) {
+              setState(() {
+                _isVerticalScrolling = false;
+                _isHorizontalScrolling = false;
+              });
+            }
+            return false;
+          },
+          child: ScrollConfiguration(
+            behavior: _noGlowNoBars,
+            child: SingleChildScrollView(
+              controller: _horizontal,
+              scrollDirection: Axis.horizontal,
+              physics: _isVerticalScrolling
+                  ? const NeverScrollableScrollPhysics()
+                  : const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: totalWidth),
+                child: SingleChildScrollView(
+                  controller: _vertical,
+                  scrollDirection: Axis.vertical,
+                  physics: _isHorizontalScrolling
+                      ? const NeverScrollableScrollPhysics()
+                      : const ClampingScrollPhysics(),
+                  child: Column(
+                    children: [
+                      // header row in the base grid (hidden for sticky columns)
+                      Row(
                         children: List.generate(colCount, (c) {
-                          final col = columns[c];
-                          final v = (col == srnoKey)
-                              ? ((widget.stocksPerPage *
-                                            (widget.currentPage - 1)) +
-                                        r +
-                                        1)
-                                    .toString()
-                              : rows[r][col];
                           final hide =
                               (hasSrno && c == srnoIdx) ||
                               (hasName && c == nameIdx && nameShouldStick);
                           return Opacity(
                             opacity: hide ? 0.0 : 1.0,
-                            child: _dataCell(
-                              _formatValue(v, col),
+                            child: _headerCell(
+                              columns[c],
                               colWidths[c],
+                              columns[c],
                             ),
                           );
                         }),
-                      );
-                    }),
-                  ],
+                      ),
+                      // data rows
+                      ...List.generate(rows.length, (r) {
+                        return Row(
+                          children: List.generate(colCount, (c) {
+                            final col = columns[c];
+                            final v = (col == srnoKey)
+                                ? ((widget.stocksPerPage *
+                                              (widget.currentPage - 1)) +
+                                          r +
+                                          1)
+                                      .toString()
+                                : rows[r][col];
+                            final hide =
+                                (hasSrno && c == srnoIdx) ||
+                                (hasName && c == nameIdx && nameShouldStick);
+                            return Opacity(
+                              opacity: hide ? 0.0 : 1.0,
+                              child: _dataCell(
+                                _formatValue(v, col),
+                                colWidths[c],
+                              ),
+                            );
+                          }),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
               ),
             ),

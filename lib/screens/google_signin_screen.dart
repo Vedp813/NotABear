@@ -5,8 +5,6 @@ import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:screener/screens/main_page.dart';
 import "../provider/auth_provider.dart";
-import '../screens/home_screen.dart';
-import '../widgets/main_layout.dart';
 import "../config.dart";
 import 'dart:convert';
 import '../constants/app_theme.dart';
@@ -22,6 +20,7 @@ class GoogleSignInScreen extends StatefulWidget {
 class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   String? _idToken;
   String? _backendResponse;
+  bool _isLoading = false;
 
   static const String _clientId =
       '523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com';
@@ -37,10 +36,14 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
 
   Future<void> signInWithGoogle() async {
     try {
+      setState(() => _isLoading = true);
       final GoogleSignIn googleSignIn = GoogleSignIn(clientId: _clientId);
 
       final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
-      if (googleUser == null) return; // User cancelled
+      if (googleUser == null) {
+        setState(() => _isLoading = false);
+        return; // User cancelled
+      }
 
       final googleAuth = await googleUser.authentication;
 
@@ -89,6 +92,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         }
         // Navigate to HomePage after successful login
         if (!mounted) return;
+        setState(() => _isLoading = false);
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (context) => const MainPage()),
         );
@@ -97,10 +101,11 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
         await FirebaseAuth.instance.signOut();
         final GoogleSignIn googleSignIn = GoogleSignIn();
         await googleSignIn.signOut();
-        setState(
-          () => _backendResponse =
-              "Login failed: ${response.statusCode} ${response.reasonPhrase}",
-        );
+        setState(() {
+          _backendResponse =
+              "Login failed: ${response.statusCode} ${response.reasonPhrase}";
+          _isLoading = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -112,7 +117,10 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
       }
     } catch (e) {
       print("Sign-in failed: $e");
-      setState(() => _backendResponse = "Error: $e");
+      setState(() {
+        _backendResponse = "Error: $e";
+        _isLoading = false;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Sign-in failed: $e'),
@@ -126,6 +134,33 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final horizontalMargin = screenWidth < 500 ? 16.0 : 0.0;
+    if (_isLoading) {
+      // Show loading screen with logo and tagline
+      return Scaffold(
+        backgroundColor: const Color(0xFF181818),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset('assets/Logo.png', width: 120, height: 120),
+              const SizedBox(height: 24),
+              const Text(
+                'Notabear: Your wealth-hunting bear.',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.2,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 32),
+              CircularProgressIndicator(color: Colors.white),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFF181818),
       body: Center(
