@@ -65,10 +65,10 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     final data = jsonDecode(response.responseText!);
 
     // Use the key from backend or fallback to your test key
-    final razorpayKey = data['key'] ?? 'rzp_test_XidzC4i83Alevs';
+    final keyToUse = data['key'] ?? razorpayKey;
 
     final options = {
-      'key': razorpayKey,
+      'key': keyToUse,
       'amount': data['amount'],
       'currency': data['currency'] ?? 'INR',
       'name': 'Notabear',
