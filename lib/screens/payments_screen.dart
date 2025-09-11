@@ -250,65 +250,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const SizedBox(height: 8),
-                    if (isMobile)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppColors.accent,
-                                AppColors.accent.withOpacity(0.85),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.accent.withOpacity(0.18),
-                                blurRadius: 7,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.10),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(
-                                Icons.local_offer_rounded,
-                                color: Colors.white,
-                                size: 15,
-                              ),
-                              SizedBox(width: 5),
-                              Text(
-                                '16% OFF',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
-                                  letterSpacing: 0.8,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black26,
-                                      blurRadius: 1.5,
-                                      offset: Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    // Discount badge is now in the price row
                     // Price section centered
                     Column(
                       children: [
@@ -316,27 +258,53 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
+                            // Discounted price (bold/accent)
                             Text(
-                              '₹ 4788',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: Colors.white70,
-                                    fontWeight: FontWeight.w500,
-                                    decoration: TextDecoration.lineThrough,
-                                    fontSize: 20,
-                                  ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '₹ 3999',
+                              price,
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(
                                     color: AppColors.accent,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 32,
+                                    fontSize: 28,
                                   ),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 8),
+                            // Original price (strikethrough, grey)
+                            Text(
+                              title.toLowerCase().contains('year')
+                                  ? '₹ 4788'
+                                  : '₹ 499',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: Colors.grey,
+                                    fontWeight: FontWeight.w500,
+                                    decoration: TextDecoration.lineThrough,
+                                    fontSize: 18,
+                                  ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Discount percent pill
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.accent,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                title.toLowerCase().contains('year')
+                                    ? '-16%'
+                                    : '-20%',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Text(
                               period,
                               style: AppTextStyles.bodyMedium.copyWith(
@@ -395,68 +363,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     ),
                   ],
                 ),
-                // Top right badge inside the card for desktop
-                if (!isMobile)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 8, right: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            AppColors.accent,
-                            AppColors.accent.withOpacity(0.85),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.accent.withOpacity(0.18),
-                            blurRadius: 7,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.10),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(
-                            Icons.local_offer_rounded,
-                            color: Colors.white,
-                            size: 15,
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            '16%+ OFF',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13.5,
-                              letterSpacing: 0.8,
-                              shadows: [
-                                Shadow(
-                                  color: Colors.black26,
-                                  blurRadius: 1.5,
-                                  offset: Offset(0, 1),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                // Removed top-right badge for desktop; badge is now only in price row
               ],
             ),
           );
