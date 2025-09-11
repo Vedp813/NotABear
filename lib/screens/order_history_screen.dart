@@ -48,7 +48,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
       };
 
       final response = await HttpRequest.request(
-        '$baseUrl/api/v1/payments/payment-history/',
+        '$baseUrl/api/v1/payments/payment-history',
         method: 'POST',
         requestHeaders: headers,
         sendData: jsonEncode({'page': page, 'limit': 10}),

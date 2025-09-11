@@ -74,6 +74,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'name': 'Notabear',
       'description': planName,
       'order_id': data['order_id'],
+      'image':
+          'https://www.notabear.com/assets/Logo.png', // Notabear logo in popup
       'handler': allowInterop((response) async {
         if (mounted) setState(() => _isLoading = true);
         // Wait for the backend to update and fetch the new expiry date
@@ -90,7 +92,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'prefill': {
         'name': authProvider.displayName ?? 'User',
         'email': authProvider.email ?? 'user@example.com',
-        'contact': '9999999999',
+        // contact field fully removed to hide phone field
       },
       'theme': {'color': '#3399cc'},
     };
@@ -136,7 +138,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             'Unlimited queries',
                             'Analyse stocks',
                             'Screen stocks',
-                            'Lock in today — new amazing features could raise the price soon 😉',
+                            'Lock in today — new amazing features could raise the price soon ;)',
                           ];
                           return Column(
                             children: [
@@ -165,7 +167,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                             'Unlimited queries',
                             'Analyse stocks',
                             'Screen stocks',
-                            'Lock in today — new amazing features could raise the price soon 😉',
+                            'Lock in today — new amazing features could raise the price soon ;)',
                           ];
                           return Padding(
                             padding: const EdgeInsets.symmetric(
@@ -224,9 +226,9 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
           final isMobile = constraints.maxWidth < 400;
           return Container(
             width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
-            constraints: const BoxConstraints(minHeight: 370, maxWidth: 420),
-            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
+            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
+            constraints: const BoxConstraints(minHeight: 340, maxWidth: 420),
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
             decoration: BoxDecoration(
               color: AppColors.cardBackground,
               borderRadius: BorderRadius.circular(20),
@@ -249,7 +251,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   mainAxisAlignment: MainAxisAlignment.start,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 0),
                     // Discount badge is now in the price row
                     // Price section centered
                     Column(
@@ -338,28 +340,25 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     ),
                     const SizedBox(height: 28),
                     // Get Plan button wraps content
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 16,
-                          ),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 17,
-                          ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        onPressed: () => _openCheckoutWeb(amount, title),
-                        child: const Text('Get This Plan'),
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 16,
+                        ),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
                       ),
+                      onPressed: () => _openCheckoutWeb(amount, title),
+                      child: const Text('Get This Plan'),
                     ),
                   ],
                 ),
@@ -435,28 +434,25 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   .toList(),
             ),
             const SizedBox(height: 28),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 16,
-                  ),
-                  textStyle: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
-                  ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                onPressed: () => _openCheckoutWeb(amount, title),
-                child: const Text('Get This Plan'),
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 16,
+                ),
+                textStyle: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
               ),
+              onPressed: () => _openCheckoutWeb(amount, title),
+              child: const Text('Get This Plan'),
             ),
           ],
         ),
