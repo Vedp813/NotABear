@@ -145,6 +145,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
           : null,
       body: TabBarView(
         controller: _tabController,
+        physics: NeverScrollableScrollPhysics(),
         children: [_buildStocksTab(), _buildChatTab(), _buildQueryTab()],
       ),
       bottomNavigationBar: Container(
