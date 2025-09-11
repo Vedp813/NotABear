@@ -184,9 +184,10 @@ class LegalSupportScreen extends StatelessWidget {
                       _sectionTitle('4. Refund & Cancellation Policy'),
                       const SizedBox(height: 8),
                       _bulletList([
-                        'Refund requests must be submitted within 16–30 days of purchase.',
-                        'To request a refund, contact us at ai.dalalstreet@gmail.com.',
-                        'Notabear reserves the right to deny refunds for services used or outside the stated timeframe.',
+                        'Refund requests must be submitted within 16–30 days of the original purchase.',
+                        'After submitting a refund request, it will take us 16–30 days to process and complete the request.',
+                        'To request a refund, please contact us at ai.dalalstreet@gmail.com.',
+                        'Notabear reserves the right to deny refunds for services that have already been used or for requests submitted outside the specified timeframe.',
                       ]),
                     ]),
                     const SizedBox(height: 28),
