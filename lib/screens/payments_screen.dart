@@ -220,243 +220,120 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
     required List<String> features,
     required int amount,
   }) {
-    if (title.toLowerCase().contains('year')) {
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          final isMobile = constraints.maxWidth < 400;
-          return Container(
-            width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
-            constraints: const BoxConstraints(minHeight: 340, maxWidth: 420),
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: AppColors.accent.withOpacity(0.18),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.16),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                Column(
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 0),
-                    // Discount badge is now in the price row
-                    // Price section centered
-                    Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // Discounted price (bold/accent)
-                            Text(
-                              price,
-                              style: Theme.of(context).textTheme.headlineMedium
-                                  ?.copyWith(
-                                    color: AppColors.accent,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 28,
-                                  ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Original price (strikethrough, grey)
-                            Text(
-                              title.toLowerCase().contains('year')
-                                  ? '₹ 4788'
-                                  : '₹ 499',
-                              style: Theme.of(context).textTheme.titleLarge
-                                  ?.copyWith(
-                                    color: Colors.grey,
-                                    fontWeight: FontWeight.w500,
-                                    decoration: TextDecoration.lineThrough,
-                                    fontSize: 18,
-                                  ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Discount percent pill
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                title.toLowerCase().contains('year')
-                                    ? '-16%'
-                                    : '-20%',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              period,
-                              style: AppTextStyles.bodyMedium.copyWith(
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    // Plan title
-                    Text(
-                      title,
-                      style: AppTextStyles.heading2.copyWith(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 16),
-                    // List of features, each with a tick, one per line
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: features
-                          .map((feature) => _planFeature(feature))
-                          .toList(),
-                    ),
-                    const SizedBox(height: 28),
-                    // Get Plan button wraps content
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 28,
-                          vertical: 16,
-                        ),
-                        textStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 17,
-                        ),
-                      ),
-                      onPressed: () => _openCheckoutWeb(amount, title),
-                      child: const Text('Get This Plan'),
-                    ),
-                  ],
-                ),
-                // Removed top-right badge for desktop; badge is now only in price row
-              ],
-            ),
-          );
-        },
-      );
-    } else {
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 0),
-        constraints: const BoxConstraints(minHeight: 370, maxWidth: 420),
-        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppColors.accent.withOpacity(0.18),
-            width: 2,
+    // Unified plan card for both monthly and yearly, with identical structure for consistent sizing
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
+      constraints: const BoxConstraints(minHeight: 370, maxWidth: 420),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.accent.withOpacity(0.18), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.16),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.16),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  price,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: AppColors.accent,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  period,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: AppTextStyles.heading2.copyWith(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: features
-                  .map((feature) => _planFeature(feature))
-                  .toList(),
-            ),
-            const SizedBox(height: 28),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 16,
-                ),
-                textStyle: const TextStyle(
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: 8),
+          // Price row with discount badge and original price for both plans
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                price,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: AppColors.accent,
                   fontWeight: FontWeight.bold,
-                  fontSize: 17,
+                  fontSize: 28,
                 ),
               ),
-              onPressed: () => _openCheckoutWeb(amount, title),
-              child: const Text('Get This Plan'),
+              const SizedBox(width: 8),
+              // Original price (strikethrough, grey)
+              Text(
+                title.toLowerCase().contains('year') ? '₹ 4788' : '₹ 499',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.w500,
+                  decoration: TextDecoration.lineThrough,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Discount percent pill
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  title.toLowerCase().contains('year') ? '-16%' : '-20%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                period,
+                style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Plan title
+          Text(
+            title,
+            style: AppTextStyles.heading2.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
             ),
-          ],
-        ),
-      );
-    }
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 16),
+          // List of features, each with a tick, one per line
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: features.map((feature) => _planFeature(feature)).toList(),
+          ),
+          const SizedBox(height: 28),
+          // Get Plan button wraps content
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+            onPressed: () => _openCheckoutWeb(amount, title),
+            child: const Text('Get This Plan'),
+          ),
+        ],
+      ),
+    );
   }
 }

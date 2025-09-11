@@ -48,7 +48,7 @@ class LegalSupportScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: const [
-                              Text(
+                              SelectableText(
                                 'Notabear – Legal & Support',
                                 style: TextStyle(
                                   fontSize: 28,
@@ -57,7 +57,7 @@ class LegalSupportScreen extends StatelessWidget {
                                 ),
                               ),
                               SizedBox(height: 4),
-                              Text(
+                              SelectableText(
                                 'Effective Date: 08/09/2025',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -72,7 +72,7 @@ class LegalSupportScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     _cardSection([
-                      Text(
+                      SelectableText(
                         'Welcome to Notabear! This page consolidates all legal, policy, and support information regarding your use of our services. Please read carefully.',
                         style: TextStyle(fontSize: 16, color: Colors.white),
                       ),
@@ -89,7 +89,7 @@ class LegalSupportScreen extends StatelessWidget {
                             size: 22,
                           ),
                           const SizedBox(width: 8),
-                          Text(
+                          SelectableText(
                             'ai.dalalstreet@gmail.com',
                             style: TextStyle(
                               color: AppColors.accent,
@@ -214,7 +214,7 @@ class LegalSupportScreen extends StatelessWidget {
 
 Widget _sectionTitle(String text) => Padding(
   padding: const EdgeInsets.only(bottom: 2),
-  child: Text(
+  child: SelectableText(
     text,
     style: const TextStyle(
       fontSize: 20,
@@ -226,7 +226,7 @@ Widget _sectionTitle(String text) => Padding(
 
 Widget _subsectionTitle(String text) => Padding(
   padding: const EdgeInsets.only(top: 4, bottom: 2),
-  child: Text(
+  child: SelectableText(
     text,
     style: const TextStyle(
       fontSize: 16,
@@ -246,9 +246,12 @@ Widget _bulletList(List<String> items) => Column(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('• ', style: TextStyle(color: AppColors.accent, fontSize: 16)),
+          SelectableText(
+            '• ',
+            style: TextStyle(color: AppColors.accent, fontSize: 16),
+          ),
           Expanded(
-            child: Text(
+            child: SelectableText(
               display,
               style: TextStyle(color: Colors.white, fontSize: 16),
             ),
