@@ -76,6 +76,9 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
     _tabController = TabController(length: 3, vsync: this);
     _chatController = TextEditingController();
     _queryController = TextEditingController();
+    if (widget.lastScreenQuery != null && widget.lastScreenQuery!.isNotEmpty) {
+      _queryController.text = widget.lastScreenQuery!;
+    }
     _generateThreadId();
   }
 
@@ -179,7 +182,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
               color: Colors.grey[800],
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(
+            child: SelectableText(
               'Query: ${widget.lastScreenQuery!}',
               style: const TextStyle(
                 color: Colors.white,
@@ -506,10 +509,6 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
                                 data: Theme.of(context).copyWith(
                                   textSelectionTheme:
                                       const TextSelectionThemeData(
-                                        selectionColor: Color(
-                                          0xFFB2DFDB,
-                                        ), // Teal 100
-                                        cursorColor: Colors.teal,
                                         selectionHandleColor: Colors.teal,
                                       ),
                                 ),
@@ -534,13 +533,18 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
                       widget.messages.length + (widget.isStreaming ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (widget.isStreaming && index == widget.messages.length) {
-                      return const ChatBubble(
-                        message: "Typing...",
-                        isUser: false,
+                      return ChatBubble(
+                        message: ChatMessage(text: "Typing...", isUser: false),
                       );
                     }
                     final msg = widget.messages[index];
-                    return ChatBubble(message: msg.text, isUser: msg.isUser);
+                    return ChatBubble(
+                      message: msg,
+                      onRetry: (query) {
+                        _chatController.text = query;
+                        _sendMessage();
+                      },
+                    );
                   },
                 ),
         ),

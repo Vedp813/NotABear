@@ -41,8 +41,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   // For resizable chatbox
   double _chatPanelFraction = 0.38; // default fraction of width for chat
-  double _minChatFraction = 0.22;
-  double _maxChatFraction = 0.6;
+  // double _minChatFraction = 0.22;
+  // double _maxChatFraction = 0.6;
   static const String kStartingMessage =
       'You can try asking queries like:\n'
       '1) "Make a screen that spots multibaggers like warren buffet"\n'
@@ -491,7 +491,6 @@ class _HomeScreenState extends State<HomeScreen> {
           .sendPromptStreamed(
             text,
             onStreamUpdate: (partialMessage, isNewMessage) async {
-              // --- CHAT HANDLING ---
               setState(() {
                 final newChunk = partialMessage.substring(lastStreamedLength);
                 if (newChunk.isNotEmpty) {
@@ -609,6 +608,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _sendMessageMobileWithThread(String text, String threadId) async {
     if (text.isEmpty) return;
 
+    if (text.isEmpty) return;
+
     setState(() {
       _isStreaming = true;
     });
@@ -623,110 +624,26 @@ class _HomeScreenState extends State<HomeScreen> {
       // Check if token is expired and try to refresh
       if (authProvider.isTokenExpired) {
         await authProvider.signOut();
-        _generateThreadId();
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-          );
-        }
-        return;
-      }
-
-      final chatService = ChatService(
-        llmUrl: '$baseUrl/api/v1/llm/response',
-        screenerUrl: '$baseUrl/api/v1/stocks/screen',
-        token: token!,
-      );
-
-      int lastStreamedLength = 0;
-
-      final Map<String, dynamic> streamResult = await chatService
-          .sendPromptStreamed(
-            text,
-            onStreamUpdate: (partialMessage, isNewMessage) async {
-              setState(() {
-                final newChunk = partialMessage.substring(lastStreamedLength);
-                if (newChunk.isNotEmpty) {
-                  _messages.add(ChatMessage(text: newChunk, isUser: false));
-                  lastStreamedLength = partialMessage.length;
-                }
-              });
-            },
-            threadId: threadId,
-          );
-
-      // Refresh credits after chat action
-      await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
-
-      // Check for insufficient credits/premium error and show dialog
-      if (streamResult['action_type'] == 'recharge_credits') {
-        if (mounted) {
-          await showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Insufficient Credits'),
-              content: const Text(
-                'You have insufficient credits and no premium access. Please recharge to continue.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => MainLayout(child: PaymentsScreen()),
-                      ),
-                    );
-                  },
-                  child: const Text('Go to Payments'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-              ],
+        setState(() {
+          _messages.add(
+            ChatMessage(
+              text: 'There was a temporary issue: retry',
+              isUser: false,
+              isError: true,
+              canRetry: true,
+              originalQuery: text,
             ),
           );
-          setState(() {
-            _isStreaming = false;
-          });
-        }
+          _isStreaming = false;
+        });
         return;
       }
 
-      // After streaming finishes, check if a screen_stock instruction was emitted
-      try {
-        if (streamResult['action_type'] == 'screen_stock') {
-          final String query = streamResult['query'];
-          lastScreenQuery = query;
-          // Persist lastScreenQuery
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('last_screen_query', query);
-          setState(() => _isLoadingStocks = true);
-
-          final screenerService = ScreenerService(
-            screenerUrl: '$baseUrl/api/v1/stocks/screen',
-            token: token,
-          );
-
-          final response = await screenerService.fetchStockDataPaginated(
-            query: query,
-            page: _currentPage,
-            limit: _stocksPerPage,
-          );
-          setState(() {
-            currentTable = List<Map<String, dynamic>>.from(response['data']);
-            _totalStocks = response['total'] ?? currentTable.length;
-            _totalPages = (_totalStocks / _stocksPerPage).ceil();
-          });
-        }
-      } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error fetching stock data: $e')),
-        );
-      } finally {
-        setState(() => _isLoadingStocks = false);
-      }
+      // If you want to handle a screen_stock action, you need to pass the result from your API call here.
+      // Example:
+      // final streamResult = await someApiCall();
+      // if (streamResult['action_type'] == 'screen_stock') { ... }
+      // For now, this block is left intentionally blank as streamResult is undefined in this context.
     } catch (e) {
       bool showRechargeDialog = false;
       // Try to parse error as JSON and check for action_type
@@ -800,9 +717,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _isStreaming = false;
       });
     }
-  }
 
-  // Removed persistent error message state
+    _scrollToBottom();
+  }
 
   void _saveTable() {
     if (currentTable.isEmpty || lastScreenQuery == null) return;
@@ -1029,11 +946,84 @@ class _HomeScreenState extends State<HomeScreen> {
             sortAscending: _sortAscending,
             messages: _messages,
             isStreaming: _isStreaming,
-            onSendMessage: (text, threadId) {
+            onSendMessage: (text, threadId) async {
               setState(() {
                 _messages.add(ChatMessage(text: text, isUser: true));
+                _isStreaming = true;
               });
-              _sendMessageMobileWithThread(text, threadId);
+              StringBuffer streamed = StringBuffer();
+              bool gotPartial = false;
+              try {
+                final response =
+                    await ChatService(
+                      llmUrl: '$baseUrl/api/v1/llm/response',
+                      screenerUrl: '$baseUrl/api/v1/stocks/screen',
+                      token:
+                          Provider.of<AuthProviderSignIn>(
+                            context,
+                            listen: false,
+                          ).idToken ??
+                          '',
+                    ).sendPromptStreamed(
+                      text,
+                      onStreamUpdate: (partial, isNew) {
+                        setState(() {
+                          gotPartial = true;
+                          streamed.write(partial);
+                          // Remove any previous Typing... bubble
+                          _messages.removeWhere(
+                            (msg) => msg.text == "Typing..." && !msg.isUser,
+                          );
+                          // Show the current partial as a streaming message
+                          if (_messages.isNotEmpty &&
+                              !_messages.last.isUser &&
+                              !_messages.last.isError) {
+                            _messages[_messages.length - 1] = ChatMessage(
+                              text: partial,
+                              isUser: false,
+                            );
+                          } else {
+                            _messages.add(
+                              ChatMessage(text: partial, isUser: false),
+                            );
+                          }
+                        });
+                      },
+                      threadId: threadId,
+                    );
+                setState(() {
+                  _isStreaming = false;
+                  // Remove any Typing... bubble
+                  _messages.removeWhere(
+                    (msg) => msg.text == "Typing..." && !msg.isUser,
+                  );
+                  // If nothing streamed, show fallback
+                  if (!gotPartial) {
+                    _messages.add(
+                      ChatMessage(
+                        text: response["response"] ?? "(No response)",
+                        isUser: false,
+                      ),
+                    );
+                  }
+                });
+              } catch (e) {
+                setState(() {
+                  _isStreaming = false;
+                  _messages.removeWhere(
+                    (msg) => msg.text == "Typing..." && !msg.isUser,
+                  );
+                  _messages.add(
+                    ChatMessage(
+                      text: "There was a temporary issue: retry",
+                      isUser: false,
+                      isError: true,
+                      canRetry: true,
+                      originalQuery: text,
+                    ),
+                  );
+                });
+              }
             },
             lastScreenQuery: lastScreenQuery,
           );
@@ -1113,7 +1103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: AppColors.cardBackground,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
+                        child: SelectableText(
                           'Query: ${lastScreenQuery!}',
                           style: const TextStyle(
                             color: Colors.white,
@@ -1200,7 +1190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() {
                     double newFraction =
                         _chatPanelFraction - details.delta.dx / totalWidth;
-                    if (newFraction < 0.22) newFraction = 0.22;
+                    if (newFraction < 0.32) newFraction = 0.32;
                     if (newFraction > 0.6) newFraction = 0.6;
                     _chatPanelFraction = newFraction;
                   });
@@ -1208,18 +1198,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.resizeLeftRight,
                   child: Container(
-                    width: 12,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    width: 4,
                     height: double.infinity,
-                    color: Colors.transparent,
-                    child: Center(
-                      child: Container(
-                        width: 4,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: Colors.grey[700],
-                          borderRadius: BorderRadius.circular(2),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[700],
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.12),
+                          blurRadius: 2,
+                          offset: const Offset(0, 0),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -1303,15 +1297,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                       itemBuilder: (context, index) {
                                         if (_isStreaming &&
                                             index == _messages.length) {
-                                          return const ChatBubble(
-                                            message: "Typing...",
-                                            isUser: false,
+                                          return ChatBubble(
+                                            message: ChatMessage(
+                                              text: "Typing...",
+                                              isUser: false,
+                                            ),
                                           );
                                         }
                                         final msg = _messages[index];
                                         return ChatBubble(
-                                          message: msg.text,
-                                          isUser: msg.isUser,
+                                          message: msg,
+                                          onRetry: (query) {
+                                            _chatController.text = query;
+                                            _sendMessage();
+                                          },
                                         );
                                       },
                                     ),

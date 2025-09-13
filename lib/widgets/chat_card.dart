@@ -28,10 +28,19 @@ class ChatCard extends StatelessWidget {
       itemCount: messages.length + (isStreaming ? 1 : 0),
       itemBuilder: (context, index) {
         if (isStreaming && index == messages.length) {
-          return const ChatBubble(message: "Typing...", isUser: false);
+          return ChatBubble(
+            message: ChatMessage(text: "Typing...", isUser: false),
+          );
         }
         final msg = messages[index];
-        return ChatBubble(message: msg.text, isUser: msg.isUser);
+        return ChatBubble(
+          message: msg,
+          onRetry: (query) {
+            // Set the controller and call onSend
+            controller.text = query;
+            onSend();
+          },
+        );
       },
     );
 

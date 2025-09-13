@@ -31,6 +31,9 @@ class StickyStockTable extends StatefulWidget {
 }
 
 class _StickyStockTableState extends State<StickyStockTable> {
+  // Track hovered cell for selective SelectableText
+  int? _hoveredRowIdx;
+  int? _hoveredColIdx;
   final TransformationController _tc = TransformationController();
 
   String? _sortColumn;
@@ -205,7 +208,9 @@ class _StickyStockTableState extends State<StickyStockTable> {
       return InkWell(
         onTap: () => _handleSort(key),
         child: Tooltip(
-          message: title,
+          message: key == 'market_capitalization'
+              ? 'market_capitalization in crores'
+              : title,
           preferBelow: false,
           child: Container(
             width: width,
@@ -215,13 +220,14 @@ class _StickyStockTableState extends State<StickyStockTable> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: SelectableText(
                     title,
-                    overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
                     ),
+                    maxLines: 1,
+                    enableInteractiveSelection: true,
                   ),
                 ),
                 if (icon != null)
@@ -233,16 +239,39 @@ class _StickyStockTableState extends State<StickyStockTable> {
       );
     }
 
-    Widget dataCell(String text, double width) {
-      return Container(
-        width: width,
-        height: rowHeight,
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Text(
-          text,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.bodyMedium,
+    Widget dataCell(String text, double width, int rowIdx, int colIdx) {
+      final isHovered = _hoveredRowIdx == rowIdx && _hoveredColIdx == colIdx;
+      return MouseRegion(
+        onEnter: (_) {
+          setState(() {
+            _hoveredRowIdx = rowIdx;
+            _hoveredColIdx = colIdx;
+          });
+        },
+        onExit: (_) {
+          setState(() {
+            _hoveredRowIdx = null;
+            _hoveredColIdx = null;
+          });
+        },
+        child: Container(
+          width: width,
+          height: rowHeight,
+          alignment: Alignment.centerLeft,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: isHovered
+              ? SelectableText(
+                  text,
+                  style: AppTextStyles.bodyMedium,
+                  maxLines: 1,
+                  enableInteractiveSelection: true,
+                )
+              : Text(
+                  text,
+                  style: AppTextStyles.bodyMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
         ),
       );
     }
@@ -269,7 +298,7 @@ class _StickyStockTableState extends State<StickyStockTable> {
                                 1)
                             .toString()
                       : rows[r][col];
-                  return dataCell(_formatValue(v, col), colWidths[c]);
+                  return dataCell(_formatValue(v, col), colWidths[c], r, c);
                 }),
               );
             }),
@@ -386,7 +415,7 @@ class _StickyStockTableState extends State<StickyStockTable> {
                                 .toString();
                         return Container(
                           color: AppColors.cardBackground,
-                          child: dataCell(v, colWidths[srnoIdx]),
+                          child: dataCell(v, colWidths[srnoIdx], r, srnoIdx),
                         );
                       }),
                     ),
@@ -435,6 +464,8 @@ class _StickyStockTableState extends State<StickyStockTable> {
                           child: dataCell(
                             _formatValue(v, nameKey),
                             colWidths[nameIdx],
+                            r,
+                            nameIdx,
                           ),
                         );
                       }),

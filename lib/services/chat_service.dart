@@ -20,8 +20,6 @@ class ChatService {
     required Function(String partialMessage, bool isNewMessage) onStreamUpdate,
     String? threadId,
   }) async {
-    print('ChatService: Authorization header => Bearer $token');
-
     final Map<String, dynamic> body = {'prompt': prompt};
     if (threadId != null && threadId.isNotEmpty) {
       body['thread_id'] = threadId;
@@ -99,7 +97,6 @@ class ChatService {
 
     if (response.statusCode == 200) {
       final json = jsonDecode(response.body);
-      print('ChatService: Stock results = $json');
       return json['results'] ?? [];
     } else {
       throw Exception(

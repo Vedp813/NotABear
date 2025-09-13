@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
+  // Chat bubble background for non-user (light mode bubble)
+  static const Color chatBubbleBackground = Color(
+    0xFFF3F3F3,
+  ); // similar to grey[300]
   // Dark theme colors matching the reference design
   static const Color darkBackground = Color(0xFF0F0F0F);
   static const Color cardBackground = Color(0xFF1A1A1A);

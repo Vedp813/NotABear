@@ -145,7 +145,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
               Image.asset('assets/Logo.png', width: 120, height: 120),
               const SizedBox(height: 24),
               const Text(
-                'Notabear: Your wealth-hunting bear.',
+                'Notabear: Your wealth-hunting bear',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -207,7 +207,7 @@ class _GoogleSignInScreenState extends State<GoogleSignInScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Your wealth-hunting bear.',
+                  'Your wealth-hunting bear',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white70,

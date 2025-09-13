@@ -1,31 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:screener/constants/app_theme.dart';
+import '../models/chat_message.dart';
+
+typedef RetryCallback = void Function(String query);
 
 class ChatBubble extends StatelessWidget {
-  final String message;
-  final bool isUser;
+  final ChatMessage message;
+  final RetryCallback? onRetry;
 
-  const ChatBubble({super.key, required this.message, required this.isUser});
+  const ChatBubble({super.key, required this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: message.isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isUser ? Color(0xFF00D4AA) : Colors.grey[300],
+          color: message.isUser
+              ? AppColors.accent
+              : AppColors.chatBubbleBackground,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: isUser
+        child: message.isUser
             ? SelectableText(
-                message,
+                message.text,
                 style: const TextStyle(color: Colors.white),
                 enableInteractiveSelection: true,
               )
+            : message.isError && message.canRetry
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message.text,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ElevatedButton(
+                    onPressed: onRetry != null && message.originalQuery != null
+                        ? () => onRetry!(message.originalQuery!)
+                        : null,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              )
             : MarkdownBody(
-                data: message,
+                data: message.text,
                 selectable: true,
                 styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context))
                     .copyWith(
@@ -36,7 +62,16 @@ class ChatBubble extends StatelessWidget {
                       h4: const TextStyle(color: Colors.black),
                       h5: const TextStyle(color: Colors.black),
                       h6: const TextStyle(color: Colors.black),
-                      code: const TextStyle(color: Colors.black),
+                      code: const TextStyle(
+                        color: AppColors.blackBackground,
+                        backgroundColor: AppColors.chatBubbleBackground,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'monospace',
+                      ),
+                      codeblockDecoration: BoxDecoration(
+                        color: AppColors.chatBubbleBackground,
+                        borderRadius: BorderRadius.all(Radius.circular(6)),
+                      ),
                       blockquote: const TextStyle(color: Colors.black),
                       listBullet: const TextStyle(color: Colors.black),
                       tableBody: const TextStyle(color: Colors.black),

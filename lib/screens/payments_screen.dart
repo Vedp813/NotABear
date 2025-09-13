@@ -244,7 +244,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           const SizedBox(height: 8),
-          // Price row with discount badge and original price for both plans
+          // Price row: show discount and original price only for yearly plan
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -257,37 +257,39 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                   fontSize: 28,
                 ),
               ),
-              const SizedBox(width: 8),
-              // Original price (strikethrough, grey)
-              Text(
-                title.toLowerCase().contains('year') ? '₹ 4788' : '₹ 499',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w500,
-                  decoration: TextDecoration.lineThrough,
-                  fontSize: 18,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Discount percent pill
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  title.toLowerCase().contains('year') ? '-16%' : '-20%',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+              if (title.toLowerCase().contains('year')) ...[
+                const SizedBox(width: 8),
+                // Original price (strikethrough, grey)
+                Text(
+                  '₹ 4788',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Colors.grey,
+                    fontWeight: FontWeight.w500,
+                    decoration: TextDecoration.lineThrough,
+                    fontSize: 18,
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                // Discount percent pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    '-16%',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 8),
               Text(
                 period,

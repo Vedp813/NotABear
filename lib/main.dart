@@ -42,7 +42,7 @@ class SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             const Text(
-              'Notabear: Your wealth-hunting bear.',
+              'Notabear: Your wealth-hunting bear',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
