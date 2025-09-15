@@ -3,6 +3,7 @@ import '../widgets/main_layout.dart';
 import 'home_screen.dart';
 import 'saved_tables_screens.dart';
 import 'payments_screen.dart';
+import 'learning_screen.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -22,6 +23,8 @@ class _MainPageState extends State<MainPage> {
         return const SavedTablesScreen();
       case 2:
         return const PaymentsScreen();
+      case 3:
+        return const LearningScreen();
       default:
         return const HomeScreen();
     }

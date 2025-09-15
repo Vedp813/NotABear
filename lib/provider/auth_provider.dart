@@ -7,6 +7,56 @@ import 'package:http/http.dart' as http;
 // import '../services/user_service.dart';
 
 class AuthProviderSignIn extends ChangeNotifier {
+  // --- Auto-refresh token logic ---
+  Duration _refreshBuffer = const Duration(
+    minutes: 5,
+  ); // refresh 5 min before expiry
+  DateTime? _tokenExpiry;
+  bool _autoRefreshStarted = false;
+
+  void startAutoRefresh() {
+    if (_autoRefreshStarted) return;
+    _autoRefreshStarted = true;
+    _scheduleTokenRefresh();
+  }
+
+  void _scheduleTokenRefresh() async {
+    if (_idToken == null) return;
+    try {
+      final parts = _idToken!.split('.');
+      if (parts.length != 3) return;
+      final payload = parts[1];
+      final normalized = base64.normalize(payload);
+      final decoded = utf8.decode(base64Url.decode(normalized));
+      final exp = RegExp(r'"exp":(\d+)').firstMatch(decoded)?.group(1);
+      if (exp == null) return;
+      final expiry = DateTime.fromMillisecondsSinceEpoch(int.parse(exp) * 1000);
+      _tokenExpiry = expiry;
+      final now = DateTime.now();
+      final refreshAt = expiry.subtract(_refreshBuffer);
+      final delay = refreshAt.difference(now);
+      if (delay.isNegative) {
+        await _refreshIdToken();
+      } else {
+        Future.delayed(delay, () async {
+          await _refreshIdToken();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshIdToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final freshToken = await user.getIdToken(true);
+    if (freshToken != null && freshToken != _idToken) {
+      _idToken = freshToken;
+      notifyListeners();
+    }
+    // Schedule next refresh
+    _scheduleTokenRefresh();
+  }
+
   // Fetch user info and preferred columns from backend (login API)
   DateTime? _premiumExpiryDate;
   DateTime? get premiumExpiryDate => _premiumExpiryDate;
@@ -125,6 +175,7 @@ class AuthProviderSignIn extends ChangeNotifier {
       _credits = credits;
     }
     notifyListeners();
+    startAutoRefresh();
   }
 
   // No need to save tokens to cache

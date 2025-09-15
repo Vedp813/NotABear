@@ -36,6 +36,20 @@ class _StickyStockTableState extends State<StickyStockTable> {
   int? _hoveredColIdx;
   final TransformationController _tc = TransformationController();
 
+  // Clamp pan so table can't be dragged down past y=0
+  void _clampPan() {
+    final m = _tc.value.clone();
+    final t = m.getTranslation();
+    // Clamp y >= 0 (no dragging down)
+    double clampedY = t.y > 0 ? 0 : t.y;
+    // Optionally clamp x as well (no dragging right)
+    double clampedX = t.x > 0 ? 0 : t.x;
+    if (clampedY != t.y || clampedX != t.x) {
+      m.setTranslationRaw(clampedX, clampedY, t.z);
+      _tc.value = m;
+    }
+  }
+
   String? _sortColumn;
   bool _sortAscending = true;
 
@@ -44,7 +58,10 @@ class _StickyStockTableState extends State<StickyStockTable> {
     super.initState();
     _sortColumn = widget.sortColumn;
     _sortAscending = widget.sortAscending;
-    _tc.addListener(() => setState(() {})); // refresh overlays when panned
+    _tc.addListener(() {
+      _clampPan();
+      setState(() {}); // refresh overlays when panned
+    });
   }
 
   @override
@@ -220,14 +237,14 @@ class _StickyStockTableState extends State<StickyStockTable> {
             child: Row(
               children: [
                 Expanded(
-                  child: SelectableText(
+                  child: Text(
                     title,
                     style: AppTextStyles.caption.copyWith(
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
                     ),
                     maxLines: 1,
-                    enableInteractiveSelection: true,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (icon != null)

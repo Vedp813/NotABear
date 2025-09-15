@@ -39,6 +39,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _isHandleActive = false;
   // For resizable chatbox
   double _chatPanelFraction = 0.38; // default fraction of width for chat
   // double _minChatFraction = 0.22;
@@ -214,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (streamResult['action_type'] == 'screen_stock') {
         final String llmQuery = streamResult['query'];
         lastScreenQuery = llmQuery;
+        _queryController.text = llmQuery;
         // Persist lastScreenQuery
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('last_screen_query', llmQuery);
@@ -231,6 +233,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _totalStocks = response['total'] ?? currentTable.length;
           _totalPages = (_totalStocks / _stocksPerPage).ceil();
           _currentPage = 1;
+          // Reset sorting after every query
+          _sortColumn = null;
+          _sortAscending = true;
         });
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -451,11 +456,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Chat with streaming response, plus screener API integration
   void _sendMessage() async {
-    final text = _chatController.text.trim();
-    if (text.isEmpty) return;
+    final userMessage = _chatController.text.trim();
+    if (userMessage.isEmpty) return;
+
+    // Prepend context as requested
+    String contextPrompt = '';
+    if (lastScreenQuery != null && lastScreenQuery!.isNotEmpty) {
+      contextPrompt =
+          'The current query and corresponding stocks that’s being displayed is: '
+          '${lastScreenQuery}\nUser’s message: $userMessage';
+    } else {
+      contextPrompt = 'User’s message: $userMessage';
+    }
 
     setState(() {
-      _messages.add(ChatMessage(text: text, isUser: true));
+      _messages.add(ChatMessage(text: userMessage, isUser: true));
       _isStreaming = true;
     });
     _scrollToBottom();
@@ -489,7 +504,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final Map<String, dynamic> streamResult = await chatService
           .sendPromptStreamed(
-            text,
+            contextPrompt,
             onStreamUpdate: (partialMessage, isNewMessage) async {
               setState(() {
                 final newChunk = partialMessage.substring(lastStreamedLength);
@@ -531,6 +546,9 @@ class _HomeScreenState extends State<HomeScreen> {
             _totalStocks = response['total'] ?? currentTable.length;
             _totalPages = (_totalStocks / _stocksPerPage).ceil();
             _currentPage = 1;
+            // Reset sorting after every chat
+            _sortColumn = null;
+            _sortAscending = true;
           });
         }
       } catch (e) {
@@ -947,6 +965,15 @@ class _HomeScreenState extends State<HomeScreen> {
             messages: _messages,
             isStreaming: _isStreaming,
             onSendMessage: (text, threadId) async {
+              // Prepend context for mobile chat as well
+              String contextPrompt = '';
+              if (lastScreenQuery != null && lastScreenQuery!.isNotEmpty) {
+                contextPrompt =
+                    'The current query and corresponding stocks that’s being displayed is: '
+                    '${lastScreenQuery}\nUser’s message: $text';
+              } else {
+                contextPrompt = 'User’s message: $text';
+              }
               setState(() {
                 _messages.add(ChatMessage(text: text, isUser: true));
                 _isStreaming = true;
@@ -965,16 +992,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           ).idToken ??
                           '',
                     ).sendPromptStreamed(
-                      text,
+                      contextPrompt,
                       onStreamUpdate: (partial, isNew) {
                         setState(() {
                           gotPartial = true;
                           streamed.write(partial);
-                          // Remove any previous Typing... bubble
                           _messages.removeWhere(
                             (msg) => msg.text == "Typing..." && !msg.isUser,
                           );
-                          // Show the current partial as a streaming message
                           if (_messages.isNotEmpty &&
                               !_messages.last.isUser &&
                               !_messages.last.isError) {
@@ -993,11 +1018,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                 setState(() {
                   _isStreaming = false;
-                  // Remove any Typing... bubble
                   _messages.removeWhere(
                     (msg) => msg.text == "Typing..." && !msg.isUser,
                   );
-                  // If nothing streamed, show fallback
                   if (!gotPartial) {
                     _messages.add(
                       ChatMessage(
@@ -1007,6 +1030,42 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   }
                 });
+                // Handle screen_stock action type for mobile
+                if (response['action_type'] == 'screen_stock' &&
+                    response['query'] != null) {
+                  final String llmQuery = response['query'];
+                  setState(() => _isLoadingStocks = true);
+                  final screenerService = ScreenerService(
+                    screenerUrl: '$baseUrl/api/v1/stocks/screen',
+                    token:
+                        Provider.of<AuthProviderSignIn>(
+                          context,
+                          listen: false,
+                        ).idToken ??
+                        '',
+                  );
+                  final stockResponse = await screenerService
+                      .fetchStockDataPaginated(
+                        query: llmQuery,
+                        page: 1,
+                        limit: _stocksPerPage,
+                      );
+                  setState(() {
+                    currentTable = List<Map<String, dynamic>>.from(
+                      stockResponse['data'],
+                    );
+                    _totalStocks =
+                        stockResponse['total'] ?? currentTable.length;
+                    _totalPages = (_totalStocks / _stocksPerPage).ceil();
+                    _currentPage = 1;
+                    lastScreenQuery = llmQuery;
+                    _isLoadingStocks = false;
+                    _queryController.text = llmQuery;
+                    // Reset sorting after every chat/query
+                    _sortColumn = null;
+                    _sortAscending = true;
+                  });
+                }
               } catch (e) {
                 setState(() {
                   _isStreaming = false;
@@ -1195,6 +1254,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     _chatPanelFraction = newFraction;
                   });
                 },
+                onHorizontalDragStart: (_) {
+                  setState(() {
+                    _isHandleActive = true;
+                  });
+                },
+                onHorizontalDragEnd: (_) {
+                  setState(() {
+                    _isHandleActive = false;
+                  });
+                },
                 child: MouseRegion(
                   cursor: SystemMouseCursors.resizeLeftRight,
                   child: Container(
@@ -1205,7 +1274,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     width: 4,
                     height: double.infinity,
                     decoration: BoxDecoration(
-                      color: Colors.grey[700],
+                      color: _isHandleActive
+                          ? AppColors.accent
+                          : Colors.grey[700],
                       borderRadius: BorderRadius.circular(8),
                       boxShadow: [
                         BoxShadow(
@@ -1269,7 +1340,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Padding(
                                       padding: const EdgeInsets.all(16.0),
                                       child: Card(
-                                        color: AppColors.cardBackground,
+                                        color: AppColors.chatBubbleBackground,
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
                                             12,
@@ -1280,7 +1351,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           child: Text(
                                             kStartingMessage,
                                             style: const TextStyle(
-                                              color: Colors.white70,
+                                              color: Colors.black,
                                               fontSize: 15,
                                             ),
                                           ),
