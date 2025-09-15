@@ -83,6 +83,17 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   }
 
   @override
+  void didUpdateWidget(covariant HomeScreenMobile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // If the lastScreenQuery changed, update the query controller
+    if (widget.lastScreenQuery != oldWidget.lastScreenQuery &&
+        widget.lastScreenQuery != null &&
+        widget.lastScreenQuery!.isNotEmpty) {
+      _queryController.text = widget.lastScreenQuery!;
+    }
+  }
+
+  @override
   void dispose() {
     _tabController.dispose();
     _chatController.dispose();

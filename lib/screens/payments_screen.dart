@@ -74,8 +74,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'name': 'Notabear',
       'description': planName,
       'order_id': data['order_id'],
-      'image':
-          'https://www.notabear.com/assets/Logo.png', // Notabear logo in popup
+      // 'image' removed as per user request
       'handler': allowInterop((response) async {
         if (mounted) setState(() => _isLoading = true);
         // Wait for the backend to update and fetch the new expiry date
@@ -145,19 +144,19 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                               _buildPlanCard(
                                 context,
                                 title: 'Monthly Unlimited',
-                                price: '₹ 399',
+                                price: '₹ 99',
                                 period: '/mo',
                                 features: planFeatures,
-                                amount: 399,
+                                amount: 99,
                               ),
                               const SizedBox(height: 16),
                               _buildPlanCard(
                                 context,
                                 title: 'Yearly Unlimited',
-                                price: '₹ 3999',
+                                price: '₹ 999',
                                 period: '/yr',
                                 features: planFeatures,
-                                amount: 3999,
+                                amount: 999,
                               ),
                             ],
                           );
@@ -181,10 +180,10 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                   child: _buildPlanCard(
                                     context,
                                     title: 'Monthly Unlimited',
-                                    price: '₹ 399',
+                                    price: '₹ 99',
                                     period: '/mo',
                                     features: planFeatures,
-                                    amount: 399,
+                                    amount: 99,
                                   ),
                                 ),
                                 const SizedBox(width: 32),
@@ -192,10 +191,10 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                   child: _buildPlanCard(
                                     context,
                                     title: 'Yearly Unlimited',
-                                    price: '₹ 3999',
+                                    price: '₹ 999',
                                     period: '/yr',
                                     features: planFeatures,
-                                    amount: 3999,
+                                    amount: 999,
                                   ),
                                 ),
                               ],
@@ -261,7 +260,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 const SizedBox(width: 8),
                 // Original price (strikethrough, grey)
                 Text(
-                  '₹ 4788',
+                  '₹ 1188',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: Colors.grey,
                     fontWeight: FontWeight.w500,
@@ -281,7 +280,7 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
-                    '-16%',
+                    '-19%',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
