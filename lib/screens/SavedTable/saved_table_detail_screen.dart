@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../provider/auth_provider.dart';
-import '../config.dart';
+import '../../provider/auth_provider.dart';
+import '../../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'home_screen.dart';
+import '../Home/home_screen.dart';
 
 class SavedTableDetailScreen extends StatefulWidget {
-  final Map<String, dynamic> table;
-  const SavedTableDetailScreen({super.key, required this.table});
+  // Removed unused final table variable
+  final String slug;
+  const SavedTableDetailScreen({super.key, required this.slug});
 
   @override
   State<SavedTableDetailScreen> createState() => _SavedTableDetailScreenState();
@@ -16,6 +17,9 @@ class SavedTableDetailScreen extends StatefulWidget {
 
 class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   bool _edited = false;
+  Map<String, dynamic>? table;
+  bool isOwner = false;
+  bool isLoggedIn = false;
   Future<void> editTableDialog(Map<String, dynamic> table) async {
     final titleController = TextEditingController(text: table['title'] ?? '');
     final descController = TextEditingController(
@@ -136,7 +140,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
           listen: false,
         );
         final token = authProvider.idToken ?? '';
-        final query = widget.table['screen_query'] as String;
+        final query = table?['screen_query'] as String? ?? '';
         final url = Uri.parse('$baseUrl/api/v1/screen/delete');
         final request = http.Request('DELETE', url)
           ..headers.addAll({
@@ -165,21 +169,100 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _fetchTable();
+  }
+
+  Future<void> _fetchTable() async {
+    final url = Uri.parse('$baseUrl/api/v1/screen/${widget.slug}');
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
+      final token = authProvider.idToken ?? '';
+      isLoggedIn = token.isNotEmpty;
+      print('[DEBUG] Fetching table for slug: ${widget.slug}');
+      print('[DEBUG] Token: $token');
+      print('[DEBUG] Request URL: $url');
+    final headers = token.isNotEmpty
+      ? <String, String>{'Authorization': 'Bearer $token'}
+      : <String, String>{};
+      print('[DEBUG] Request headers: $headers');
+      final res = await http.get(url, headers: headers);
+      print('[DEBUG] Response status: ${res.statusCode}');
+      print('[DEBUG] Response body: ${res.body}');
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        print('[DEBUG] Decoded response: $decoded');
+        table = decoded['data'] ?? decoded;
+        final uid = authProvider.uid;
+        isOwner = isLoggedIn && uid != null && table?['uid'] == uid;
+        print('[DEBUG] isOwner: $isOwner, isLoggedIn: $isLoggedIn');
+      } else {
+        print('[DEBUG] Failed to fetch table, status: ${res.statusCode}');
+        table = null;
+      }
+    } catch (e) {
+      print('[DEBUG] Exception in _fetchTable: $e');
+      table = null;
+    }
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (table == null) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    // Show login dialog if not logged in and chat is used
+    void showLoginDialog() {
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Login Required'),
+          content: const Text('Please login to use the chat feature.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.of(context).pushNamed('/login');
+              },
+              child: const Text('Go to Login'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Fallback columns if API returns empty or null
+    List<String> fallbackColumns = [
+      's_no', 'name', 'ticker', 'current_price', 'market_capitalization', 'price_to_earning'
+    ];
+    List<String>? columns;
+    if (table?['columns'] is List && (table?['columns'] as List).isNotEmpty) {
+      columns = List<String>.from(table?['columns']);
+    } else {
+      columns = fallbackColumns;
+    }
     return WillPopScope(
       onWillPop: () async {
         Navigator.pop(context, _edited ? true : null);
         return false;
       },
       child: HomeScreen(
-        initialQuery: widget.table['screen_query'],
-        initialColumns: widget.table['columns'] is List
-            ? List<String>.from(widget.table['columns'])
-            : null,
-        title: widget.table['title'],
-        onDelete: _deleteTable,
-        onBack: () => Navigator.pop(context, _edited ? true : null),
-        onEdit: () => editTableDialog(widget.table),
+        initialQuery: table?['screen_query'],
+        initialColumns: columns,
+        title: table?['title'],
+        onDelete: isOwner ? _deleteTable : null,
+        onBack: isOwner ? () => Navigator.pop(context, _edited ? true : null) : null,
+        onEdit: isOwner ? () => editTableDialog(table!) : null,
+        onRequireLogin: showLoginDialog,
       ),
     );
   }

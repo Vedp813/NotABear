@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../constants/app_theme.dart';
-import '../widgets/stock_table_card.dart';
-import '../widgets/chat_bubble.dart';
-import '../widgets/message_input.dart';
-import '../models/chat_message.dart';
+import '../../constants/app_theme.dart';
+import '../../widgets/stock_table_card.dart';
+import '../../widgets/chat_bubble.dart';
+import '../../widgets/message_input.dart';
+import '../../models/chat_message.dart';
 
 class HomeScreenMobile extends StatefulWidget {
   final String? initialQuery;

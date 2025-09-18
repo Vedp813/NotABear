@@ -24,6 +24,7 @@ class ChatService {
     if (threadId != null && threadId.isNotEmpty) {
       body['thread_id'] = threadId;
     }
+    print('Bearer Token (LLM): $token');
     final request = http.Request('POST', Uri.parse(llmUrl))
       ..headers.addAll({
         'Content-Type': 'application/json',
@@ -86,6 +87,7 @@ class ChatService {
 
   /// Call Screener API with query
   Future<List<dynamic>> fetchScreenResults(String query) async {
+    print('Bearer Token (Screener): $token');
     final response = await http.post(
       Uri.parse(screenerUrl),
       headers: {

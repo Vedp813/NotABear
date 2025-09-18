@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../widgets/main_layout.dart';
-import 'home_screen.dart';
-import 'saved_tables_screens.dart';
+import 'Home/home_screen.dart';
+import 'SavedTable/saved_tables_screens.dart';
 import 'payments_screen.dart';
-import 'learning_screen.dart';
+import 'Learning/learning_screen.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});

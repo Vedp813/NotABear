@@ -200,7 +200,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                           backgroundColor: Colors.green,
                         ),
                       );
-                      Navigator.of(context).pushReplacementNamed('/');
+                      // Navigation is now handled by RouterDelegate via Provider state
                     } catch (e) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(

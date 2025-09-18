@@ -1,14 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/stock_data.dart';
-import '../constants/app_theme.dart';
-import '../provider/auth_provider.dart';
-import '../services/screener_service.dart';
-import '../config.dart';
+import '../../models/stock_data.dart';
+import '../../constants/app_theme.dart';
+import '../../provider/auth_provider.dart';
+import '../../services/screener_service.dart';
+import '../../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'saved_table_detail_screen.dart';
+import '../../main.dart';
 
 class SavedTablesScreen extends StatefulWidget {
   const SavedTablesScreen({super.key});
@@ -136,15 +137,13 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
   }
 
   void openTableDetail(Map<String, dynamic> table) async {
-    final updated = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SavedTableDetailScreen(table: table),
-      ),
-    );
-    if (updated == true) {
-      fetchSavedTables();
+    final slug = table['slug'] ?? table['title'];
+    final delegate = Router.of(context).routerDelegate;
+    if (delegate is AppRouterDelegate) {
+      await delegate.setNewRoutePath(AppRoutePath.savedTable(slug));
     }
+    // Optionally, refresh after returning from detail
+    // if (delegate.slug == null) fetchSavedTables();
   }
 
   List<Map<String, dynamic>> savedTables = [];
@@ -171,13 +170,14 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       await Future.delayed(
         const Duration(milliseconds: 300),
       ); // Optional: simulate network delay
-      final res = await http.get(
+      final res = await http.post(
         url,
         headers: {'Authorization': 'Bearer $token'},
       );
       if (res.statusCode == 200) {
         final data = res.body;
-        final List<dynamic> jsonList = jsonDecode(data);
+        final decoded = jsonDecode(data);
+        final List<dynamic> jsonList = decoded['data'] ?? [];
         savedTables = List<Map<String, dynamic>>.from(jsonList);
       } else {
         print('Failed to fetch tables: ${res.statusCode} ${res.body}');
