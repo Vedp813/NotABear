@@ -33,7 +33,7 @@ class ChatBubble extends StatelessWidget {
         child: message.isUser
             ? SelectableText(
                 message.text,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: AppColors.chatBubbleAssistant),
                 enableInteractiveSelection: true,
               )
             : message.isError && message.canRetry

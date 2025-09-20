@@ -5,6 +5,7 @@ import '../../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../Home/home_screen.dart';
+import '../SignIn/google_signin_screen.dart';
 
 class SavedTableDetailScreen extends StatefulWidget {
   // Removed unused final table variable
@@ -231,7 +232,9 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(context);
-                Navigator.of(context).pushNamed('/login');
+                Navigator.of(context).push(
+  MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+);
               },
               child: const Text('Go to Login'),
             ),

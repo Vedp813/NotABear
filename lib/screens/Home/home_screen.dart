@@ -16,6 +16,7 @@ import '../../widgets/edit_columns_dialog.dart';
 import 'home_screen_mobile.dart';
 import '../payments_screen.dart';
 import '../../widgets/main_layout.dart';
+import '../../main.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? initialQuery;
@@ -193,20 +194,11 @@ class _HomeScreenState extends State<HomeScreen> {
         listen: false,
       );
       String? token = authProvider.idToken;
-      if (authProvider.isTokenExpired) {
-        await authProvider.signOut();
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-          );
-        }
-        return;
-      }
-      // Credits are now managed by Provider and updated only on login or explicit refresh
+      // If not logged in, use empty token for public access
       final chatService = ChatService(
         llmUrl: '$baseUrl/api/v1/llm/response',
         screenerUrl: '$baseUrl/api/v1/stocks/screen',
-        token: token!,
+        token: token ?? '',
       );
       final Map<String, dynamic> streamResult = await chatService
           .sendPromptStreamed(
@@ -222,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         await prefs.setString('last_screen_query', llmQuery);
         final screenerService = ScreenerService(
           screenerUrl: '$baseUrl/api/v1/stocks/screen',
-          token: token,
+          token: token ?? '',
         );
         final response = await screenerService.fetchStockDataPaginated(
           query: llmQuery,
@@ -357,17 +349,10 @@ class _HomeScreenState extends State<HomeScreen> {
         context,
         listen: false,
       );
-      if (authProvider.isTokenExpired) {
-        await authProvider.signOut();
-        if (mounted) {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
-          );
-        }
-        return;
+      // Only call login API ONCE on page load if logged in
+      if (authProvider.idToken != null && authProvider.idToken!.isNotEmpty) {
+        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
       }
-      // Only call login API ONCE on page load
-      await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
 
       // Set up columns from provider or widget.initialColumns
       List<String>? preferredColumns = authProvider.preferredColumns;
@@ -403,7 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() => _isLoadingStocks = true);
         final screenerService = ScreenerService(
           screenerUrl: '$baseUrl/api/v1/stocks/screen',
-          token: '', // No token for public access
+          token: authProvider.idToken ?? '', // Always use empty string for public
         );
         try {
           final response = await screenerService.fetchStockDataPaginated(
@@ -1080,7 +1065,6 @@ class _HomeScreenState extends State<HomeScreen> {
             lastScreenQuery: lastScreenQuery,
           );
         }
-        // ...existing code...
         // Mobile chat handler with threadId
 
         return Scaffold(
@@ -1141,7 +1125,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(context);
-                Navigator.of(context).pushNamed('/login');
+                // Use router/provider state for login navigation
+                if (widget.onRequireLogin != null) {
+                  widget.onRequireLogin!();
+                } else {
+                  // Fallback: push MaterialPageRoute if callback not provided
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+                  );
+                }
               },
               child: const Text('Go to Login'),
             ),
@@ -1424,12 +1416,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                           const SizedBox(height: 16),
                                           ElevatedButton(
                                             onPressed: () {
-                                              if (widget.onRequireLogin != null) {
-                                                widget.onRequireLogin!();
-                                              } else {
-                                                Navigator.of(context).pushNamed('/login');
-                                              }
-                                            },
+    if (widget.onRequireLogin != null) {
+      widget.onRequireLogin!();
+    } else {
+      // Direct navigation to GoogleSignInScreen
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => GoogleSignInScreen()),
+      );
+    }
+  },
                                             child: const Text('Login to Chat'),
                                           ),
                                         ],
@@ -1477,7 +1472,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-            );
+        );
           },
         );
       }
