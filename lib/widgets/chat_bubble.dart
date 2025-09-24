@@ -70,7 +70,7 @@ class ChatBubble extends StatelessWidget {
                       h6: const TextStyle(color: Colors.black),
                       code: const TextStyle(
                         color: AppColors.blackBackground,
-                        backgroundColor: AppColors.chatBubbleAssistant,
+                        backgroundColor: Colors.black,
                         fontWeight: FontWeight.bold,
                         fontFamily: 'monospace',
                       ),

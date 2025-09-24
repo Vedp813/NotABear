@@ -281,32 +281,8 @@ class MyApp extends StatelessWidget {
       theme: createAppTheme(),
       debugShowCheckedModeBanner: false,
       routeInformationParser: AppRouteInformationParser(),
-      routerDelegate: initialized
-          ? AppRouterDelegate(authProvider)
-          : _SplashRouterDelegate(),
+      routerDelegate:  AppRouterDelegate(authProvider)
+          
     );
   }
-}
-
-class _SplashRouterDelegate extends RouterDelegate<AppRoutePath>
-    with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
-  @override
-  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
-
-  @override
-  AppRoutePath get currentConfiguration => AppRoutePath.home();
-
-  @override
-  Widget build(BuildContext context) {
-    return Navigator(
-      key: navigatorKey,
-      pages: [
-        const MaterialPage(child: SplashScreen()),
-      ],
-      onPopPage: (route, result) => route.didPop(result),
-    );
-  }
-
-  @override
-  Future<void> setNewRoutePath(AppRoutePath configuration) async {}
 }
