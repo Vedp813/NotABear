@@ -487,12 +487,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // regen thread when logging in
     final auth = context.watch<AuthProviderSignIn>();
+    final isLoggedIn = (auth.idToken?.isNotEmpty ?? false);
+  final isOwner = isLoggedIn && (auth.uid == widget.title);
     if ((auth.idToken?.isNotEmpty ?? false) && threadId.isEmpty) {
       _genThread();
     }
 
     if (isMobile) {
       return HomeScreenMobile(
+        isLoggedIn: isLoggedIn,
+    isOwner: isOwner,
         initialQuery: widget.initialQuery,
         initialColumns: selectedColumns,
         title: widget.title,

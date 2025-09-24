@@ -4,8 +4,11 @@ import '../../widgets/stock_table_card.dart';
 import '../../widgets/chat_bubble.dart';
 import '../../widgets/message_input.dart';
 import '../../models/chat_message.dart';
+import '../SignIn/google_signin_screen.dart';
 
 class HomeScreenMobile extends StatefulWidget {
+  final bool isLoggedIn;
+  final bool isOwner;
   final String? initialQuery;
   final List<String>? initialColumns;
   final String? title;
@@ -30,6 +33,8 @@ class HomeScreenMobile extends StatefulWidget {
 
   const HomeScreenMobile({
     Key? key,
+    required this.isLoggedIn,
+    required this.isOwner,
     this.initialQuery,
     this.initialColumns,
     this.title,
@@ -69,6 +74,26 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   late TabController _tabController;
   late TextEditingController _chatController;
   late TextEditingController _queryController;
+
+  void _navigateToLogin() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+  }
+
+  Widget _lockedWidget({required String text}) => Center(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
+        const SizedBox(height: 16),
+        Text(text, style: const TextStyle(fontSize: 18, color: Colors.white70)),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: _navigateToLogin,
+          child: const Text('Login'),
+        ),
+      ],
+    ),
+  );
 
   @override
   void initState() {
@@ -129,7 +154,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
         widget.onBack != null ||
         widget.onDelete != null;
 
-    return Scaffold(
+   return Scaffold(
       backgroundColor: AppColors.blackBackground,
       appBar: showAppBar
           ? AppBar(
@@ -137,30 +162,69 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
               automaticallyImplyLeading: false,
               title: Row(
                 children: [
-                  if (widget.onBack != null)
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: widget.onBack,
+                  if (!widget.isLoggedIn) ...[
+                    Image.asset(
+                      'assets/Logo.png',
+                      width: 44,
+                      height: 44,
                     ),
-                  if (widget.title != null)
-                    Text(widget.title!, style: AppTextStyles.heading2),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Notabear',
+                      style: AppTextStyles.heading3.copyWith(
+                        fontSize: 16,
+                        color: AppColors.accent,
+                      ),
+                    ),
+                    if (widget.title != null)
+                      Expanded(
+                        child: Text(
+                          widget.title!,
+                          style: AppTextStyles.heading2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ] else ...[
+                    if (widget.onBack != null)
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        onPressed: widget.onBack,
+                      ),
+                    if (widget.title != null)
+                      Text(widget.title!, style: AppTextStyles.heading2),
+                  ],
                 ],
               ),
-              actions: widget.onDelete != null
-                  ? [
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        tooltip: 'Delete Table',
-                        onPressed: widget.onDelete,
-                      ),
-                    ]
-                  : null,
+              actions: [
+                if (widget.isOwner && widget.onDelete != null)
+                  IconButton(
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                    tooltip: 'Delete Table',
+                    onPressed: widget.onDelete,
+                  ),
+                // You can add edit button here if you have onEdit callback
+                // if (widget.isOwner && widget.onEdit != null)
+                //   IconButton(
+                //     icon: const Icon(Icons.edit, color: Colors.white70),
+                //     tooltip: 'Edit Table',
+                //     onPressed: widget.onEdit,
+                //   ),
+              ],
             )
           : null,
       body: TabBarView(
         controller: _tabController,
         physics: NeverScrollableScrollPhysics(),
-        children: [_buildStocksTab(), _buildChatTab(), _buildQueryTab()],
+        children: [
+          _buildStocksTab(),
+          widget.isLoggedIn
+              ? _buildChatTab()
+              : _lockedWidget(text: 'Login required to use chat.'),
+          widget.isLoggedIn
+              ? _buildQueryTab()
+              : _lockedWidget(text: 'Login required to use query.'),
+        ],
       ),
       bottomNavigationBar: Container(
         color: AppColors.cardBackground,
