@@ -167,7 +167,8 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
 void _goHome() {
   final delegate = Router.of(context).routerDelegate;
   if (delegate is RootRouterDelegate) {
-    delegate.goHome();            // <-- use helper
+   delegate.setNewRoutePath(AppRoutePath.home());
+      delegate.notifyListeners();
   } else {
     Navigator.of(context).pushNamedAndRemoveUntil('/', (r) => false);
   }
@@ -188,25 +189,35 @@ void _goHome() {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    void showLoginDialog() {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Login Required'),
-          content: const Text('Please login to use the chat feature.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
-              },
-              child: const Text('Go to Login'),
-            ),
-          ],
-        ),
-      );
-    }
+      void _showLoginDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Login Required'),
+        content: const Text('Please login to use the chat feature.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              final delegate = Router.of(context).routerDelegate;
+              if (delegate is RootRouterDelegate) {
+                // Go to /login and come back to this slug after login
+                delegate.goLogin(returnSlug: widget.slug);
+              } else {
+                // Fallback if not under the custom router
+                Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const GoogleSignInScreen()));
+              }
+            },
+            child: const Text('Go to Login'),
+          ),
+        ],
+      ),
+    );
+  }
 
     // fallback columns if API didn’t return any
     final fallbackColumns = <String>[
@@ -228,7 +239,7 @@ void _goHome() {
         onDelete: isOwner ? _deleteTable : null,
         onBack: isOwner || isLoggedIn ? _handleBack : null,
         onEdit: isOwner ? () => editTableDialog(table!) : null,
-        onRequireLogin: showLoginDialog,
+        onRequireLogin: _showLoginDialog,
       ),
     );
   }

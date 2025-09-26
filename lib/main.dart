@@ -54,7 +54,6 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   }
 }
 
-/// ---------- ROOT ROUTER (always mounted) ----------
 class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
   @override
@@ -64,19 +63,42 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   bool _booting = true;
   AppRoutePath _config = AppRoutePath.home();
 
+  // NEW: remember where to go after login
+  String? _returnSlug;
+
   RootRouterDelegate(this.auth) {
     auth.addListener(notifyListeners);
   }
 
-  // NEW: tiny navigation helpers so screens can navigate without caring about internals
-  void goTo(AppRoutePath path) {
-    _config = path;
-    notifyListeners();                 // <--- CRUCIAL
+  // ---------- tiny navigation helpers ----------
+  void goLogin({String? returnSlug}) {
+    _returnSlug = returnSlug;
+    _config = AppRoutePath.login();
+    notifyListeners();
   }
 
-  void goHome() => goTo(AppRoutePath.home());
-  void goLogin() => goTo(AppRoutePath.login());
-  void goToSaved(String slug) => goTo(AppRoutePath.savedTable(slug));
+  void goToSaved(String slug) {
+    _config = AppRoutePath.savedTable(slug);
+    notifyListeners();
+  }
+
+  void goHome() {
+    _config = AppRoutePath.home();
+    notifyListeners();
+  }
+
+  /// Call this right after Google sign-in succeeds.
+  void onUserSignedIn() {
+    if ((_returnSlug ?? '').isNotEmpty) {
+      final slug = _returnSlug!;
+      _returnSlug = null;
+      _config = AppRoutePath.savedTable(slug);
+    } else {
+      _config = AppRoutePath.home();
+    }
+    notifyListeners();
+  }
+  // ---------------------------------------------
 
   void finishBoot() {
     if (!_booting) return;
@@ -93,7 +115,6 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   @override
   Future<void> setNewRoutePath(AppRoutePath configuration) async {
     _config = configuration;
-    notifyListeners();                 // <--- make Router rebuild if someone calls this directly
   }
 
   @override
@@ -109,7 +130,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       );
     }
 
-    final loggedIn = (auth.idToken ?? '').isNotEmpty;
+    final loggedIn  = (auth.idToken ?? '').isNotEmpty;
     final wantLogin = _config.isLogin;
     final wantSlug  = _config.slug;
 
@@ -136,6 +157,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     );
   }
 }
+
 
 /// ---------- SPLASH ----------
 class SplashScreen extends StatelessWidget {
