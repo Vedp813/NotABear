@@ -68,7 +68,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Learning',
+                  label: 'Trade Ideas',
                   selected: selectedIndex == 3,
                   onTap: () {
                     if (selectedIndex != 3 && onTabSelected != null) {

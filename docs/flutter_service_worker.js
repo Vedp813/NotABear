@@ -3,11 +3,11 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"flutter_bootstrap.js": "615df0f062b0add3055442049b336d27",
+const RESOURCES = {"flutter_bootstrap.js": "4fbda77fcb593523bd4e818705d681c7",
 "version.json": "a026d6ebc52a77323afb7f80b594ef25",
 "index.html": "b31af400b9522e378bb8c4725a3f99b2",
 "/": "b31af400b9522e378bb8c4725a3f99b2",
-"main.dart.js": "0943c03753e8be5502a2ad402d615b27",
+"main.dart.js": "5af771bd3730ee638cc5b77be23a558a",
 "flutter.js": "888483df48293866f9f41d3d9274a779",
 "favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "icons/Icon-192.png": "ac9a721a12bbc803b44f645561ecb1e1",
@@ -24,7 +24,7 @@ const RESOURCES = {"flutter_bootstrap.js": "615df0f062b0add3055442049b336d27",
 "assets/packages/fluttertoast/assets/toastify.css": "a85675050054f179444bc5ad70ffc635",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "assets/AssetManifest.bin": "58e2c7f36fd76730d2a51a901d48f36d",
-"assets/fonts/MaterialIcons-Regular.otf": "58762aa65bbcb54d42b22cc49d514fec",
+"assets/fonts/MaterialIcons-Regular.otf": "e9d7746613128464b8afecd73658bd9f",
 "assets/assets/Logo.png": "fba207f68c48ebc6e97895b6fe9c63dd",
 "assets/assets/google_logo.png": "401b48a701a814e980d581ac10b9cb6f",
 "canvaskit/skwasm.js": "1ef3ea3a0fec4569e5d531da25f34095",
