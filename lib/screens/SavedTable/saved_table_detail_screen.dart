@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../Home/home_screen.dart';
 import '../SignIn/google_signin_screen.dart';
-import '../../main.dart' show AppRouterDelegate, AppRoutePath; // <-- add this
+import '../../main.dart' show RootRouterDelegate, AppRoutePath; // <-- add this
 
 class SavedTableDetailScreen extends StatefulWidget {
   final String slug;
@@ -164,16 +164,14 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
     if (mounted) setState(() {});
   }
 
-  // --- go home helper (works with your RouterDelegate) ---
-  void _goHome() {
-    final delegate = Router.of(context).routerDelegate;
-    if (delegate is AppRouterDelegate) {
-      delegate.setNewRoutePath(AppRoutePath.home());
-    } else {
-      // Fallback if not under your custom RouterDelegate
-      Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-    }
+void _goHome() {
+  final delegate = Router.of(context).routerDelegate;
+  if (delegate is RootRouterDelegate) {
+    delegate.goHome();            // <-- use helper
+  } else {
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (r) => false);
   }
+}
 
   // unified back action for the AppBar
   void _handleBack() {

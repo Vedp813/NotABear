@@ -1,19 +1,21 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
-import 'package:screener/config.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import '../screens/SignIn/google_signin_screen.dart';
+import 'package:provider/provider.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-import 'package:provider/provider.dart';
-import "provider/auth_provider.dart";
-import 'constants/app_theme.dart';
-import '../screens/main_page.dart';
-import '../screens/SavedTable/saved_table_detail_screen.dart';
+import 'package:http/http.dart' as http;
 
-// --- Custom Route Information ---
+import 'constants/app_theme.dart';
+import 'config.dart';
+import 'provider/auth_provider.dart';
+import 'screens/main_page.dart';
+import 'screens/SignIn/google_signin_screen.dart';
+import 'screens/SavedTable/saved_table_detail_screen.dart';
+
+/// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
   final bool isLogin;
@@ -28,27 +30,23 @@ class AppRoutePath {
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   @override
-  Future<AppRoutePath> parseRouteInformation(RouteInformation routeInformation) async {
-  final location = routeInformation.location;
-    // Remove leading hash if present
-    String path = location.startsWith('#') ? location.substring(1) : location;
+  Future<AppRoutePath> parseRouteInformation(
+      RouteInformation routeInformation) async {
+    final loc = routeInformation.location ?? '/';
+    final path = loc.startsWith('#') ? loc.substring(1) : loc; // hash strategy
     final uri = Uri.parse(path);
 
     if (uri.path.startsWith('/screens/')) {
       final slug = uri.path.substring('/screens/'.length);
       return AppRoutePath.savedTable(slug);
     }
-    if (uri.path == '/login') {
-      return AppRoutePath.login();
-    }
+    if (uri.path == '/login') return AppRoutePath.login();
     return AppRoutePath.home();
   }
 
   @override
   RouteInformation restoreRouteInformation(AppRoutePath configuration) {
-    if (configuration.isLogin) {
-      return const RouteInformation(location: '/login');
-    }
+    if (configuration.isLogin) return const RouteInformation(location: '/login');
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
@@ -56,79 +54,92 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   }
 }
 
-class AppRouterDelegate extends RouterDelegate<AppRoutePath>
+/// ---------- ROOT ROUTER (always mounted) ----------
+class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
-  final GlobalKey<NavigatorState> navigatorKey;
-  final AuthProviderSignIn authProvider;
-  String? slug;
-  bool isLogin = false;
+  @override
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-  AppRouterDelegate(this.authProvider) : navigatorKey = GlobalKey<NavigatorState>() {
-    authProvider.addListener(_onAuthChanged);
+  final AuthProviderSignIn auth;
+  bool _booting = true;
+  AppRoutePath _config = AppRoutePath.home();
+
+  RootRouterDelegate(this.auth) {
+    auth.addListener(notifyListeners);
   }
 
-  void _onAuthChanged() {
+  // NEW: tiny navigation helpers so screens can navigate without caring about internals
+  void goTo(AppRoutePath path) {
+    _config = path;
+    notifyListeners();                 // <--- CRUCIAL
+  }
+
+  void goHome() => goTo(AppRoutePath.home());
+  void goLogin() => goTo(AppRoutePath.login());
+  void goToSaved(String slug) => goTo(AppRoutePath.savedTable(slug));
+
+  void finishBoot() {
+    if (!_booting) return;
+    _booting = false;
     notifyListeners();
   }
 
   @override
   void dispose() {
-    authProvider.removeListener(_onAuthChanged);
+    auth.removeListener(notifyListeners);
     super.dispose();
   }
 
   @override
-  AppRoutePath get currentConfiguration {
-    if (isLogin) return AppRoutePath.login();
-    if (slug != null) return AppRoutePath.savedTable(slug);
-    return AppRoutePath.home();
+  Future<void> setNewRoutePath(AppRoutePath configuration) async {
+    _config = configuration;
+    notifyListeners();                 // <--- make Router rebuild if someone calls this directly
   }
 
   @override
+  AppRoutePath get currentConfiguration => _config;
+
+  @override
   Widget build(BuildContext context) {
+    if (_booting) {
+      return Navigator(
+        key: navigatorKey,
+        pages: const [MaterialPage(child: SplashScreen())],
+        onPopPage: (route, result) => route.didPop(result),
+      );
+    }
+
+    final loggedIn = (auth.idToken ?? '').isNotEmpty;
+    final wantLogin = _config.isLogin;
+    final wantSlug  = _config.slug;
+
+    final pages = <Page>[
+      if (wantLogin)
+        const MaterialPage(child: GoogleSignInScreen())
+      else if (wantSlug != null && wantSlug.isNotEmpty)
+        MaterialPage(child: SavedTableDetailScreen(slug: wantSlug))
+      else if (loggedIn)
+        const MaterialPage(child: MainPage())
+      else
+        const MaterialPage(child: GoogleSignInScreen()),
+    ];
+
     return Navigator(
       key: navigatorKey,
-      pages: [
-        if (isLogin)
-          const MaterialPage(child: GoogleSignInScreen())
-        else if (slug != null && slug!.isNotEmpty)
-          MaterialPage(child: SavedTableDetailScreen(slug: slug!))
-        else if (authProvider.idToken != null && authProvider.idToken!.isNotEmpty)
-          const MaterialPage(child: MainPage())
-        else
-          const MaterialPage(child: GoogleSignInScreen()),
-      ],
+      pages: pages,
       onPopPage: (route, result) {
-        if (!route.didPop(result)) {
-          return false;
-        }
-        slug = null;
-        isLogin = false;
+        if (!route.didPop(result)) return false;
+        _config = AppRoutePath.home();
         notifyListeners();
         return true;
       },
     );
   }
-
-  @override
-  Future<void> setNewRoutePath(AppRoutePath configuration) async {
-    if (configuration.isLogin) {
-      isLogin = true;
-      slug = null;
-    } else if (configuration.slug != null) {
-      slug = configuration.slug;
-      isLogin = false;
-    } else {
-      slug = null;
-      isLogin = false;
-    }
-    notifyListeners();
-  }
 }
 
+/// ---------- SPLASH ----------
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,7 +148,6 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Animated spinning logo
             SizedBox(
               width: 64,
               height: 64,
@@ -145,13 +155,8 @@ class SplashScreen extends StatelessWidget {
                 tween: Tween(begin: 0, end: 1),
                 duration: const Duration(seconds: 1),
                 curve: Curves.linear,
-                builder: (context, value, child) {
-                  return Transform.rotate(
-                    angle: value * 6.28319, // 2*pi radians
-                    child: child,
-                  );
-                },
-                onEnd: () {},
+                builder: (context, value, child) =>
+                    Transform.rotate(angle: value * 6.28319, child: child),
                 child: Image.asset('assets/Logo.png', width: 120, height: 120),
               ),
             ),
@@ -173,30 +178,37 @@ class SplashScreen extends StatelessWidget {
   }
 }
 
+/// ---------- ENTRY ----------
 void main() {
   setUrlStrategy(const HashUrlStrategy());
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const AppLoader());
+  runApp(const AppRoot());
 }
 
-class AppLoader extends StatefulWidget {
-  const AppLoader({super.key});
-
+/// Provider + Router are created on frame 1. We bootstrap asynchronously,
+/// but we DO NOT replace MaterialApp/router while booting.
+class AppRoot extends StatefulWidget {
+  const AppRoot({super.key});
   @override
-  State<AppLoader> createState() => _AppLoaderState();
+  State<AppRoot> createState() => _AppRootState();
 }
 
-class _AppLoaderState extends State<AppLoader> {
-  bool _initialized = false;
-  late AuthProviderSignIn _authProvider;
+class _AppRootState extends State<AppRoot> {
+  late final AuthProviderSignIn _auth;
+  late final AppRouteInformationParser _parser;
+  late final RootRouterDelegate _delegate;
 
   @override
   void initState() {
     super.initState();
-    _initializeApp();
+    _auth = AuthProviderSignIn();
+    _parser = AppRouteInformationParser();
+    _delegate = RootRouterDelegate(_auth);
+    _bootstrap(); // async
   }
 
-  Future<void> _initializeApp() async {
+  Future<void> _bootstrap() async {
+    // 1) Firebase
     if (kIsWeb) {
       await Firebase.initializeApp(
         options: const FirebaseOptions(
@@ -211,78 +223,63 @@ class _AppLoaderState extends State<AppLoader> {
     } else {
       await Firebase.initializeApp();
     }
-    _authProvider = AuthProviderSignIn();
-    final freshToken = await _authProvider.getFreshIdToken();
-    if (freshToken != null && freshToken.isNotEmpty) {
-      final response = await http.post(
-        Uri.parse("$baseUrl/api/v1/auth/login"),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $freshToken",
-        },
-      );
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> userInfo = response.body.isNotEmpty
-            ? Map<String, dynamic>.from(jsonDecode(response.body))
-            : {};
-        final firebaseUser = FirebaseAuth.instance.currentUser;
-        _authProvider.setUser(
-          idToken: freshToken,
-          email: userInfo['email'] ?? firebaseUser?.email,
-          displayName: userInfo['display_name'] ?? firebaseUser?.displayName,
-          photoUrl: userInfo['photo_url'] ?? firebaseUser?.photoURL,
-          credits: userInfo['credits'] is int
-              ? userInfo['credits']
-              : int.tryParse(userInfo['credits']?.toString() ?? '') ?? 0,
+
+    // 2) Refresh token & sync backend (best-effort)
+    try {
+      final freshToken = await _auth.getFreshIdToken();
+      if ((freshToken ?? '').isNotEmpty) {
+        final resp = await http.post(
+          Uri.parse("$baseUrl/api/v1/auth/login"),
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer $freshToken",
+          },
         );
-        if (userInfo['preferred_columns'] != null) {
-          _authProvider.setPreferredColumns(
-            List<String>.from(userInfo['preferred_columns']),
+        if (resp.statusCode == 200) {
+          final Map<String, dynamic> userInfo =
+              resp.body.isNotEmpty ? jsonDecode(resp.body) : {};
+          final user = FirebaseAuth.instance.currentUser;
+          _auth.setUser(
+            idToken: freshToken!,
+            email: userInfo['email'] ?? user?.email,
+            displayName: userInfo['display_name'] ?? user?.displayName,
+            photoUrl: userInfo['photo_url'] ?? user?.photoURL,
+            credits: userInfo['credits'] is int
+                ? userInfo['credits']
+                : int.tryParse('${userInfo['credits'] ?? ''}') ?? 0,
           );
-        }
-        if (userInfo['premium_expiry_date'] != null) {
-          final premiumDate = DateTime.tryParse(
-            userInfo['premium_expiry_date'],
-          );
-          if (premiumDate != null) {
-            _authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+          if (userInfo['preferred_columns'] != null) {
+            _auth.setPreferredColumns(
+              List<String>.from(userInfo['preferred_columns']),
+            );
+          }
+          if (userInfo['premium_expiry_date'] != null) {
+            final dt = DateTime.tryParse(userInfo['premium_expiry_date']);
+            if (dt != null) {
+              _auth.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+            }
           }
         }
       }
+    } catch (_) {
+      // ignore bootstrap errors
     }
-    setState(() {
-      _initialized = true;
-    });
+
+    // 3) Switch router from Splash to real pages
+    _delegate.finishBoot();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_initialized) {
-      // Only show splash, do NOT provide AuthProviderSignIn yet
-      return MyApp(initialized: false);
-    }
-    // Provide AuthProviderSignIn only after initialization
-    return MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => _authProvider)],
-      child: MyApp(initialized: true),
-    );
-  }
-}
-
-class MyApp extends StatelessWidget {
-  final bool initialized;
-  const MyApp({super.key, required this.initialized});
-
-  @override
-  Widget build(BuildContext context) {
-    final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
-    return MaterialApp.router(
-      title: 'Notabear',
-      theme: createAppTheme(),
-      debugShowCheckedModeBanner: false,
-      routeInformationParser: AppRouteInformationParser(),
-      routerDelegate:  AppRouterDelegate(authProvider)
-          
+    return ChangeNotifierProvider<AuthProviderSignIn>.value(
+      value: _auth,
+      child: MaterialApp.router(
+        title: 'Notabear',
+        theme: createAppTheme(),
+        debugShowCheckedModeBanner: false,
+        routeInformationParser: _parser,
+        routerDelegate: _delegate,
+      ),
     );
   }
 }

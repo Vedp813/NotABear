@@ -136,15 +136,17 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
     }
   }
 
-  void openTableDetail(Map<String, dynamic> table) async {
-    final slug = table['slug'] ?? table['title'];
-    final delegate = Router.of(context).routerDelegate;
-    if (delegate is AppRouterDelegate) {
-      await delegate.setNewRoutePath(AppRoutePath.savedTable(slug));
-    }
-    // Optionally, refresh after returning from detail
-    // if (delegate.slug == null) fetchSavedTables();
+ void openTableDetail(Map<String, dynamic> table) {
+  final slug = (table['slug'] ?? table['title'] ?? '').toString();
+  if (slug.isEmpty) return;
+
+  final delegate = Router.of(context).routerDelegate;
+  if (delegate is RootRouterDelegate) {
+    delegate.goToSaved(slug);     // <-- instant navigation
+  } else {
+    Navigator.of(context).pushNamed('/screens/$slug');
   }
+}
 
   List<Map<String, dynamic>> savedTables = [];
   bool isLoading = true;
