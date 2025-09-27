@@ -6,12 +6,17 @@ import 'package:http/http.dart' as http;
 import '../provider/auth_provider.dart';
 
 class TradeService {
+  // Simple in-memory cache for trade images
+  static final Map<String, Uint8List> _imageCache = {};
   /// Fetches image bytes for a trade, using Bearer token for authentication
   Future<Uint8List?> fetchTradeImage({
     required BuildContext context,
     required String id,
   }) async {
     try {
+      if (_imageCache.containsKey(id)) {
+        return _imageCache[id]!;
+      }
       final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
       final token = authProvider.idToken;
       if (token == null || token.isEmpty) {
@@ -25,6 +30,7 @@ class TradeService {
         },
       );
       if (res.statusCode == 200) {
+        _imageCache[id] = res.bodyBytes;
         return res.bodyBytes;
       } else {
         throw Exception('Image fetch failed (${res.statusCode}): ${res.body}');

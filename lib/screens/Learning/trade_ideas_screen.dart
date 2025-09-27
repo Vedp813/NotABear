@@ -140,24 +140,38 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
     return Column(
       children: [
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.95,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-            ),
-            itemCount: _active.length,
-            itemBuilder: (context, i) {
-              final t = _active[i];
-              return _TradeCard(
-                trade: t,
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => TradeIdeasScreenDetails(trade: t),
-                    ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Use 1 column for mobile, 2 for tablet, 3+ for desktop
+              int crossAxisCount = 3;
+              double aspectRatio = 0.8;
+              if (constraints.maxWidth < 600) {
+                crossAxisCount = 1;
+                aspectRatio = 1.2;
+              } else if (constraints.maxWidth < 900) {
+                crossAxisCount = 2;
+                aspectRatio = 1.0;
+              }
+              return GridView.builder(
+                padding: const EdgeInsets.all(12),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  childAspectRatio: aspectRatio,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: _active.length,
+                itemBuilder: (context, i) {
+                  final t = _active[i];
+                  return _TradeCard(
+                    trade: t,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TradeIdeasScreenDetails(trade: t),
+                        ),
+                      );
+                    },
                   );
                 },
               );
@@ -288,6 +302,7 @@ class _TradeCard extends StatelessWidget {
     final id = trade["_id"]?.toString() ?? "";
     final svc = TradeService();
 
+    final isMobile = MediaQuery.of(context).size.width < 600;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: InkWell(
@@ -295,61 +310,113 @@ class _TradeCard extends StatelessWidget {
         child: Card(
           color: const Color(0xFF1E1E1E),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          child: SizedBox(
-            height: 180,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                    child: id.isEmpty
-                        ? _imagePlaceholder()
-                        : FutureBuilder<Uint8List?>(
-                            future: svc.fetchTradeImage(context: context, id: id),
-                            builder: (context, snapshot) {
-                              if (snapshot.connectionState == ConnectionState.waiting) {
-                                return const Center(child: CircularProgressIndicator());
-                              }
-                              if (snapshot.hasError || snapshot.data == null) {
-                                return _imagePlaceholder();
-                              }
-                              return Image.memory(
-                                snapshot.data!,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _imagePlaceholder(),
-                              );
-                            },
+          child: isMobile
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                      child: SizedBox(
+                        height: 180,
+                        child: id.isEmpty
+                            ? _imagePlaceholder()
+                            : FutureBuilder<Uint8List?>(
+                                future: svc.fetchTradeImage(context: context, id: id),
+                                builder: (context, snapshot) {
+                                  if (snapshot.connectionState == ConnectionState.waiting) {
+                                    return const Center(child: CircularProgressIndicator());
+                                  }
+                                  if (snapshot.hasError || snapshot.data == null) {
+                                    return _imagePlaceholder();
+                                  }
+                                  return Image.memory(
+                                    snapshot.data!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _imagePlaceholder(),
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Center(
+                            child: Text('$name ($ticker)',
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                           ),
-                  ),
-                ),
-                Expanded(
-                  flex: 1, // 25% of card height
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('$name ($ticker)',
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 6),
-                        Row(
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(child: _pill('Entry', entry)),
+                              const SizedBox(width: 4),
+                              Expanded(child: _pill('Exit', exit)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                        child: id.isEmpty
+                            ? _imagePlaceholder()
+                            : FutureBuilder<Uint8List?>(
+                                future: svc.fetchTradeImage(context: context, id: id),
+                                builder: (context, snapshot) {
+                                  if (snapshot.connectionState == ConnectionState.waiting) {
+                                    return const Center(child: CircularProgressIndicator());
+                                  }
+                                  if (snapshot.hasError || snapshot.data == null) {
+                                    return _imagePlaceholder();
+                                  }
+                                  return Image.memory(
+                                    snapshot.data!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _imagePlaceholder(),
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 1,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            Expanded(child: _pill('Entry', entry)),
-                            const SizedBox(width: 8),
-                            Expanded(child: _pill('Exit', exit)),
+                            Center(
+                              child: Text('$name ($ticker)',
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: _pill('Entry', entry)),
+                                const SizedBox(width: 4),
+                                Expanded(child: _pill('Exit', exit)),
+                              ],
+                            ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );
