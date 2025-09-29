@@ -7,7 +7,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../Home/home_screen.dart';
 import '../SignIn/google_signin_screen.dart';
-import '../../main.dart' show RootRouterDelegate, AppRoutePath; // <-- add this
+import '../../main.dart' show RootRouterDelegate, AppRoutePath;
+import '../../widgets/share_dialog.dart';
+
 
 class SavedTableDetailScreen extends StatefulWidget {
   final String slug;
@@ -18,6 +20,17 @@ class SavedTableDetailScreen extends StatefulWidget {
 }
 
 class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
+  void _showShareDialog() {
+    final slug = widget.slug;
+    final origin = Uri.base.origin;
+    final url = '$origin/#/screens/$slug';
+    showDialog(
+      context: context,
+      builder: (context) => ShareDialog(
+        shareUrl: url,
+      ),
+    );
+  }
   bool _edited = false;
   Map<String, dynamic>? table;
   bool isOwner = false;
@@ -189,6 +202,7 @@ void _goHome() {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    // ...existing code...
       void _showLoginDialog() {
     showDialog(
       context: context,
@@ -240,6 +254,7 @@ void _goHome() {
         onBack: isOwner || isLoggedIn ? _handleBack : null,
         onEdit: isOwner ? () => editTableDialog(table!) : null,
         onRequireLogin: _showLoginDialog,
+        onShare: _showShareDialog,
       ),
     );
   }

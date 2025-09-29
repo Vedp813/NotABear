@@ -26,11 +26,19 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
   String? _error;
   List<Map<String, dynamic>> _active = [];
 
+  List<Map<String, dynamic>> _inactive = [];
+  bool _inactiveLoading = false;
+  String? _inactiveError;
+  int _inactivePage = 1;
+  int _inactiveTotalPages = 1;
+  int _inactiveTotalTrades = 0;
+
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this);
     _fetchActive();
+    _fetchInactive();
   }
 
   Future<void> _fetchActive() async {
@@ -67,6 +75,38 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
     }
   }
 
+  Future<void> _fetchInactive() async {
+    setState(() { _inactiveLoading = true; _inactiveError = null; });
+    try {
+      final rows = await _svc.fetchTrades(
+        context: context,
+        active: false,
+        page: _inactivePage,
+        limit: _limit,
+      );
+      setState(() {
+        _inactive = rows;
+        // Calculate total trades and pages for inactive just like active
+        if (rows.length < _limit && _inactivePage == 1) {
+          _inactiveTotalTrades = rows.length;
+          _inactiveTotalPages = 1;
+        } else {
+          _inactiveTotalTrades = (_inactivePage - 1) * _limit + rows.length;
+          _inactiveTotalPages = rows.length < _limit ? _inactivePage : _inactivePage + 1;
+        }
+      });
+    } catch (e) {
+      setState(() => _inactiveError = e.toString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error fetching inactive trades: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _inactiveLoading = false);
+    }
+  }
+
   void _nextPage() {
     setState(() => _page = _page + 1);
     _fetchActive();
@@ -77,6 +117,19 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
     if (_page == 1) return;
     setState(() => _page = _page - 1);
     _fetchActive();
+    _pageController.jumpToPage(0);
+  }
+
+  void _inactiveNextPage() {
+    setState(() => _inactivePage = _inactivePage + 1);
+    _fetchInactive();
+    _pageController.jumpToPage(0);
+  }
+
+  void _inactivePrevPage() {
+    if (_inactivePage == 1) return;
+    setState(() => _inactivePage = _inactivePage - 1);
+    _fetchInactive();
     _pageController.jumpToPage(0);
   }
 
@@ -106,7 +159,7 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
               controller: _tab,
               children: [
                 _buildActive(),
-                _buildInactivePlaceholder(),
+                _buildInactive(),
               ],
             ),
           ),
@@ -216,10 +269,102 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
     );
   }
 
-  Widget _buildInactivePlaceholder() {
-    // Intentionally empty – no call, no errors
-    return const Center(
-      child: Text('Inactive trades coming soon', style: TextStyle(color: Colors.white70)),
+  Widget _buildInactive() {
+    if (_inactiveLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_inactiveError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Could not load trades:\n$_inactiveError',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.redAccent),
+          ),
+        ),
+      );
+    }
+    if (_inactive.isEmpty) {
+      return const Center(
+        child: Text('No inactive trades right now.', style: TextStyle(color: Colors.white70)),
+      );
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              int crossAxisCount = 3;
+              double aspectRatio = 0.8;
+              if (constraints.maxWidth < 600) {
+                crossAxisCount = 1;
+                aspectRatio = 1.2;
+              } else if (constraints.maxWidth < 900) {
+                crossAxisCount = 2;
+                aspectRatio = 1.0;
+              }
+              return GridView.builder(
+                padding: const EdgeInsets.all(12),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  childAspectRatio: aspectRatio,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: _inactive.length,
+                itemBuilder: (context, i) {
+                  final t = _inactive[i];
+                  return _TradeCard(
+                    trade: t,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TradeIdeasScreenDetails(trade: t),
+                        ),
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Previous list page',
+                    onPressed: _inactivePage > 1 && !_inactiveLoading ? _inactivePrevPage : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  ..._smartPagination(
+                    totalPages: _inactiveTotalPages,
+                    currentPage: _inactivePage,
+                    isBusy: _inactiveLoading,
+                    onTap: (p) {
+                      setState(() => _inactivePage = p);
+                      _fetchInactive();
+                    },
+                  ),
+                  IconButton(
+                    tooltip: 'Next list page',
+                    onPressed: _inactivePage < _inactiveTotalPages && !_inactiveLoading ? _inactiveNextPage : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
+            Text('Total trades: $_inactiveTotalTrades', style: const TextStyle(color: Colors.white38, fontSize: 14)),
+            const SizedBox(width: 16),
+          ],
+        ),
+        const SizedBox(height: 12),
+      ],
     );
   }
 

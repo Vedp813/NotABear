@@ -4,11 +4,60 @@ import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
 import '../screens/order_history_screen.dart';
 import '../screens/legal_support_screen.dart';
+import '../services/profile_image_cache.dart';
 
 class ProfileMenu extends StatelessWidget {
   final VoidCallback onLogout;
 
   const ProfileMenu({super.key, required this.onLogout});
+
+  Future<Widget> _buildProfileImage(AuthProviderSignIn authProvider, [String? fallbackInitial]) async {
+    final photoUrl = authProvider.photoUrl;
+    final name = authProvider.displayName ?? fallbackInitial ?? 'U';
+    if (photoUrl == null) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white,
+        child: Text(
+          name.isNotEmpty ? name[0].toUpperCase() : 'U',
+          style: TextStyle(
+            color: Colors.blueGrey[800],
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      );
+    }
+    final cached = ProfileImageCache.get(photoUrl);
+    if (cached != null) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white,
+        backgroundImage: MemoryImage(cached),
+      );
+    }
+    final bytes = await authProvider.getProfileImageBytes();
+    if (bytes != null) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white,
+        backgroundImage: MemoryImage(bytes),
+      );
+    }
+    // fallback: show initial
+    return CircleAvatar(
+      radius: 18,
+      backgroundColor: Colors.white,
+      child: Text(
+        name.isNotEmpty ? name[0].toUpperCase() : 'U',
+        style: TextStyle(
+          color: Colors.blueGrey[800],
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,24 +99,27 @@ class ProfileMenu extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: Colors.white,
-                        backgroundImage: authProvider.photoUrl != null
-                            ? NetworkImage(authProvider.photoUrl!)
-                            : null,
-                        child: authProvider.photoUrl == null
-                            ? Text(
-                                fullName.isNotEmpty
-                                    ? fullName[0].toUpperCase()
-                                    : 'U',
-                                style: TextStyle(
-                                  color: Colors.blueGrey[800],
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              )
-                            : null,
+                      FutureBuilder<Widget>(
+                        future: _buildProfileImage(authProvider),
+                        builder: (context, snapshot) {
+                          if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
+                            return snapshot.data!;
+                          }
+                          return CircleAvatar(
+                            radius: 18,
+                            backgroundColor: Colors.white,
+                            child: authProvider.photoUrl == null
+                                ? Text(
+                                    fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
+                                    style: TextStyle(
+                                      color: Colors.blueGrey[800],
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  )
+                                : null,
+                          );
+                        },
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -178,22 +230,27 @@ class ProfileMenu extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: Colors.white,
-                backgroundImage: authProvider.photoUrl != null
-                    ? NetworkImage(authProvider.photoUrl!)
-                    : null,
-                child: authProvider.photoUrl == null
-                    ? Text(
-                        firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
-                        style: TextStyle(
-                          color: Colors.blueGrey[800],
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      )
-                    : null,
+              FutureBuilder<Widget>(
+                future: _buildProfileImage(authProvider, firstName),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
+                    return snapshot.data!;
+                  }
+                  return CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Colors.white,
+                    child: authProvider.photoUrl == null
+                        ? Text(
+                            firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
+                            style: TextStyle(
+                              color: Colors.blueGrey[800],
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          )
+                        : null,
+                  );
+                },
               ),
               // Only show name and dropdown arrow on desktop
               if (!isMobile) ...[

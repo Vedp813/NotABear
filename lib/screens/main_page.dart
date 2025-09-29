@@ -3,7 +3,7 @@ import '../widgets/main_layout.dart';
 import 'Home/home_screen.dart';
 import 'SavedTable/saved_tables_screens.dart';
 import 'payments_screen.dart';
-import 'Learning/trade_ideas_screen.dart';
+import 'TradeIdeas/trade_ideas_screen.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});

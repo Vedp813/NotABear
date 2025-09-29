@@ -176,6 +176,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
         url,
         headers: {'Authorization': 'Bearer $token'},
       );
+      if (!mounted) return;
       if (res.statusCode == 200) {
         final data = res.body;
         final decoded = jsonDecode(data);
@@ -188,6 +189,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       print('Error fetching saved tables: $e');
       savedTables = [];
     }
+    if (!mounted) return;
     setState(() => isLoading = false);
   }
 
@@ -210,6 +212,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       final query = savedTables[index]['screen_query'] as String;
       final List<Map<String, dynamic>> stockDataList = await screenerService
           .fetchStockData(query: query);
+      if (!mounted) return;
       openedTableStocks = stockDataList
           .map((e) => StockData.fromJson(e))
           .toList();
@@ -217,6 +220,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       print('Error fetching table stocks: $e');
       openedTableStocks = [];
     }
+    if (!mounted) return;
     setState(() => isTableLoading = false);
   }
 

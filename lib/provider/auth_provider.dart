@@ -4,7 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-// import '../services/user_service.dart';
+import 'dart:typed_data';
+import '../services/profile_image_cache.dart';
 
 class AuthProviderSignIn extends ChangeNotifier {
   // --- Auto-refresh token logic ---
@@ -199,7 +200,25 @@ class AuthProviderSignIn extends ChangeNotifier {
     }
   }
 
+  // Returns the profile image bytes, using cache if available
+  Future<Uint8List?> getProfileImageBytes() async {
+    if (_photoUrl == null) return null;
+    final cached = ProfileImageCache.get(_photoUrl!);
+    if (cached != null) return cached;
+    try {
+      final res = await http.get(Uri.parse(_photoUrl!));
+      if (res.statusCode == 200) {
+        ProfileImageCache.set(_photoUrl!, res.bodyBytes);
+        return res.bodyBytes;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   void clear() {
+    if (_photoUrl != null) {
+      ProfileImageCache.remove(_photoUrl!);
+    }
     _idToken = null;
     _email = null;
     _displayName = null;

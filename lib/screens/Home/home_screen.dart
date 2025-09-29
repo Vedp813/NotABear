@@ -11,6 +11,7 @@ import '../../services/screener_service.dart';
 import '../SignIn/google_signin_screen.dart';
 import '../../widgets/main_layout.dart';
 import '../../widgets/edit_columns_dialog.dart';
+import '../../widgets/share_dialog.dart';
 import 'home_screen_mobile.dart';
 import 'widgets/chat_panel.dart';
 import 'widgets/query_panel.dart';
@@ -25,6 +26,7 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
   final VoidCallback? onRequireLogin;
+  final VoidCallback? onShare;
 
   const HomeScreen({
     super.key,
@@ -35,6 +37,7 @@ class HomeScreen extends StatefulWidget {
     this.onBack,
     this.onEdit,
     this.onRequireLogin,
+    this.onShare,
   });
 
   @override
@@ -165,6 +168,20 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: color, behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  void _showShareDialog() {
+    final slug = widget.title ?? '';
+    final url = slug.isNotEmpty
+        ? 'http://localhost:9000/#/screens/$slug'
+        : 'http://localhost:9000/';
+    showDialog(
+      context: context,
+      builder: (context) => ShareDialog(
+        shareUrl: url,
+        title: 'Share Screen',
+      ),
     );
   }
 
@@ -536,29 +553,29 @@ class _HomeScreenState extends State<HomeScreen> {
     // desktop
      return Scaffold(
       backgroundColor: AppColors.blackBackground,
-      appBar: widget.title != null
-          ? AppBar(
+    appBar: (widget.title != null && widget.title!.isNotEmpty)
+      ? AppBar(
               backgroundColor: AppColors.cardBackground,
               automaticallyImplyLeading: false,
               title: Row(
                 children: [
                   if (!_isLoggedIn) ...[
                     // Notabear logo and name on the left
-                       Image.asset(
-                'assets/Logo.png',
-                width: isMobile ? 44 : 56,
-                height: isMobile ? 44 : 56,
-              ),
-              SizedBox(width: isMobile ? 8 : AppSpacing.sm),
-              Text(
-                'Notabear',
-                style: isMobile
-                    ? AppTextStyles.heading3.copyWith(
-                        fontSize: 16,
-                        color: AppColors.accent,
-                      )
-                    : AppTextStyles.heading2.copyWith(color: AppColors.accent),
-              ),
+                    Image.asset(
+                      'assets/Logo.png',
+                      width: isMobile ? 44 : 56,
+                      height: isMobile ? 44 : 56,
+                    ),
+                    SizedBox(width: isMobile ? 8 : AppSpacing.sm),
+                    Text(
+                      'Notabear',
+                      style: isMobile
+                          ? AppTextStyles.heading3.copyWith(
+                              fontSize: 16,
+                              color: AppColors.accent,
+                            )
+                          : AppTextStyles.heading2.copyWith(color: AppColors.accent),
+                    ),
                     Expanded(
                       child: Text(
                         widget.title!,
@@ -575,6 +592,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               actions: [
+                if (widget.title != null && widget.title!.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.share, color: Colors.white),
+                    tooltip: 'Share',
+                    onPressed: widget.onShare ?? _showShareDialog,
+                  ),
                 if (_isLoggedIn && widget.onEdit != null)
                   IconButton(icon: const Icon(Icons.edit, color: Colors.white70), tooltip: 'Edit Table', onPressed: widget.onEdit),
                 if (_isLoggedIn && widget.onDelete != null)
