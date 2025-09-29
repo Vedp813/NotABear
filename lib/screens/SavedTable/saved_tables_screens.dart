@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/stock_data.dart';
+import '../../widgets/share_dialog.dart';
 import '../../constants/app_theme.dart';
 import '../../provider/auth_provider.dart';
 import '../../services/screener_service.dart';
@@ -19,6 +20,16 @@ class SavedTablesScreen extends StatefulWidget {
 }
 
 class _SavedTablesScreenState extends State<SavedTablesScreen> {
+  void _showShareDialog(Map<String, dynamic> table) {
+    final slug = (table['slug'] ?? table['title'] ?? '').toString();
+    if (slug.isEmpty) return;
+    final origin = Uri.base.origin;
+    final url = '$origin/#/screens/$slug';
+    showDialog(
+      context: context,
+      builder: (context) => ShareDialog(shareUrl: url),
+    );
+  }
   Future<void> deleteTable(int index) async {
     final table = savedTables[index];
     final confirm = await showDialog<bool>(
@@ -312,19 +323,24 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
                                             color: Colors.white70,
                                           ),
                                           tooltip: 'Edit',
-                                          onPressed: () =>
-                                              editTableDialog(index),
+                                          onPressed: () => editTableDialog(index),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.share,
+                                            color: Colors.white70,
+                                          ),
+                                          tooltip: 'Share',
+                                          onPressed: () => _showShareDialog(table),
                                         ),
                                         const SizedBox(width: 8),
                                         ElevatedButton.icon(
-                                          onPressed: () =>
-                                              openTableDetail(table),
+                                          onPressed: () => openTableDetail(table),
                                           icon: const Icon(Icons.table_chart),
                                           label: const Text('Open Table'),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: AppColors.accent,
-                                            foregroundColor:
-                                                AppColors.darkBackground,
+                                            foregroundColor: AppColors.darkBackground,
                                           ),
                                         ),
                                       ],

@@ -68,7 +68,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Trade Ideas',
+                  label: 'Signals',
                   selected: selectedIndex == 3,
                   onTap: () {
                     if (selectedIndex != 3 && onTabSelected != null) {
@@ -110,20 +110,6 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                               ListTile(
                                 leading: const Icon(
-                                  Icons.school,
-                                  color: Colors.white,
-                                ),
-                                title: const Text('Learning'),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  if (selectedIndex != 3 &&
-                                      onTabSelected != null) {
-                                    onTabSelected!(3);
-                                  }
-                                },
-                              ),
-                              ListTile(
-                                leading: const Icon(
                                   Icons.table_chart,
                                   color: Colors.white,
                                 ),
@@ -147,6 +133,20 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                                   if (selectedIndex != 2 &&
                                       onTabSelected != null) {
                                     onTabSelected!(2);
+                                  }
+                                },
+                              ),
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.school,
+                                  color: Colors.white,
+                                ),
+                                title: const Text('Signals'),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  if (selectedIndex != 3 &&
+                                      onTabSelected != null) {
+                                    onTabSelected!(3);
                                   }
                                 },
                               ),

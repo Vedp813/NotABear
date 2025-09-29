@@ -14,18 +14,46 @@ import 'provider/auth_provider.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
+import 'screens/payments_screen.dart';
+import 'screens/Signals/signals.dart';
 
 /// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
   final bool isLogin;
+  final bool isHome;
+  final bool isPayments;
+  final bool isSignals;
+
   AppRoutePath.home()
       : slug = null,
-        isLogin = false;
+        isLogin = false,
+        isHome = true,
+        isPayments = false,
+        isSignals = false;
   AppRoutePath.login()
       : slug = null,
-        isLogin = true;
-  AppRoutePath.savedTable(this.slug) : isLogin = false;
+        isLogin = true,
+        isHome = false,
+        isPayments = false,
+        isSignals = false;
+  AppRoutePath.savedTable(this.slug)
+      : isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false;
+  AppRoutePath.payments()
+      : slug = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = true,
+        isSignals = false;
+  AppRoutePath.signals()
+      : slug = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = true;
 }
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
@@ -36,26 +64,31 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
     final path = loc.startsWith('#') ? loc.substring(1) : loc; // hash strategy
     final uri = Uri.parse(path);
 
+    if (uri.path == '/home' || uri.path == '/') return AppRoutePath.home();
+    if (uri.path == '/payments') return AppRoutePath.payments();
+    if (uri.path == '/signals') return AppRoutePath.signals();
+    if (uri.path == '/login') return AppRoutePath.login();
     if (uri.path.startsWith('/screens/')) {
       final slug = uri.path.substring('/screens/'.length);
       return AppRoutePath.savedTable(slug);
     }
-    if (uri.path == '/login') return AppRoutePath.login();
     return AppRoutePath.home();
   }
 
   @override
   RouteInformation restoreRouteInformation(AppRoutePath configuration) {
     if (configuration.isLogin) return const RouteInformation(location: '/login');
+    if (configuration.isPayments) return const RouteInformation(location: '/payments');
+    if (configuration.isSignals) return const RouteInformation(location: '/signals');
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
-    return const RouteInformation(location: '/');
+    return const RouteInformation(location: '/home');
   }
 }
 
 class RootRouterDelegate extends RouterDelegate<AppRoutePath>
-    with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
+  with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
   @override
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -130,20 +163,30 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       );
     }
 
-    final loggedIn  = (auth.idToken ?? '').isNotEmpty;
-    final wantLogin = _config.isLogin;
-    final wantSlug  = _config.slug;
+    final loggedIn = (auth.idToken ?? '').isNotEmpty;
+    final pages = <Page>[];
 
-    final pages = <Page>[
-      if (wantLogin)
-        const MaterialPage(child: GoogleSignInScreen())
-      else if (wantSlug != null && wantSlug.isNotEmpty)
-        MaterialPage(child: SavedTableDetailScreen(slug: wantSlug))
-      else if (loggedIn)
-        const MaterialPage(child: MainPage())
-      else
-        const MaterialPage(child: GoogleSignInScreen()),
-    ];
+    if (_config.isLogin) {
+      pages.add(const MaterialPage(child: GoogleSignInScreen()));
+    } else if (_config.isPayments) {
+      if (!loggedIn) {
+        pages.add(const MaterialPage(child: GoogleSignInScreen()));
+      } else {
+        pages.add(const MaterialPage(child: PaymentsScreen()));
+      }
+    } else if (_config.isSignals) {
+      if (!loggedIn) {
+        pages.add(const MaterialPage(child: GoogleSignInScreen()));
+      } else {
+        pages.add(const MaterialPage(child: TradeIdeasScreen()));
+      }
+    } else if (_config.slug != null && _config.slug!.isNotEmpty) {
+      pages.add(MaterialPage(child: SavedTableDetailScreen(slug: _config.slug!)));
+    } else if (_config.isHome && loggedIn) {
+      pages.add(const MaterialPage(child: MainPage()));
+    } else {
+      pages.add(const MaterialPage(child: GoogleSignInScreen()));
+    }
 
     return Navigator(
       key: navigatorKey,
@@ -155,6 +198,16 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
         return true;
       },
     );
+  }
+
+  // Navigation helpers for new routes
+  void goPayments() {
+    _config = AppRoutePath.payments();
+    notifyListeners();
+  }
+  void goSignals() {
+    _config = AppRoutePath.signals();
+    notifyListeners();
   }
 }
 
@@ -170,28 +223,29 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 64,
-              height: 64,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(seconds: 1),
-                curve: Curves.linear,
-                builder: (context, value, child) =>
-                    Transform.rotate(angle: value * 6.28319, child: child),
-                child: Image.asset('assets/Logo.png', width: 120, height: 120),
-              ),
-            ),
-            const SizedBox(height: 24),
+            // Logo, not rotating
+            Image.asset('assets/Logo.png', width: 120, height: 120),
+            const SizedBox(height: 36),
             const Text(
               'Notabear: Your wealth-hunting bear',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w500,
+                fontSize: 22,
+                fontWeight: FontWeight.w400,
+                fontFamily: 'Georgia', 
                 letterSpacing: 0.2,
               ),
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 48),
+            SizedBox(
+              width: 30,
+              height: 30,
+              child: CircularProgressIndicator(
+                strokeWidth: 6,
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)), // blue accent
+                backgroundColor: Colors.white24,
+              ),
             ),
           ],
         ),
