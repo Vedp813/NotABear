@@ -1,14 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../models/stock_data.dart';
-import '../constants/app_theme.dart';
-import '../provider/auth_provider.dart';
-import '../services/screener_service.dart';
-import '../config.dart';
+import '../../models/stock_data.dart';
+import '../../widgets/share_dialog.dart';
+import '../../constants/app_theme.dart';
+import '../../provider/auth_provider.dart';
+import '../../services/screener_service.dart';
+import '../../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'saved_table_detail_screen.dart';
+import '../../main.dart';
 
 class SavedTablesScreen extends StatefulWidget {
   const SavedTablesScreen({super.key});
@@ -18,6 +20,16 @@ class SavedTablesScreen extends StatefulWidget {
 }
 
 class _SavedTablesScreenState extends State<SavedTablesScreen> {
+  void _showShareDialog(Map<String, dynamic> table) {
+    final slug = (table['slug'] ?? table['title'] ?? '').toString();
+    if (slug.isEmpty) return;
+    final origin = Uri.base.origin;
+    final url = '$origin/#/screens/$slug';
+    showDialog(
+      context: context,
+      builder: (context) => ShareDialog(shareUrl: url),
+    );
+  }
   Future<void> deleteTable(int index) async {
     final table = savedTables[index];
     final confirm = await showDialog<bool>(
@@ -135,17 +147,17 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
     }
   }
 
-  void openTableDetail(Map<String, dynamic> table) async {
-    final updated = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => SavedTableDetailScreen(table: table),
-      ),
-    );
-    if (updated == true) {
-      fetchSavedTables();
-    }
+ void openTableDetail(Map<String, dynamic> table) {
+  final slug = (table['slug'] ?? table['title'] ?? '').toString();
+  if (slug.isEmpty) return;
+
+  final delegate = Router.of(context).routerDelegate;
+  if (delegate is RootRouterDelegate) {
+    delegate.goToSaved(slug);     // <-- instant navigation
+  } else {
+    Navigator.of(context).pushNamed('/screens/$slug');
   }
+}
 
   List<Map<String, dynamic>> savedTables = [];
   bool isLoading = true;
@@ -171,13 +183,15 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       await Future.delayed(
         const Duration(milliseconds: 300),
       ); // Optional: simulate network delay
-      final res = await http.get(
+      final res = await http.post(
         url,
         headers: {'Authorization': 'Bearer $token'},
       );
+      if (!mounted) return;
       if (res.statusCode == 200) {
         final data = res.body;
-        final List<dynamic> jsonList = jsonDecode(data);
+        final decoded = jsonDecode(data);
+        final List<dynamic> jsonList = decoded['data'] ?? [];
         savedTables = List<Map<String, dynamic>>.from(jsonList);
       } else {
         print('Failed to fetch tables: ${res.statusCode} ${res.body}');
@@ -186,6 +200,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       print('Error fetching saved tables: $e');
       savedTables = [];
     }
+    if (!mounted) return;
     setState(() => isLoading = false);
   }
 
@@ -208,6 +223,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       final query = savedTables[index]['screen_query'] as String;
       final List<Map<String, dynamic>> stockDataList = await screenerService
           .fetchStockData(query: query);
+      if (!mounted) return;
       openedTableStocks = stockDataList
           .map((e) => StockData.fromJson(e))
           .toList();
@@ -215,6 +231,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       print('Error fetching table stocks: $e');
       openedTableStocks = [];
     }
+    if (!mounted) return;
     setState(() => isTableLoading = false);
   }
 
@@ -306,19 +323,24 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
                                             color: Colors.white70,
                                           ),
                                           tooltip: 'Edit',
-                                          onPressed: () =>
-                                              editTableDialog(index),
+                                          onPressed: () => editTableDialog(index),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(
+                                            Icons.share,
+                                            color: Colors.white70,
+                                          ),
+                                          tooltip: 'Share',
+                                          onPressed: () => _showShareDialog(table),
                                         ),
                                         const SizedBox(width: 8),
                                         ElevatedButton.icon(
-                                          onPressed: () =>
-                                              openTableDetail(table),
+                                          onPressed: () => openTableDetail(table),
                                           icon: const Icon(Icons.table_chart),
                                           label: const Text('Open Table'),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: AppColors.accent,
-                                            foregroundColor:
-                                                AppColors.darkBackground,
+                                            foregroundColor: AppColors.darkBackground,
                                           ),
                                         ),
                                       ],

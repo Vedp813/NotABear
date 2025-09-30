@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../widgets/main_layout.dart';
-import 'home_screen.dart';
-import 'saved_tables_screens.dart';
+import 'Home/home_screen.dart';
+import 'SavedTable/saved_tables_screens.dart';
 import 'payments_screen.dart';
-import 'learning_screen.dart';
+import 'Signals/signals.dart';
 
 class MainPage extends StatefulWidget {
   const MainPage({super.key});
@@ -24,7 +24,7 @@ class _MainPageState extends State<MainPage> {
       case 2:
         return const PaymentsScreen();
       case 3:
-        return const LearningScreen();
+        return const TradeIdeasScreen();
       default:
         return const HomeScreen();
     }

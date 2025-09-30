@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/top_nav_bar.dart';
-import '../screens/home_screen.dart';
+import '../screens/Home/home_screen.dart';
 
 class MainLayout extends StatelessWidget {
   final int selectedIndex;
