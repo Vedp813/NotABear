@@ -12,6 +12,7 @@ class HomeScreenMobile extends StatefulWidget {
   final String? initialQuery;
   final List<String>? initialColumns;
   final String? title;
+  final String? description;
   final VoidCallback? onDelete;
   final VoidCallback? onBack;
   final List<Map<String, dynamic>> currentTable;
@@ -38,6 +39,7 @@ class HomeScreenMobile extends StatefulWidget {
     this.initialQuery,
     this.initialColumns,
     this.title,
+    this.description,
     this.onDelete,
     this.onBack,
     required this.currentTable,
@@ -162,29 +164,41 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
               automaticallyImplyLeading: false,
               title: Row(
                 children: [
-                  if (!widget.isLoggedIn) ...[
-                    Image.asset(
-                      'assets/Logo.png',
-                      width: 44,
-                      height: 44,
+                  if (!widget.isLoggedIn) ...[                    
+                    // Left side: Notabear logo and name
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          'assets/Logo.png',
+                          width: 44,
+                          height: 44,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Notabear',
+                          style: AppTextStyles.heading3.copyWith(
+                            fontSize: 16,
+                            color: AppColors.accent,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Notabear',
-                      style: AppTextStyles.heading3.copyWith(
-                        fontSize: 16,
-                        color: AppColors.accent,
-                      ),
-                    ),
+                    // Center: Title with proper spacing
                     if (widget.title != null)
                       Expanded(
-                        child: Text(
-                          widget.title!,
-                          style: AppTextStyles.heading2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            widget.title!,
+                            style: AppTextStyles.heading2.copyWith(fontSize: 18),
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
+                    // Right side: placeholder for balance
+                    const SizedBox(width: 52), // roughly same width as logo + text
                   ] else ...[
                     if (widget.onBack != null)
                       IconButton(
@@ -281,6 +295,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
                           selectedColumns: widget.initialColumns ?? [],
                           allColumns: widget.initialColumns ?? [],
                           isLoadingStocks: widget.isLoadingStocks,
+                          isLoggedIn: widget.isLoggedIn,
                           onEditColumns: widget.onEditColumns,
                           onSaveTable: widget.onSaveTable,
                           stocksPerPage: widget.stocksPerPage,
@@ -533,6 +548,25 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   Widget _buildChatTab() {
     return Column(
       children: [
+        // Description banner (if available)
+        if (widget.description != null && widget.description!.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: SelectableText(
+              'Description: ${widget.description!}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
         Expanded(
           child: widget.messages.isEmpty && !widget.isStreaming
               ? SingleChildScrollView(

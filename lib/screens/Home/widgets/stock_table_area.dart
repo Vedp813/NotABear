@@ -8,6 +8,7 @@ class StockTableArea extends StatelessWidget {
   final List<String> allColumns;
 
   final bool isLoadingStocks;
+  final bool isLoggedIn;
 
   final int stocksPerPage;
   final int currentPage;
@@ -28,6 +29,7 @@ class StockTableArea extends StatelessWidget {
     required this.selectedColumns,
     required this.allColumns,
     required this.isLoadingStocks,
+    required this.isLoggedIn,
     required this.stocksPerPage,
     required this.currentPage,
     required this.totalPages,
@@ -51,6 +53,7 @@ class StockTableArea extends StatelessWidget {
               selectedColumns: selectedColumns,
               allColumns: allColumns,
               isLoadingStocks: isLoadingStocks,
+              isLoggedIn: isLoggedIn,
               onEditColumns: onEditColumns,
               onSaveTable: onSaveTable,
               stocksPerPage: stocksPerPage,
