@@ -208,7 +208,7 @@ void _goHome() {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Login Required'),
-        content: const Text('Please login to use the chat feature.'),
+        content: const Text('Please login to use the AI feature.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
@@ -250,6 +250,7 @@ void _goHome() {
         initialQuery: table?['screen_query'],
         initialColumns: columns,
         title: table?['title'],
+        description: table?['description'],
         onDelete: isOwner ? _deleteTable : null,
         onBack: isOwner || isLoggedIn ? _handleBack : null,
         onEdit: isOwner ? () => editTableDialog(table!) : null,

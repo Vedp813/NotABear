@@ -22,6 +22,7 @@ class HomeScreen extends StatefulWidget {
   final String? initialQuery;
   final List<String>? initialColumns;
   final String? title;
+  final String? description;
   final VoidCallback? onDelete;
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
@@ -33,6 +34,7 @@ class HomeScreen extends StatefulWidget {
     this.initialQuery,
     this.initialColumns,
     this.title,
+    this.description,
     this.onDelete,
     this.onBack,
     this.onEdit,
@@ -517,6 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
         initialQuery: widget.initialQuery,
         initialColumns: selectedColumns,
         title: widget.title,
+        description: widget.description,
         onDelete: widget.onDelete,
         onBack: widget.onBack,
         currentTable: currentTable,
@@ -592,12 +595,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               actions: [
-                if (widget.title != null && widget.title!.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.share, color: Colors.white),
-                    tooltip: 'Share',
-                    onPressed: widget.onShare ?? _showShareDialog,
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.share, color: Colors.white),
+                  tooltip: 'Share',
+                  onPressed: widget.onShare ?? _showShareDialog,
+                ),
                 if (_isLoggedIn && widget.onEdit != null)
                   IconButton(icon: const Icon(Icons.edit, color: Colors.white70), tooltip: 'Edit Table', onPressed: widget.onEdit),
                 if (_isLoggedIn && widget.onDelete != null)
@@ -637,6 +639,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           selectedColumns: selectedColumns,
                           allColumns: kAllColumns,
                           isLoadingStocks: _isLoadingStocks,
+                          isLoggedIn: _isLoggedIn,
                           stocksPerPage: _stocksPerPage,
                           currentPage: _currentPage,
                           totalStocks: _totalStocks,
@@ -666,47 +669,73 @@ class _HomeScreenState extends State<HomeScreen> {
                 // RIGHT: Chat / Query
                 Expanded(
                   flex: rightFlex,
-                  child: Card(
-                    elevation: 4,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Description card (if available)
+                      if (widget.description != null && widget.description!.isNotEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                          margin: const EdgeInsets.only(bottom: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardBackground,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: SelectableText(
+                            'Description: ${widget.description}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      // Chat/Query panel
+                      Expanded(
+                        child: Card(
+                          elevation: 4,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          child: Column(
                             children: [
-                              Text(_isChatMode ? 'Chat Assistant' : 'Query Execution',
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                              if (_isLoggedIn)
-                                TextButton(
-                                  onPressed: () => setState(() => _isChatMode = !_isChatMode),
-                                  style: TextButton.styleFrom(foregroundColor: AppColors.accent),
-                                  child: Text(_isChatMode ? 'Switch to Query' : 'Switch to Chat'),
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(_isChatMode ? 'Chat Assistant' : 'Query Execution',
+                                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                    if (_isLoggedIn)
+                                      TextButton(
+                                        onPressed: () => setState(() => _isChatMode = !_isChatMode),
+                                        style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+                                        child: Text(_isChatMode ? 'Switch to Query' : 'Switch to Chat'),
+                                      ),
+                                  ],
                                 ),
+                              ),
+                              const Divider(height: 1),
+                              Expanded(
+                                child: _isChatMode
+                                    ? (_isLoggedIn
+                                        ? ChatPanel(
+                                            messages: _messages,
+                                            isStreaming: _isStreaming,
+                                            controller: _chatController,
+                                            scrollController: _chatScrollController,
+                                            onSend: (_) => _sendMessage(),
+                                          )
+                                        : _lockedChat())
+                                    : QueryPanel(
+                                        controller: _queryController,
+                                        isLoading: _isLoadingStocks,
+                                        onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
+                                      ),
+                              ),
                             ],
                           ),
                         ),
-                        const Divider(height: 1),
-                        Expanded(
-                          child: _isChatMode
-                              ? (_isLoggedIn
-                                  ? ChatPanel(
-                                      messages: _messages,
-                                      isStreaming: _isStreaming,
-                                      controller: _chatController,
-                                      scrollController: _chatScrollController,
-                                      onSend: (_) => _sendMessage(),
-                                    )
-                                  : _lockedChat())
-                              : QueryPanel(
-                                  controller: _queryController,
-                                  isLoading: _isLoadingStocks,
-                                  onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
-                                ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -723,7 +752,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 32),
           const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
           const SizedBox(height: 16),
-          const Text('Login required to use chat.', style: TextStyle(fontSize: 18, color: Colors.white70)),
+          const Text('Login required to use AI.', style: TextStyle(fontSize: 18, color: Colors.white70)),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {
@@ -733,7 +762,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
               }
             },
-            child: const Text('Login to Chat'),
+            child: const Text('Login to Continue'),
           ),
         ],
       );
