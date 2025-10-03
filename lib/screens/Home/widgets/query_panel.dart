@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class QueryPanel extends StatelessWidget {
   final TextEditingController controller;
@@ -19,11 +20,22 @@ class QueryPanel extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: controller,
-              enabled: !isLoading,
-              decoration: const InputDecoration(hintText: 'Type your query...'),
-              onSubmitted: (_) => onRun(),
+            child: RawKeyboardListener(
+              focusNode: FocusNode(),
+              onKey: (event) {
+                if (event.isKeyPressed(LogicalKeyboardKey.enter) && !event.isShiftPressed && event.runtimeType.toString() == 'RawKeyDownEvent') {
+                  if (!isLoading) onRun();
+                }
+              },
+              child: TextField(
+                controller: controller,
+                enabled: !isLoading,
+                minLines: 1,
+                maxLines: 6,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                decoration: const InputDecoration(hintText: 'Type your query...'),
+              ),
             ),
           ),
           const SizedBox(width: 8),

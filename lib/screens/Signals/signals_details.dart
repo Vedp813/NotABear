@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'dart:typed_data';
 import '../../services/trade_service.dart';
 
-class TradeIdeasScreenDetails extends StatefulWidget {
+class SignalsDetailsScreen extends StatefulWidget {
   final Map<String, dynamic> trade;
-  const TradeIdeasScreenDetails({Key? key, required this.trade}) : super(key: key);
+  const SignalsDetailsScreen({Key? key, required this.trade}) : super(key: key);
 
   @override
-  State<TradeIdeasScreenDetails> createState() => _TradeIdeasScreenDetailsState();
+  State<SignalsDetailsScreen> createState() => _SignalsDetailsScreenState();
 }
 
-class _TradeIdeasScreenDetailsState extends State<TradeIdeasScreenDetails> {
+class _SignalsDetailsScreenState extends State<SignalsDetailsScreen> {
   bool _isFullScreenImage = false;
   late TransformationController _transformController;
   

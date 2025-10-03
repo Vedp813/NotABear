@@ -195,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _goPaymentsTab() {
     final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
     if (mainLayout?.onTabSelected != null) {
-      mainLayout!.onTabSelected!(2);
+      mainLayout!.onTabSelected!(3);
       Future.delayed(const Duration(milliseconds: 500), _refreshCredits);
     }
   }

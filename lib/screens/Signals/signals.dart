@@ -9,14 +9,14 @@ import 'package:provider/provider.dart';
 import '../../provider/auth_provider.dart';
 import '../../widgets/main_layout.dart';
 
-class TradeIdeasScreen extends StatefulWidget {
-  const TradeIdeasScreen({super.key});
+class SignalsScreen extends StatefulWidget {
+  const SignalsScreen({super.key});
 
   @override
-  State<TradeIdeasScreen> createState() => _TradeIdeasScreenState();
+  State<SignalsScreen> createState() => _SignalsScreenState();
 }
 
-class _TradeIdeasScreenState extends State<TradeIdeasScreen>
+class _SignalsScreenState extends State<SignalsScreen>
     with SingleTickerProviderStateMixin {
   final _svc = TradeService();
   
@@ -146,11 +146,11 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
 
   // Navigate to payments tab
   void _goPaymentsTab() {
-    // Find the MainLayout ancestor and switch to the payments tab (index 2)
+    // Find the MainLayout ancestor and switch to the payments tab (index 3)
     final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
     if (mainLayout?.onTabSelected != null) {
-      // Direct navigation to the payments tab (index 2)
-      mainLayout!.onTabSelected!(2);
+      // Direct navigation to the payments tab (index 3)
+      mainLayout!.onTabSelected!(3);
       
       // Refresh user info after a delay to check if premium status changed
       Future.delayed(const Duration(milliseconds: 500), () {
@@ -348,6 +348,20 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
       backgroundColor: AppColors.blackBackground,
       body: Column(
         children: [
+          Container(
+            width: double.infinity,
+            color: Colors.amber.withOpacity(0.15),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+            child: const Text(
+              'Disclaimer: All signals and information on this page are for academic purpose only. This is not financial advice.',
+              style: TextStyle(
+                color: Colors.amber,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
           TabBar(
             controller: _tab,
             tabs: const [
@@ -423,7 +437,7 @@ class _TradeIdeasScreenState extends State<TradeIdeasScreen>
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => TradeIdeasScreenDetails(trade: t),
+                    builder: (_) => SignalsDetailsScreen(trade: t),
                   ),
                 );
               },
