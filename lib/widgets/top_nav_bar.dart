@@ -59,7 +59,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Payments',
+                  label: 'Signals',
                   selected: selectedIndex == 2,
                   onTap: () {
                     if (selectedIndex != 2 && onTabSelected != null) {
@@ -68,7 +68,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Signals',
+                  label: 'Payments',
                   selected: selectedIndex == 3,
                   onTap: () {
                     if (selectedIndex != 3 && onTabSelected != null) {
@@ -124,10 +124,10 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                               ListTile(
                                 leading: const Icon(
-                                  Icons.payment,
+                                  Icons.school,
                                   color: Colors.white,
                                 ),
-                                title: const Text('Payments'),
+                                title: const Text('Signals'),
                                 onTap: () {
                                   Navigator.pop(context);
                                   if (selectedIndex != 2 &&
@@ -138,10 +138,10 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                               ListTile(
                                 leading: const Icon(
-                                  Icons.school,
+                                  Icons.payment,
                                   color: Colors.white,
                                 ),
-                                title: const Text('Signals'),
+                                title: const Text('Payments'),
                                 onTap: () {
                                   Navigator.pop(context);
                                   if (selectedIndex != 3 &&

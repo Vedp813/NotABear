@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
@@ -6,14 +7,58 @@ import '../screens/order_history_screen.dart';
 import '../screens/legal_support_screen.dart';
 import '../services/profile_image_cache.dart';
 
-class ProfileMenu extends StatelessWidget {
+class ProfileMenu extends StatefulWidget {
   final VoidCallback onLogout;
 
   const ProfileMenu({super.key, required this.onLogout});
 
-  Future<Widget> _buildProfileImage(AuthProviderSignIn authProvider, [String? fallbackInitial]) async {
+  @override
+  State<ProfileMenu> createState() => _ProfileMenuState();
+}
+
+class _ProfileMenuState extends State<ProfileMenu> {
+  Uint8List? _profileImageBytes;
+  bool _loadingImage = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProfileImage();
+  }
+
+  Future<void> _fetchProfileImage() async {
+    final authProvider = context.read<AuthProviderSignIn>();
     final photoUrl = authProvider.photoUrl;
-    final name = authProvider.displayName ?? fallbackInitial ?? 'U';
+    if (photoUrl == null) return;
+    setState(() {
+      _loadingImage = true;
+    });
+    final bytes = await authProvider.getProfileImageBytes();
+    if (mounted) {
+      setState(() {
+        _profileImageBytes = bytes;
+        _loadingImage = false;
+      });
+    }
+  }
+
+  Widget _buildProfileAvatar(AuthProviderSignIn authProvider, String fallbackInitial) {
+    final photoUrl = authProvider.photoUrl;
+    final name = authProvider.displayName ?? fallbackInitial;
+    if (_profileImageBytes != null) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white,
+        backgroundImage: MemoryImage(_profileImageBytes!),
+      );
+    }
+    if (_loadingImage) {
+      return CircleAvatar(
+        radius: 18,
+        backgroundColor: Colors.white,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    }
     if (photoUrl == null) {
       return CircleAvatar(
         radius: 18,
@@ -26,22 +71,6 @@ class ProfileMenu extends StatelessWidget {
             fontSize: 14,
           ),
         ),
-      );
-    }
-    final cached = ProfileImageCache.get(photoUrl);
-    if (cached != null) {
-      return CircleAvatar(
-        radius: 18,
-        backgroundColor: Colors.white,
-        backgroundImage: MemoryImage(cached),
-      );
-    }
-    final bytes = await authProvider.getProfileImageBytes();
-    if (bytes != null) {
-      return CircleAvatar(
-        radius: 18,
-        backgroundColor: Colors.white,
-        backgroundImage: MemoryImage(bytes),
       );
     }
     // fallback: show initial
@@ -84,7 +113,6 @@ class ProfileMenu extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Check if we're in mobile view by getting screen width
         final screenWidth = MediaQuery.of(context).size.width;
         final isMobile = screenWidth < 600;
 
@@ -99,28 +127,7 @@ class ProfileMenu extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      FutureBuilder<Widget>(
-                        future: _buildProfileImage(authProvider),
-                        builder: (context, snapshot) {
-                          if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
-                            return snapshot.data!;
-                          }
-                          return CircleAvatar(
-                            radius: 18,
-                            backgroundColor: Colors.white,
-                            child: authProvider.photoUrl == null
-                                ? Text(
-                                    fullName.isNotEmpty ? fullName[0].toUpperCase() : 'U',
-                                    style: TextStyle(
-                                      color: Colors.blueGrey[800],
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  )
-                                : null,
-                          );
-                        },
-                      ),
+                      _buildProfileAvatar(authProvider, fullName),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -217,7 +224,7 @@ class ProfileMenu extends StatelessWidget {
                 ),
               );
             } else if (value == 1) {
-              onLogout();
+              widget.onLogout();
             } else if (value == 2) {
               Navigator.push(
                 context,
@@ -230,29 +237,7 @@ class ProfileMenu extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FutureBuilder<Widget>(
-                future: _buildProfileImage(authProvider, firstName),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.done && snapshot.hasData) {
-                    return snapshot.data!;
-                  }
-                  return CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Colors.white,
-                    child: authProvider.photoUrl == null
-                        ? Text(
-                            firstName.isNotEmpty ? firstName[0].toUpperCase() : 'U',
-                            style: TextStyle(
-                              color: Colors.blueGrey[800],
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
-                          )
-                        : null,
-                  );
-                },
-              ),
-              // Only show name and dropdown arrow on desktop
+              _buildProfileAvatar(authProvider, firstName),
               if (!isMobile) ...[
                 const SizedBox(width: 8),
                 Text(
