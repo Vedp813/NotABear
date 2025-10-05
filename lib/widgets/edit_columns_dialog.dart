@@ -66,12 +66,14 @@ class EditColumnsDialog extends StatefulWidget {
   final List<String> allColumns;
   final List<String> selectedColumns;
   final void Function(List<String> newSelected) onApply;
+  final String? title;
 
   const EditColumnsDialog({
     super.key,
     required this.allColumns,
     required this.selectedColumns,
     required this.onApply,
+    this.title,
   });
 
   @override
@@ -105,22 +107,40 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
 
   void _onReorder(int oldIndex, int newIndex) {
     setState(() {
-      int selectedCount = tempSelected.length;
-      if (oldIndex < selectedCount && newIndex <= selectedCount) {
-        if (newIndex > oldIndex) newIndex--;
-        final item = selected.removeAt(oldIndex);
-        selected.insert(newIndex, item);
-        dialogColumns = [
-          ...selected,
-          ...widget.allColumns.where((c) => !selected.contains(c)),
-        ];
+      // Reorder needs to map visible filtered indexes back to dialogColumns
+      final visible = dialogColumns.where((col) => col.toLowerCase().contains(_searchText.toLowerCase())).toList();
+      if (oldIndex < 0 || oldIndex >= visible.length) return;
+      if (newIndex < 0) newIndex = 0;
+      if (newIndex > visible.length) newIndex = visible.length;
+      final moved = visible[oldIndex];
+      // compute absolute indexes in dialogColumns
+      final oldAbs = dialogColumns.indexOf(moved);
+      // adjust newIndex to absolute position
+      int newAbs;
+      if (newIndex == visible.length) {
+        // moving to end of visible list: place after the last visible item
+        final lastVisible = visible.isNotEmpty ? visible.last : null;
+        newAbs = lastVisible != null ? dialogColumns.indexOf(lastVisible) + 1 : dialogColumns.length;
+      } else {
+        final target = visible[newIndex];
+        newAbs = dialogColumns.indexOf(target);
       }
+      if (oldAbs < 0) return;
+      // perform movement in dialogColumns
+      final item = dialogColumns.removeAt(oldAbs);
+      if (newAbs > oldAbs) newAbs--; // account for removal shifting
+      dialogColumns.insert(newAbs, item);
+      // regenerate selected order from dialogColumns keeping only selected items first
+      selected = dialogColumns.where((c) => tempSelected.contains(c)).toList();
+      dialogColumns = [
+        ...selected,
+        ...widget.allColumns.where((c) => !selected.contains(c)),
+      ];
     });
   }
 
   void _onCheck(String column, bool checked) {
     setState(() {
-      int selectedCount = tempSelected.length;
       if (checked) {
         tempSelected.add(column);
         if (!selected.contains(column)) selected.add(column);
@@ -137,16 +157,15 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    int selectedCount = tempSelected.length;
     final filteredColumns = dialogColumns
         .where((col) => col.toLowerCase().contains(_searchText.toLowerCase()))
         .toList();
     return AlertDialog(
       title: Row(
-        children: const [
-          Icon(Icons.view_column, color: Colors.blueGrey),
-          SizedBox(width: 8),
-          Text('Edit Table Columns'),
+        children: [
+          const Icon(Icons.view_column, color: Colors.blueGrey),
+          const SizedBox(width: 8),
+          Text(widget.title ?? 'Edit Table Columns'),
         ],
       ),
       content: SizedBox(
@@ -191,7 +210,9 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                       children: [
                         if (isSelected && column != 'name')
                           ReorderableDragStartListener(
-                            index: dialogColumns.indexOf(column),
+                            // Use the visible filtered index here so the drag
+                            // handles map to the items shown in the list.
+                            index: i,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8.0,
@@ -240,8 +261,11 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         ),
         ElevatedButton(
           onPressed: () {
+            // Notify caller with the selected columns. Caller is responsible
+            // for popping the dialog and passing the result back to the
+            // showDialog caller. This prevents accidental double-pops when
+            // callers also call Navigator.pop(sel).
             widget.onApply(List<String>.from(selected));
-            Navigator.pop(context);
           },
           child: const Text('Apply'),
         ),

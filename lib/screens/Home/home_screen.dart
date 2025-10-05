@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_theme.dart';
@@ -17,6 +18,11 @@ import 'widgets/chat_panel.dart';
 import 'widgets/query_panel.dart';
 import 'widgets/stock_table_area.dart';
 import 'widgets/splitter_handler.dart';
+import '../../widgets/right_panel_controller.dart';
+import '../../widgets/right_panel_controller.dart' as rpc;
+import 'package:flutter/widgets.dart';
+import 'widgets/filter_panel.dart';
+import 'widgets/add_filter_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? initialQuery;
@@ -44,7 +50,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // --- constants / base state ---
   static const int _stocksPerPage = 14;
   static const kAlways = ['s_no', 'name'];
@@ -75,13 +81,17 @@ class _HomeScreenState extends State<HomeScreen> {
   final _chatController = TextEditingController();
   final _chatScrollController = ScrollController();
   bool _isStreaming = false;
-  bool _isChatMode = true;
   final List<ChatMessage> _messages = [];
   String threadId = '';
 
   // query state
   final _queryController = TextEditingController();
   String? lastScreenQuery;
+  String? _baseQueryWithoutFilters;
+
+  // active filters: column -> { 'min': double?, 'max': double? }
+  Map<String, Map<String, double?>> _activeFilters = {};
+  int _filtersVersion = 0;
 
   // ---------- lifecycle ----------
   @override
@@ -92,10 +102,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // subscribe to route changes so we can detect when Home comes back into view
+    rpc.routeObserver.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  @override
   void dispose() {
     _chatController.dispose();
     _chatScrollController.dispose();
+    // unsubscribe route observer
+    rpc.routeObserver.unsubscribe(this);
     super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    // Called when a top route has been popped and this route shows again.
+    // Reset right panel to chat by default per UX requirement.
+    rightPanelNotifier.value = RightPanelMode.chat;
+    super.setState(() {});
   }
 
   // ---------- bootstrap ----------
@@ -216,6 +243,11 @@ class _HomeScreenState extends State<HomeScreen> {
         _totalPages = (total / _stocksPerPage).ceil().clamp(1, 1 << 20);
         _currentPage = page;
       });
+      // NOTE: Do not auto-populate default filters here. Previously we
+      // injected a few sensible defaults when the table first loaded which
+      // caused unexpected filters to appear when the user only expected a
+      // single filter change. Keep the panel empty unless the user explicitly
+      // adds filters or a saved screen provides them.
     } catch (e) {
       _snack('Error fetching stock data: $e', color: Colors.red);
     } finally {
@@ -229,17 +261,147 @@ class _HomeScreenState extends State<HomeScreen> {
     await _loadPage(page, q);
   }
 
+  // parse market cap strings (server may send raw numbers or formatted strings)
+  double _parseMarketCap(dynamic v) {
+    if (v == null) return 0.0;
+    if (v is num) return v.toDouble();
+    final s = v.toString();
+    // try stripping currency and units
+    final cleaned = s.replaceAll(RegExp(r'[^0-9\.]'), '');
+    return double.tryParse(cleaned) ?? 0.0;
+  }
+
+  // Generic numeric parser for other numeric columns.
+  double _parseNumber(dynamic v) {
+    if (v == null) return double.nan;
+    if (v is num) return v.toDouble();
+    final s = v.toString();
+    final cleaned = s.replaceAll(RegExp(r'[^0-9\.-]'), '');
+    return double.tryParse(cleaned) ?? double.nan;
+  }
+
+  bool _isNumericValue(dynamic v) {
+    if (v == null) return false;
+    if (v is num) return true;
+    final s = v.toString();
+    // consider as numeric if parsing after removing commas and spaces succeeds
+    final cleaned = s.replaceAll(RegExp(r'[ ,]'), '');
+    return double.tryParse(cleaned) != null;
+  }
+
+  // Turn the active filters map into a short human-readable suffix that can
+  // be appended to the query so users can save the filtered state.
+  String _filtersToSuffix(Map<String, Map<String, double?>> filters) {
+    // Build a logical expression from the filters, e.g.
+    // price_to_earning < 15 and return_on_equity > 15 and dividend_yield > 2
+    if (filters.isEmpty) return '';
+    final parts = <String>[];
+    for (final e in filters.entries) {
+      final key = e.key;
+      final min = e.value['min'];
+      final max = e.value['max'];
+      if (min != null && max != null) {
+        parts.add('($key >= ${_formatNum(min)} and $key <= ${_formatNum(max)})');
+      } else if (min != null) {
+        parts.add('$key > ${_formatNum(min)}');
+      } else if (max != null) {
+        parts.add('$key < ${_formatNum(max)}');
+      }
+    }
+    return parts.join(' and ');
+  }
+
+  String _formatNum(double v) => (v % 1 == 0) ? v.toInt().toString() : v.toString();
+
+  String _stripFilterSuffix(String s) {
+    // previously we used ' | ' as a separator; strip that if present
+    if (s.contains(' | ')) return s.split(' | ').first.trim();
+    // if there's a ' and ' with comparison operators, attempt to remove
+    // everything from the first comparison operator occurrence
+    final idx = s.indexOf(RegExp(r'[<>]=')) >= 0 ? s.indexOf(RegExp(r'[<>]=')) : -1;
+    if (idx > 0) return s.substring(0, idx).trim();
+    // fallback: return original
+    return s.trim();
+  }
+
+  // (duplicate helper removed)
+
+  List<Map<String, dynamic>> get _displayTable {
+    if (currentTable.isEmpty) return currentTable;
+
+    // Build available ranges for any numeric columns discovered in the
+    // current table. This dynamically detects numeric fields instead of
+    // depending on a hard-coded list.
+    final available = <String, Map<String, double>>{};
+    if (currentTable.isNotEmpty) {
+      // Candidate columns: prefer known kAllColumns order but include any keys
+      final candidate = <String>{...kAllColumns, ...currentTable.first.keys.map((e) => e.toString())};
+      final keys = candidate.where((k) => currentTable.any((r) => _isNumericValue(r[k]))).toList();
+      for (var k in keys) {
+        double min = double.infinity;
+        double max = -double.infinity;
+        for (var r in currentTable) {
+          final v = _parseNumber(r[k]);
+          if (v.isNaN) continue;
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        if (min == double.infinity || max == -double.infinity) continue;
+        available[k] = {'min': min, 'max': max};
+      }
+    }
+
+    // apply all active filters from _activeFilters
+    return currentTable.where((row) {
+      for (final entry in _activeFilters.entries) {
+        final col = entry.key;
+        final min = entry.value['min'];
+        final max = entry.value['max'];
+        // use a specialized parser for market cap (strings like "1.2T")
+        // and a generic numeric parser for other numeric columns.
+        final double v = (col == 'market_capitalization') ? _parseMarketCap(row[col]) : _parseNumber(row[col]);
+        // If we can't parse the value for non-market-cap columns, treat it
+        // as not matching the numeric filter.
+        if (v.isNaN) return false;
+        if (min != null && v < min) return false;
+        if (max != null && v > max) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  Map<String, Map<String, double>> get _availableRanges {
+    final out = <String, Map<String, double>>{};
+    if (currentTable.isEmpty) return out;
+    final candidate = <String>{...kAllColumns, ...currentTable.first.keys.map((e) => e.toString())};
+    final keys = candidate.where((k) => currentTable.any((r) => _isNumericValue(r[k]))).toList();
+    for (var k in keys) {
+      double min = double.infinity;
+      double max = -double.infinity;
+      for (var r in currentTable) {
+        final v = _parseNumber(r[k]);
+        if (v.isNaN) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      if (min == double.infinity || max == -double.infinity) continue;
+      out[k] = {'min': min, 'max': max};
+    }
+    return out;
+  }
+
   // ---------- edit columns ----------
   void _editColumns() async {
     final editable = kAllColumns.where((c) => !kAlways.contains(c)).toList();
-    await showDialog<void>(
+    final result = await showDialog<List<String>>(
       context: context,
       builder: (_) => EditColumnsDialog(
         allColumns: editable,
         selectedColumns: selectedColumns.where((c) => !kAlways.contains(c)).toList(),
-        onApply: (newSel) => setState(() => selectedColumns = [...kAlways, ...newSel]),
+        onApply: (newSel) => Navigator.of(context).pop(newSel),
       ),
     );
+    if (result != null) setState(() => selectedColumns = [...kAlways, ...result]);
   }
 
   // ---------- sorting ----------
@@ -632,8 +794,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         ),
                       Expanded(
-                        child: StockTableArea(
-                          currentTable: currentTable,
+              child: StockTableArea(
+                currentTable: _displayTable,
                           selectedColumns: selectedColumns,
                           allColumns: kAllColumns,
                           isLoadingStocks: _isLoadingStocks,
@@ -663,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
 
-                // RIGHT: Chat / Query
+                // RIGHT: Chat / Query (card with a separate vertical rail to its right)
                 Expanded(
                   flex: rightFlex,
                   child: Card(
@@ -676,34 +838,209 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(_isChatMode ? 'Chat Assistant' : 'Query Execution',
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                              if (_isLoggedIn)
-                                TextButton(
-                                  onPressed: () => setState(() => _isChatMode = !_isChatMode),
-                                  style: TextButton.styleFrom(foregroundColor: AppColors.accent),
-                                  child: Text(_isChatMode ? 'Switch to Query' : 'Switch to Chat'),
-                                ),
+                              ValueListenableBuilder<RightPanelMode>(
+                                valueListenable: rightPanelNotifier,
+                                builder: (context, mode, _) {
+                                  final title = mode == RightPanelMode.chat
+                                      ? 'Chat Assistant'
+                                      : (mode == RightPanelMode.query ? 'Query Execution' : 'Filters');
+                                  return Expanded(
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                                        if (mode == RightPanelMode.filter)
+                                          Row(
+                                            children: [
+                                              TextButton(
+                                                style: TextButton.styleFrom(foregroundColor: Colors.white70, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                                                onPressed: () {
+                                                  // Reset active filters to sensible defaults and
+                                                  // restore the original base query (without any
+                                                  // appended filter expression).
+                                                  setState(() {
+                                                    final defaults = ['market_capitalization', 'price_to_earning', 'return_on_equity'];
+                                                    final newFilters = <String, Map<String, double?>>{};
+                                                    for (var k in defaults) {
+                                                      final r = _availableRanges[k];
+                                                      if (r != null) newFilters[k] = {'min': r['min'], 'max': r['max']};
+                                                    }
+                                                    if (newFilters.isNotEmpty) {
+                                                      _activeFilters = newFilters;
+                                                    } else {
+                                                      _activeFilters.clear();
+                                                    }
+                                                    _filtersVersion++; // structural change: rebuild panel
+                                                    // restore base query if present
+                                                    if (_baseQueryWithoutFilters != null) {
+                                                      lastScreenQuery = _baseQueryWithoutFilters;
+                                                      _baseQueryWithoutFilters = null;
+                                                    }
+                                                    _queryController.text = lastScreenQuery ?? '';
+                                                  });
+                                                },
+                                                child: const Text('Reset all'),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+                                                onPressed: () async {
+                                                  // Show AddFilter dialog from the header and merge results
+                                                  final items = kAllColumns.where((c) => _availableRanges.containsKey(c)).toList();
+                                                  final currentSelected = _activeFilters.keys.toList();
+                                                  final result = await showDialog<List<String>>(
+                                                    context: context,
+                                                    builder: (_) => AddFilterDialog(allColumns: items, currentSelected: currentSelected, title: 'Add Filters'),
+                                                  );
+                                                  if (result != null && result.isNotEmpty) {
+                                                    setState(() {
+                                                      // Debug: log the dialog result order
+                                                      if (kDebugMode) {
+                                                        // ignore: avoid_print
+                                                        print('AddFilterDialog result order: $result');
+                                                      }
+                                                      // Build a new filters map ordered by the dialog result
+                                                      final newFilters = <String, Map<String, double?>>{};
+                                                      // First, insert keys in the order returned by the dialog
+                                                      for (var k in result) {
+                                                        if (_activeFilters.containsKey(k)) {
+                                                          newFilters[k] = _activeFilters[k]!;
+                                                        } else {
+                                                          final r = _availableRanges[k];
+                                                          newFilters[k] = {'min': r?['min'], 'max': r?['max']};
+                                                        }
+                                                      }
+                                                      // Then append any existing filters that weren't selected in the dialog
+                                                      for (var k in _activeFilters.keys) {
+                                                        if (!newFilters.containsKey(k)) {
+                                                          newFilters[k] = _activeFilters[k]!;
+                                                        }
+                                                      }
+                                                      if (kDebugMode) {
+                                                        // ignore: avoid_print
+                                                        print('Merged _activeFilters order: ${newFilters.keys.toList()}');
+                                                      }
+                                                      _activeFilters = newFilters;
+                                                      _filtersVersion++; // ensure child rebuilds with new ordering
+                                                      // update the visible query expression by appending the
+                                                      // filter boolean expression to the base query with
+                                                      // an 'and' so the backend receives combined logic.
+                                                      _baseQueryWithoutFilters ??= _stripFilterSuffix(lastScreenQuery ?? '');
+                                                      final suffix = _filtersToSuffix(_activeFilters);
+                                                      if (suffix.isNotEmpty) {
+                                                        final base = (_baseQueryWithoutFilters ?? '').trim();
+                                                        lastScreenQuery = base.isNotEmpty ? '$base and $suffix' : suffix;
+                                                      } else {
+                                                        lastScreenQuery = (_baseQueryWithoutFilters ?? '');
+                                                      }
+                                                      _queryController.text = lastScreenQuery ?? '';
+                                                    });
+                                                  }
+                                                },
+                                                child: const Text('+ Add Filter'),
+                                              ),
+                                            ],
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                           ),
                         ),
                         const Divider(height: 1),
                         Expanded(
-                          child: _isChatMode
-                              ? (_isLoggedIn
-                                  ? ChatPanel(
-                                      messages: _messages,
-                                      isStreaming: _isStreaming,
-                                      controller: _chatController,
-                                      scrollController: _chatScrollController,
-                                      onSend: (_) => _sendMessage(),
-                                    )
-                                  : _lockedChat())
-                              : QueryPanel(
-                                  controller: _queryController,
-                                  isLoading: _isLoadingStocks,
-                                  onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
-                                ),
+                          child: ValueListenableBuilder<RightPanelMode>(
+                            valueListenable: rightPanelNotifier,
+                            builder: (context, mode, _) {
+                              switch (mode) {
+                                case RightPanelMode.chat:
+                                  return _isLoggedIn
+                                      ? ChatPanel(
+                                          messages: _messages,
+                                          isStreaming: _isStreaming,
+                                          controller: _chatController,
+                                          scrollController: _chatScrollController,
+                                          onSend: (_) => _sendMessage(),
+                                        )
+                                      : _lockedChat();
+                                case RightPanelMode.query:
+                                  return QueryPanel(
+                                    controller: _queryController,
+                                    isLoading: _isLoadingStocks,
+                                    onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
+                                  );
+                                case RightPanelMode.filter:
+                                  return FilterPanel(
+                                    key: ValueKey(_filtersVersion),
+                                    availableRanges: _availableRanges,
+                                    initialFilters: _activeFilters,
+                                    onChanged: (filters) {
+                                      // Only update the filters map in-place here and
+                                      // update the visible query expression so the user
+                                      // can save the filtered state. Do not rebuild the
+                                      // whole panel (avoid changing _filtersVersion).
+                                      setState(() {
+                                        _activeFilters = filters;
+                                        final suffix = _filtersToSuffix(_activeFilters);
+                                        if (_activeFilters.isNotEmpty) {
+                                          _baseQueryWithoutFilters ??= _stripFilterSuffix(lastScreenQuery ?? '');
+                                          final base = (_baseQueryWithoutFilters ?? '').trim();
+                                          lastScreenQuery = base.isNotEmpty ? '$base and $suffix' : suffix;
+                                        } else if (_baseQueryWithoutFilters != null) {
+                                          lastScreenQuery = _baseQueryWithoutFilters;
+                                          _baseQueryWithoutFilters = null;
+                                        }
+                                        _queryController.text = lastScreenQuery ?? '';
+                                      });
+                                    },
+                                    onClear: () {
+                                      setState(() {
+                                        _activeFilters.clear();
+                                        _filtersVersion++; // structural change: rebuild
+                                        if (_baseQueryWithoutFilters != null) {
+                                          lastScreenQuery = _baseQueryWithoutFilters;
+                                          _baseQueryWithoutFilters = null;
+                                          _queryController.text = lastScreenQuery ?? '';
+                                        }
+                                      });
+                                    },
+                                  );
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // RIGHT RAIL: fixed-width vertical control outside the card
+                Container(
+                  width: 56,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: ValueListenableBuilder<RightPanelMode>(
+                    valueListenable: rightPanelNotifier,
+                    builder: (context, mode, _) => Column(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.chat_bubble_outline),
+                          color: mode == RightPanelMode.chat ? AppColors.accent : Colors.white70,
+                          onPressed: () => rightPanelNotifier.value = RightPanelMode.chat,
+                        ),
+                        const SizedBox(height: 8),
+                        IconButton(
+                          icon: const Icon(Icons.search),
+                          color: mode == RightPanelMode.query ? AppColors.accent : Colors.white70,
+                          onPressed: () => rightPanelNotifier.value = RightPanelMode.query,
+                        ),
+                        const SizedBox(height: 8),
+                        IconButton(
+                          icon: const Icon(Icons.filter_alt_outlined),
+                          color: mode == RightPanelMode.filter ? AppColors.accent : Colors.white70,
+                          onPressed: () => rightPanelNotifier.value = RightPanelMode.filter,
                         ),
                       ],
                     ),
