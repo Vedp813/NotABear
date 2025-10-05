@@ -178,7 +178,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       if (!loggedIn) {
         pages.add(const MaterialPage(child: GoogleSignInScreen()));
       } else {
-        pages.add(const MaterialPage(child: TradeIdeasScreen()));
+        pages.add(const MaterialPage(child: SignalsScreen()));
       }
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
       pages.add(MaterialPage(child: SavedTableDetailScreen(slug: _config.slug!)));

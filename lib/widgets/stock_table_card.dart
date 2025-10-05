@@ -7,6 +7,7 @@ class StockTableCard extends StatelessWidget {
   final List<String> selectedColumns;
   final List<String> allColumns;
   final bool isLoadingStocks;
+  final bool isLoggedIn;
   final VoidCallback onEditColumns;
   final VoidCallback onSaveTable;
   final int stocksPerPage;
@@ -21,6 +22,7 @@ class StockTableCard extends StatelessWidget {
     required this.selectedColumns,
     required this.allColumns,
     required this.isLoadingStocks,
+    required this.isLoggedIn,
     required this.onEditColumns,
     required this.onSaveTable,
     required this.stocksPerPage,
@@ -110,20 +112,22 @@ class StockTableCard extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: onSaveTable,
-                              icon: const Icon(Icons.save, size: 16),
-                              label: const Text('Save'),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.xs,
-                                  vertical: AppSpacing.xs,
+                          if (isLoggedIn) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: onSaveTable,
+                                icon: const Icon(Icons.save, size: 16),
+                                label: const Text('Save'),
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.xs,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ],
@@ -160,18 +164,20 @@ class StockTableCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        ElevatedButton.icon(
-                          onPressed: onSaveTable,
-                          icon: const Icon(Icons.save, size: 16),
-                          label: const Text('Save'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs,
+                        if (isLoggedIn) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          ElevatedButton.icon(
+                            onPressed: onSaveTable,
+                            icon: const Icon(Icons.save, size: 16),
+                            label: const Text('Save'),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ],
                   );

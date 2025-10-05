@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:provider/provider.dart';
+import 'package:screener/config.dart';
+import '../provider/auth_provider.dart';
 
 // Top-level constant for all backend columns
 const List<String> kAllColumns = [
@@ -155,6 +160,37 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
     });
   }
 
+  Future<void> savePreferredColumns(List<String> columns) async {
+    try {
+      final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
+      String? token = authProvider.idToken;
+      if (token == null || token.isEmpty) {
+        throw Exception('Authentication token not found');
+      }
+      final headers = <String, String>{
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      };
+      final url = Uri.parse('$baseUrl/api/v1/screen/save-preferred-columns');
+      final response = await http.put(
+        url,
+        headers: headers,
+        body: jsonEncode({'preferred_columns': columns}),
+      );
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Preferred columns saved!')),
+        );
+      } else {
+        throw Exception('Failed to save preferred columns');
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error saving columns: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredColumns = dialogColumns
@@ -260,11 +296,8 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: () {
-            // Notify caller with the selected columns. Caller is responsible
-            // for popping the dialog and passing the result back to the
-            // showDialog caller. This prevents accidental double-pops when
-            // callers also call Navigator.pop(sel).
+          onPressed: () async {
+            await savePreferredColumns(List<String>.from(selected));
             widget.onApply(List<String>.from(selected));
           },
           child: const Text('Apply'),
@@ -273,3 +306,4 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
     );
   }
 }
+

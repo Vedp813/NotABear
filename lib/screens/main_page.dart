@@ -22,9 +22,9 @@ class _MainPageState extends State<MainPage> {
       case 1:
         return const SavedTablesScreen();
       case 2:
-        return const PaymentsScreen();
+        return const SignalsScreen();
       case 3:
-        return const TradeIdeasScreen();
+        return const PaymentsScreen();
       default:
         return const HomeScreen();
     }

@@ -28,6 +28,7 @@ class HomeScreen extends StatefulWidget {
   final String? initialQuery;
   final List<String>? initialColumns;
   final String? title;
+  final String? description;
   final VoidCallback? onDelete;
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
@@ -39,6 +40,7 @@ class HomeScreen extends StatefulWidget {
     this.initialQuery,
     this.initialColumns,
     this.title,
+    this.description,
     this.onDelete,
     this.onBack,
     this.onEdit,
@@ -220,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void _goPaymentsTab() {
     final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
     if (mainLayout?.onTabSelected != null) {
-      mainLayout!.onTabSelected!(2);
+      mainLayout!.onTabSelected!(3);
       Future.delayed(const Duration(milliseconds: 500), _refreshCredits);
     }
   }
@@ -679,6 +681,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         initialQuery: widget.initialQuery,
         initialColumns: selectedColumns,
         title: widget.title,
+        description: widget.description,
         onDelete: widget.onDelete,
         onBack: widget.onBack,
         currentTable: currentTable,
@@ -754,12 +757,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 ],
               ),
               actions: [
-                if (widget.title != null && widget.title!.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.share, color: Colors.white),
-                    tooltip: 'Share',
-                    onPressed: widget.onShare ?? _showShareDialog,
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.share, color: Colors.white),
+                  tooltip: 'Share',
+                  onPressed: widget.onShare ?? _showShareDialog,
+                ),
                 if (_isLoggedIn && widget.onEdit != null)
                   IconButton(icon: const Icon(Icons.edit, color: Colors.white70), tooltip: 'Edit Table', onPressed: widget.onEdit),
                 if (_isLoggedIn && widget.onDelete != null)
@@ -799,6 +801,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                           selectedColumns: selectedColumns,
                           allColumns: kAllColumns,
                           isLoadingStocks: _isLoadingStocks,
+                          isLoggedIn: _isLoggedIn,
                           stocksPerPage: _stocksPerPage,
                           currentPage: _currentPage,
                           totalStocks: _totalStocks,
@@ -838,178 +841,34 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              ValueListenableBuilder<RightPanelMode>(
-                                valueListenable: rightPanelNotifier,
-                                builder: (context, mode, _) {
-                                  final title = mode == RightPanelMode.chat
-                                      ? 'Chat Assistant'
-                                      : (mode == RightPanelMode.query ? 'Query Execution' : 'Filters');
-                                  return Expanded(
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                                        if (mode == RightPanelMode.filter)
-                                          Row(
-                                            children: [
-                                              TextButton(
-                                                style: TextButton.styleFrom(foregroundColor: Colors.white70, padding: const EdgeInsets.symmetric(horizontal: 12)),
-                                                onPressed: () {
-                                                  // Reset active filters to sensible defaults and
-                                                  // restore the original base query (without any
-                                                  // appended filter expression).
-                                                  setState(() {
-                                                    final defaults = ['market_capitalization', 'price_to_earning', 'return_on_equity'];
-                                                    final newFilters = <String, Map<String, double?>>{};
-                                                    for (var k in defaults) {
-                                                      final r = _availableRanges[k];
-                                                      if (r != null) newFilters[k] = {'min': r['min'], 'max': r['max']};
-                                                    }
-                                                    if (newFilters.isNotEmpty) {
-                                                      _activeFilters = newFilters;
-                                                    } else {
-                                                      _activeFilters.clear();
-                                                    }
-                                                    _filtersVersion++; // structural change: rebuild panel
-                                                    // restore base query if present
-                                                    if (_baseQueryWithoutFilters != null) {
-                                                      lastScreenQuery = _baseQueryWithoutFilters;
-                                                      _baseQueryWithoutFilters = null;
-                                                    }
-                                                    _queryController.text = lastScreenQuery ?? '';
-                                                  });
-                                                },
-                                                child: const Text('Reset all'),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              ElevatedButton(
-                                                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-                                                onPressed: () async {
-                                                  // Show AddFilter dialog from the header and merge results
-                                                  final items = kAllColumns.where((c) => _availableRanges.containsKey(c)).toList();
-                                                  final currentSelected = _activeFilters.keys.toList();
-                                                  final result = await showDialog<List<String>>(
-                                                    context: context,
-                                                    builder: (_) => AddFilterDialog(allColumns: items, currentSelected: currentSelected, title: 'Add Filters'),
-                                                  );
-                                                  if (result != null && result.isNotEmpty) {
-                                                    setState(() {
-                                                      // Debug: log the dialog result order
-                                                      if (kDebugMode) {
-                                                        // ignore: avoid_print
-                                                        print('AddFilterDialog result order: $result');
-                                                      }
-                                                      // Build a new filters map ordered by the dialog result
-                                                      final newFilters = <String, Map<String, double?>>{};
-                                                      // First, insert keys in the order returned by the dialog
-                                                      for (var k in result) {
-                                                        if (_activeFilters.containsKey(k)) {
-                                                          newFilters[k] = _activeFilters[k]!;
-                                                        } else {
-                                                          final r = _availableRanges[k];
-                                                          newFilters[k] = {'min': r?['min'], 'max': r?['max']};
-                                                        }
-                                                      }
-                                                      // Then append any existing filters that weren't selected in the dialog
-                                                      for (var k in _activeFilters.keys) {
-                                                        if (!newFilters.containsKey(k)) {
-                                                          newFilters[k] = _activeFilters[k]!;
-                                                        }
-                                                      }
-                                                      if (kDebugMode) {
-                                                        // ignore: avoid_print
-                                                        print('Merged _activeFilters order: ${newFilters.keys.toList()}');
-                                                      }
-                                                      _activeFilters = newFilters;
-                                                      _filtersVersion++; // ensure child rebuilds with new ordering
-                                                      // update the visible query expression by appending the
-                                                      // filter boolean expression to the base query with
-                                                      // an 'and' so the backend receives combined logic.
-                                                      _baseQueryWithoutFilters ??= _stripFilterSuffix(lastScreenQuery ?? '');
-                                                      final suffix = _filtersToSuffix(_activeFilters);
-                                                      if (suffix.isNotEmpty) {
-                                                        final base = (_baseQueryWithoutFilters ?? '').trim();
-                                                        lastScreenQuery = base.isNotEmpty ? '$base and $suffix' : suffix;
-                                                      } else {
-                                                        lastScreenQuery = (_baseQueryWithoutFilters ?? '');
-                                                      }
-                                                      _queryController.text = lastScreenQuery ?? '';
-                                                    });
-                                                  }
-                                                },
-                                                child: const Text('+ Add Filter'),
-                                              ),
-                                            ],
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
+                              Text(_isChatMode ? 'Chat Assistant' : 'Query Execution',
+                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                              if (_isLoggedIn)
+                                TextButton(
+                                  onPressed: () => setState(() => _isChatMode = !_isChatMode),
+                                  style: TextButton.styleFrom(foregroundColor: AppColors.accent),
+                                  child: Text(_isChatMode ? 'Switch to Query' : 'Switch to Chat'),
+                                ),
                             ],
                           ),
                         ),
                         const Divider(height: 1),
                         Expanded(
-                          child: ValueListenableBuilder<RightPanelMode>(
-                            valueListenable: rightPanelNotifier,
-                            builder: (context, mode, _) {
-                              switch (mode) {
-                                case RightPanelMode.chat:
-                                  return _isLoggedIn
-                                      ? ChatPanel(
-                                          messages: _messages,
-                                          isStreaming: _isStreaming,
-                                          controller: _chatController,
-                                          scrollController: _chatScrollController,
-                                          onSend: (_) => _sendMessage(),
-                                        )
-                                      : _lockedChat();
-                                case RightPanelMode.query:
-                                  return QueryPanel(
-                                    controller: _queryController,
-                                    isLoading: _isLoadingStocks,
-                                    onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
-                                  );
-                                case RightPanelMode.filter:
-                                  return FilterPanel(
-                                    key: ValueKey(_filtersVersion),
-                                    availableRanges: _availableRanges,
-                                    initialFilters: _activeFilters,
-                                    onChanged: (filters) {
-                                      // Only update the filters map in-place here and
-                                      // update the visible query expression so the user
-                                      // can save the filtered state. Do not rebuild the
-                                      // whole panel (avoid changing _filtersVersion).
-                                      setState(() {
-                                        _activeFilters = filters;
-                                        final suffix = _filtersToSuffix(_activeFilters);
-                                        if (_activeFilters.isNotEmpty) {
-                                          _baseQueryWithoutFilters ??= _stripFilterSuffix(lastScreenQuery ?? '');
-                                          final base = (_baseQueryWithoutFilters ?? '').trim();
-                                          lastScreenQuery = base.isNotEmpty ? '$base and $suffix' : suffix;
-                                        } else if (_baseQueryWithoutFilters != null) {
-                                          lastScreenQuery = _baseQueryWithoutFilters;
-                                          _baseQueryWithoutFilters = null;
-                                        }
-                                        _queryController.text = lastScreenQuery ?? '';
-                                      });
-                                    },
-                                    onClear: () {
-                                      setState(() {
-                                        _activeFilters.clear();
-                                        _filtersVersion++; // structural change: rebuild
-                                        if (_baseQueryWithoutFilters != null) {
-                                          lastScreenQuery = _baseQueryWithoutFilters;
-                                          _baseQueryWithoutFilters = null;
-                                          _queryController.text = lastScreenQuery ?? '';
-                                        }
-                                      });
-                                    },
-                                  );
-                              }
-                            },
-                          ),
+                          child: _isChatMode
+                              ? (_isLoggedIn
+                                  ? ChatPanel(
+                                      messages: _messages,
+                                      isStreaming: _isStreaming,
+                                      controller: _chatController,
+                                      scrollController: _chatScrollController,
+                                      onSend: (_) => _sendMessage(),
+                                    )
+                                  : _lockedChat())
+                              : QueryPanel(
+                                  controller: _queryController,
+                                  isLoading: _isLoadingStocks,
+                                  onRun: () => _isLoggedIn ? _sendQuery() : _showLoginPopup(),
+                                ),
                         ),
                       ],
                     ),
@@ -1060,7 +919,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           const SizedBox(height: 32),
           const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
           const SizedBox(height: 16),
-          const Text('Login required to use chat.', style: TextStyle(fontSize: 18, color: Colors.white70)),
+          const Text('Login required to use AI.', style: TextStyle(fontSize: 18, color: Colors.white70)),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: () {
@@ -1070,7 +929,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
               }
             },
-            child: const Text('Login to Chat'),
+            child: const Text('Login to Continue'),
           ),
         ],
       );

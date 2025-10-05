@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../constants/app_theme.dart';
 import '../../../models/chat_message.dart';
 import '../../../widgets/chat_bubble.dart';
@@ -71,13 +72,23 @@ class ChatPanel extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: controller,
-                  enabled: !isStreaming,
-                  decoration: const InputDecoration(hintText: 'Type your message...'),
-                  onSubmitted: (t) {
-                    if (t.trim().isNotEmpty) onSend(t.trim());
+                child: RawKeyboardListener(
+                  focusNode: FocusNode(),
+                  onKey: (event) {
+                    if (event.isKeyPressed(LogicalKeyboardKey.enter) && !event.isShiftPressed && event.runtimeType.toString() == 'RawKeyDownEvent') {
+                      final t = controller.text.trim();
+                      if (t.isNotEmpty && !isStreaming) onSend(t);
+                    }
                   },
+                  child: TextField(
+                    controller: controller,
+                    enabled: !isStreaming,
+                    minLines: 1,
+                    maxLines: 6,
+                    keyboardType: TextInputType.multiline,
+                    textInputAction: TextInputAction.newline,
+                    decoration: const InputDecoration(hintText: 'Type your message...'),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
