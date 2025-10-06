@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 // ...existing code...
@@ -18,6 +19,10 @@ class FilterPanel extends StatefulWidget {
 
   /// Called when user presses Clear (resets all filters)
   final VoidCallback onClear;
+  /// Whether the underlying table data is being refreshed. When true a
+  /// small progress indicator is shown in the panel so the user knows
+  /// their filter change is loading results.
+  final bool isLoading;
 
   const FilterPanel({
     super.key,
@@ -25,6 +30,7 @@ class FilterPanel extends StatefulWidget {
     this.initialFilters = const {},
     required this.onChanged,
     required this.onClear,
+    this.isLoading = false,
   });
 
   @override
@@ -64,8 +70,10 @@ class _FilterPanelState extends State<FilterPanel> {
       final k = entry.key;
       final cur = entry.value;
       final rng = widget.availableRanges[k];
-      final min = (rng != null ? (rng['min'] ?? 0.0) : (cur['min'] ?? 0.0)).toDouble();
-      final max = (rng != null ? (rng['max'] ?? min) : (cur['max'] ?? min)).toDouble();
+      final min = (rng != null ? (rng['min'] ?? 0.0) : 0.0).toDouble();
+      final max = (rng != null ? (rng['max'] ?? min) : min).toDouble();
+      // Use stored filter values if present (do not coerce) so users can
+      // explicitly set bounds outside the currently available range.
       final curMin = (cur['min'] ?? min).toDouble();
       final curMax = (cur['max'] ?? max).toDouble();
       _minControllers.putIfAbsent(k, () => TextEditingController(text: curMin.toStringAsFixed(2)));
@@ -98,8 +106,13 @@ class _FilterPanelState extends State<FilterPanel> {
       // ensure controllers exist for new/remaining keys and update texts
       _ensureControllersForKeys();
       for (var k in _activeFilters.keys) {
-        _minControllers[k]?.text = (_activeFilters[k]!['min'] ?? widget.availableRanges[k]?['min'] ?? 0.0).toDouble().toStringAsFixed(2);
-        _maxControllers[k]?.text = (_activeFilters[k]!['max'] ?? widget.availableRanges[k]?['max'] ?? 0.0).toDouble().toStringAsFixed(2);
+        // Show stored values if present; otherwise show available ranges.
+        final storedMin = _activeFilters[k]!['min'];
+        final storedMax = _activeFilters[k]!['max'];
+        final showMin = (storedMin ?? widget.availableRanges[k]?['min'] ?? 0.0).toDouble();
+        final showMax = (storedMax ?? widget.availableRanges[k]?['max'] ?? showMin).toDouble();
+        _minControllers[k]?.text = showMin.toStringAsFixed(2);
+        _maxControllers[k]?.text = showMax.toStringAsFixed(2);
       }
       // ensure expansion entries exist for any new keys and default them to
       // collapsed (false).
@@ -122,23 +135,7 @@ class _FilterPanelState extends State<FilterPanel> {
     super.dispose();
   }
 
-  double? _coerceToRangeMin(String key, double? v) {
-    final r = widget.availableRanges[key];
-    if (r == null) return v;
-    final min = r['min'] ?? 0.0;
-    final max = r['max'] ?? min;
-    if (v == null) return min;
-    return v.clamp(min, max);
-  }
 
-  double? _coerceToRangeMax(String key, double? v) {
-    final r = widget.availableRanges[key];
-    if (r == null) return v;
-    final min = r['min'] ?? 0.0;
-    final max = r['max'] ?? min;
-    if (v == null) return max;
-    return v.clamp(min, max);
-  }
 
   void _notify() {
     widget.onChanged(Map.fromEntries(_activeFilters.entries.map((e) => MapEntry(e.key, {'min': e.value['min'], 'max': e.value['max']}))));
@@ -170,138 +167,187 @@ class _FilterPanelState extends State<FilterPanel> {
     // Preserve the insertion order coming from the parent `_activeFilters` so
     // that reordering in the Add Filter dialog is reflected here.
     final keys = _activeFilters.keys.where((k) => widget.availableRanges.containsKey(k)).toList();
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Note: title is provided by the parent right-panel. Avoid duplicating it here.
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Note: title is provided by the parent right-panel. Avoid duplicating it here.
 
-          keys.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text('No filters added yet. Use "+ Add Filter" to pick columns.', style: Theme.of(context).textTheme.bodyMedium),
-                  ),
-                )
-              : ExpansionPanelList(
-            expansionCallback: (i, open) => setState(() {
-              final k = keys[i];
-              final prev = _expanded[k] ?? false;
-              _expanded[k] = !prev;
-              if (kDebugMode) {
-                // ignore: avoid_print
-                print('Expansion toggle for $k: $prev -> ${_expanded[k]} (index $i)');
-              }
-            }),
-            children: keys.map((k) {
-              final rng = widget.availableRanges[k]!;
-              final cur = _activeFilters[k]!;
-              final min = rng['min'] ?? 0.0;
-              final max = rng['max'] ?? min;
-              final curMin = (cur['min'] ?? min).toDouble();
-              final curMax = (cur['max'] ?? max).toDouble();
-              return ExpansionPanel(
-                canTapOnHeader: true,
-                headerBuilder: (context, isOpen) => ListTile(
-                  title: Text(_labelFor(k), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _removeFilter(k),
-                  ),
-                ),
-                body: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    children: [
-                      RangeSlider(
-                        values: RangeValues(curMin, curMax),
-                        min: min,
-                        max: max,
-                        labels: RangeLabels(curMin.toStringAsFixed(2), curMax.toStringAsFixed(2)),
-                        onChanged: (rv) {
-                          _activeFilters[k]!['min'] = rv.start;
-                          _activeFilters[k]!['max'] = rv.end;
-                          // update controllers so textfields reflect slider
-                          _minControllers[k]?.text = rv.start.toStringAsFixed(2);
-                          _maxControllers[k]?.text = rv.end.toStringAsFixed(2);
-                          if (kDebugMode) {
-                            // ignore: avoid_print
-                            print('RangeSlider.onChanged for $k -> ${rv.start}, ${rv.end}; expanded=${_expanded[k]}');
-                          }
-                          _notify();
-                          setState(() {});
-                        },
+              // show a subtle progress indicator when parent is loading the
+              // results for the current filters so the user has feedback.
+              if (widget.isLoading) const LinearProgressIndicator(minHeight: 3),
+              if (widget.isLoading) const SizedBox(height: 8),
+
+              keys.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Text('No filters added yet. Use "+ Add Filter" to pick columns.', style: Theme.of(context).textTheme.bodyMedium),
                       ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _minControllers[k],
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(hintText: 'Min'),
-                              onSubmitted: (s) {
-                                final v = double.tryParse(s);
-                                _activeFilters[k]!['min'] = _coerceToRangeMin(k, v);
-                                // normalize text to clamped value
-                                final newMin = (_activeFilters[k]!['min'] ?? min).toDouble();
-                                _minControllers[k]?.text = newMin.toStringAsFixed(2);
-                                _notify();
-                                setState(() {});
-                              },
+                    )
+                  : ExpansionPanelList(
+                      expansionCallback: (i, open) => setState(() {
+                        final k = keys[i];
+                        final prev = _expanded[k] ?? false;
+                        _expanded[k] = !prev;
+                        if (kDebugMode) {
+                          // ignore: avoid_print
+                          print('Expansion toggle for $k: $prev -> ${_expanded[k]} (index $i)');
+                        }
+                      }),
+                      children: keys.map((k) {
+                        final rng = widget.availableRanges[k]!;
+                        final cur = _activeFilters[k]!;
+                        final min = rng['min'] ?? 0.0;
+                        final max = rng['max'] ?? min;
+                        // Use stored values (if present) without coercing to the
+                        // currently available range. This preserves user-entered
+                        // extremes (e.g. 27.22) even when availableRanges change after
+                        // a page fetch. The slider domain will expand to include the
+                        // stored values so RangeSlider assertions remain valid.
+                        final storedMin = cur['min'];
+                        final storedMax = cur['max'];
+                        final curMin = (storedMin ?? min).toDouble();
+                        final curMax = (storedMax ?? max).toDouble();
+                        // Allow the slider domain to include the user's current values
+                        // so switching pages does not force the user's chosen min/max
+                        // to be clamped away.
+                        final sliderMin = math.min(min, curMin);
+                        final sliderMax = math.max(max, curMax);
+                        return ExpansionPanel(
+                          canTapOnHeader: true,
+                          headerBuilder: (context, isOpen) => ListTile(
+                            title: Text(_labelFor(k), style: const TextStyle(fontWeight: FontWeight.w600)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _removeFilter(k),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: _maxControllers[k],
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(hintText: 'Max'),
-                              onSubmitted: (s) {
-                                final v = double.tryParse(s);
-                                _activeFilters[k]!['max'] = _coerceToRangeMax(k, v);
-                                final newMax = (_activeFilters[k]!['max'] ?? max).toDouble();
-                                _maxControllers[k]?.text = newMax.toStringAsFixed(2);
-                                _notify();
-                                setState(() {});
-                              },
+                          body: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: Column(
+                              children: [
+                                RangeSlider(
+                                  values: RangeValues(curMin, curMax),
+                                  min: sliderMin,
+                                  max: sliderMax,
+                                  labels: RangeLabels(curMin.toStringAsFixed(2), curMax.toStringAsFixed(2)),
+                                  onChanged: (rv) {
+                                    _activeFilters[k]!['min'] = rv.start;
+                                    _activeFilters[k]!['max'] = rv.end;
+                                    // update controllers so textfields reflect slider
+                                    _minControllers[k]?.text = rv.start.toStringAsFixed(2);
+                                    _maxControllers[k]?.text = rv.end.toStringAsFixed(2);
+                                    if (kDebugMode) {
+                                      // ignore: avoid_print
+                                      print('RangeSlider.onChanged for $k -> ${rv.start}, ${rv.end}; expanded=${_expanded[k]}');
+                                    }
+                                    _notify();
+                                    setState(() {});
+                                  },
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _minControllers[k],
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(hintText: 'Min'),
+                                        onSubmitted: (s) {
+                                          final v = double.tryParse(s);
+                                          // Accept user-entered value even if it's outside the
+                                          // current availableRanges. The slider domain will
+                                          // include it so the user can navigate back.
+                                          _activeFilters[k]!['min'] = v;
+                                          final newMin = (_activeFilters[k]!['min'] ?? min).toDouble();
+                                          _minControllers[k]?.text = newMin.toStringAsFixed(2);
+                                          _notify();
+                                          setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _maxControllers[k],
+                                        keyboardType: TextInputType.number,
+                                        decoration: const InputDecoration(hintText: 'Max'),
+                                        onSubmitted: (s) {
+                                          final v = double.tryParse(s);
+                                          _activeFilters[k]!['max'] = v;
+                                          final newMax = (_activeFilters[k]!['max'] ?? max).toDouble();
+                                          _maxControllers[k]?.text = newMax.toStringAsFixed(2);
+                                          _notify();
+                                          setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        // Parse the text fields and commit the values, then
+                                        // notify parent so Apply works even if the user
+                                        // didn't press Enter in the field. Do NOT coerce the
+                                        // parsed values to the current availableRanges here;
+                                        // we want to preserve user-entered extremes and widen
+                                        // the slider domain instead.
+                                        final minText = _minControllers[k]?.text ?? '';
+                                        final maxText = _maxControllers[k]?.text ?? '';
+                                        final parsedMin = double.tryParse(minText);
+                                        final parsedMax = double.tryParse(maxText);
+                                        _activeFilters[k]!['min'] = parsedMin;
+                                        _activeFilters[k]!['max'] = parsedMax;
+                                        _minControllers[k]?.text = (_activeFilters[k]!['min'] ?? sliderMin).toDouble().toStringAsFixed(2);
+                                        _maxControllers[k]?.text = (_activeFilters[k]!['max'] ?? sliderMax).toDouble().toStringAsFixed(2);
+                                        _notify();
+                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Filter applied')));
+                                        setState(() {});
+                                      },
+                                      child: const Text('Apply'),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    TextButton(
+                                      onPressed: () {
+                                        _activeFilters[k]!['min'] = min;
+                                        _activeFilters[k]!['max'] = max;
+                                        _notify();
+                                        setState(() {});
+                                      },
+                                      child: const Text('Reset'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          ElevatedButton(
-                            onPressed: () {
-                              // commit current values (already applied via onChanged)
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Filter applied')));
-                            },
-                            child: const Text('Apply'),
-                          ),
-                          const SizedBox(width: 12),
-                          TextButton(
-                            onPressed: () {
-                              _activeFilters[k]!['min'] = min;
-                              _activeFilters[k]!['max'] = max;
-                              _notify();
-                              setState(() {});
-                            },
-                            child: const Text('Reset'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                isExpanded: _expanded[k] ?? false,
-              );
-            }).toList(),
+                          isExpanded: _expanded[k] ?? false,
+                        );
+                      }).toList(),
+                    ),
+
+              const SizedBox(height: 12),
+            ],
           ),
+        ),
 
-          const SizedBox(height: 12),
-        ],
-      ),
+        if (widget.isLoading)
+          // overlay a translucent scrim with a centered spinner so the user
+          // clearly sees that results are being refreshed for their filters.
+          Positioned.fill(
+            child: Container(
+              color: Colors.black54,
+              alignment: Alignment.center,
+              child: const SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 4.0)),
+            ),
+          ),
+      ],
     );
   }
 }

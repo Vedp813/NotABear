@@ -21,6 +21,9 @@ class AddFilterDialog extends StatelessWidget {
       allColumns: allColumns,
       selectedColumns: currentSelected,
       title: title,
+      // When used for adding filters we should not save the chosen columns
+      // as the user's preferred columns - they are temporary selections.
+      saveOnApply: false,
       // When the user hits Apply inside the EditColumnsDialog, pop the
       // dialog with the selected list. This keeps the AddFilterDialog
       // behavior distinct from other uses of EditColumnsDialog.

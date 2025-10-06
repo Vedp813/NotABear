@@ -3,6 +3,7 @@ import '../../constants/app_theme.dart';
 import '../../widgets/stock_table_card.dart';
 import '../../widgets/chat_bubble.dart';
 import '../../widgets/message_input.dart';
+import 'widgets/filter_panel.dart';
 import '../../models/chat_message.dart';
 import '../SignIn/google_signin_screen.dart';
 
@@ -24,6 +25,15 @@ class HomeScreenMobile extends StatefulWidget {
   final Function(int) onPageChange;
   final Function() onEditColumns;
   final Function() onSaveTable;
+  // Filters support
+  final Map<String, Map<String, double>> availableRanges;
+  final Map<String, Map<String, double?>> activeFilters;
+  final int filtersVersion;
+  final void Function(Map<String, Map<String, double?>>)? onFiltersChanged;
+  final VoidCallback? onFiltersClear;
+  final VoidCallback? onAddFilter;
+  final VoidCallback? onResetAll;
+  final VoidCallback? onRequireLogin;
   final Function(String)? onSort;
   final String? sortColumn;
   final bool sortAscending;
@@ -58,6 +68,14 @@ class HomeScreenMobile extends StatefulWidget {
     required this.isStreaming,
     required this.onSendMessage,
     this.lastScreenQuery,
+    this.availableRanges = const {},
+    this.activeFilters = const {},
+    this.filtersVersion = 0,
+    this.onFiltersChanged,
+    this.onFiltersClear,
+    this.onAddFilter,
+    this.onRequireLogin,
+    this.onResetAll,
   }) : super(key: key);
 
   @override
@@ -90,7 +108,13 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
         Text(text, style: const TextStyle(fontSize: 18, color: Colors.white70)),
         const SizedBox(height: 16),
         ElevatedButton(
-          onPressed: _navigateToLogin,
+          onPressed: () {
+            if (widget.onRequireLogin != null) {
+              widget.onRequireLogin!();
+            } else {
+              _navigateToLogin();
+            }
+          },
           child: const Text('Login'),
         ),
       ],
@@ -100,7 +124,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+  _tabController = TabController(length: 4, vsync: this);
     _chatController = TextEditingController();
     _queryController = TextEditingController();
     if (widget.lastScreenQuery != null && widget.lastScreenQuery!.isNotEmpty) {
@@ -228,17 +252,18 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
             )
           : null,
       body: TabBarView(
-        controller: _tabController,
-        physics: NeverScrollableScrollPhysics(),
-        children: [
-          _buildStocksTab(),
-          widget.isLoggedIn
-              ? _buildChatTab()
-              : _lockedWidget(text: 'Login required to use chat.'),
-          widget.isLoggedIn
-              ? _buildQueryTab()
-              : _lockedWidget(text: 'Login required to use query.'),
-        ],
+    controller: _tabController,
+    physics: NeverScrollableScrollPhysics(),
+    children: [
+      _buildStocksTab(),
+      widget.isLoggedIn
+        ? _buildChatTab()
+        : _lockedWidget(text: 'Login required to use chat.'),
+      widget.isLoggedIn
+        ? _buildQueryTab()
+        : _lockedWidget(text: 'Login required to use query.'),
+      widget.isLoggedIn ? _buildFiltersTab() : _lockedWidget(text: 'Login required to use filters.'),
+    ],
       ),
       bottomNavigationBar: Container(
         color: AppColors.cardBackground,
@@ -248,6 +273,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
             Tab(text: 'Stocks', icon: Icon(Icons.table_chart)),
             Tab(text: 'Chat', icon: Icon(Icons.chat)),
             Tab(text: 'Query', icon: Icon(Icons.search)),
+            Tab(text: 'Filters', icon: Icon(Icons.filter_alt_outlined)),
           ],
           labelColor: AppColors.accent,
           unselectedLabelColor: Colors.white70,
@@ -669,6 +695,54 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildFiltersTab() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Filters', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: widget.onResetAll,
+                      child: const Text('Reset all', style: TextStyle(color: Colors.white70)),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: widget.onAddFilter,
+                      child: const Text('+ Add Filter'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: FilterPanel(
+                key: ValueKey(widget.filtersVersion),
+                availableRanges: widget.availableRanges,
+                initialFilters: widget.activeFilters,
+                isLoading: widget.isLoadingStocks,
+                onChanged: (f) => widget.onFiltersChanged?.call(f),
+                onClear: widget.onFiltersClear ?? () {},
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

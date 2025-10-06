@@ -3,11 +3,11 @@ const MANIFEST = 'flutter-app-manifest';
 const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
-const RESOURCES = {"flutter_bootstrap.js": "d17a98744fa137fbc3d14c1dec927f2e",
+const RESOURCES = {"flutter_bootstrap.js": "166f79f8282da553f64f756949ec5b36",
 "version.json": "a026d6ebc52a77323afb7f80b594ef25",
 "index.html": "b31af400b9522e378bb8c4725a3f99b2",
 "/": "b31af400b9522e378bb8c4725a3f99b2",
-"main.dart.js": "9aee9b05aa82c67eeef2febed1767c66",
+"main.dart.js": "d4971622c0e2f1dad6e828dba50acda5",
 "flutter.js": "888483df48293866f9f41d3d9274a779",
 "favicon.png": "5dcef449791fa27946b3d35ad8803796",
 "icons/Icon-192.png": "ac9a721a12bbc803b44f645561ecb1e1",
@@ -24,7 +24,7 @@ const RESOURCES = {"flutter_bootstrap.js": "d17a98744fa137fbc3d14c1dec927f2e",
 "assets/packages/fluttertoast/assets/toastify.css": "a85675050054f179444bc5ad70ffc635",
 "assets/shaders/ink_sparkle.frag": "ecc85a2e95f5e9f53123dcaf8cb9b6ce",
 "assets/AssetManifest.bin": "2c2f6f3fcb6057794fe16ecb9a46854a",
-"assets/fonts/MaterialIcons-Regular.otf": "c3d92469c1a97387fda77e6da5843408",
+"assets/fonts/MaterialIcons-Regular.otf": "c52615c4675d4cbbb68d84e3ef5c1c33",
 "assets/assets/Telegram.svg": "ba2e0e2ba3a37a7b90e277540ebbecd3",
 "assets/assets/email.svg": "4ba207b36b8c7e3dbcb4c8d9c352b158",
 "assets/assets/facebook.svg": "f4c2b29bd9993ed857675ad8c4d2d333",

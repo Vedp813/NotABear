@@ -71,6 +71,10 @@ class EditColumnsDialog extends StatefulWidget {
   final List<String> allColumns;
   final List<String> selectedColumns;
   final void Function(List<String> newSelected) onApply;
+  /// When true, the dialog will save the selected columns as preferred
+  /// columns on Apply by calling the backend. Set to false when the dialog
+  /// is used for temporary selections (for example the Add Filter dialog).
+  final bool saveOnApply;
   final String? title;
 
   const EditColumnsDialog({
@@ -78,6 +82,7 @@ class EditColumnsDialog extends StatefulWidget {
     required this.allColumns,
     required this.selectedColumns,
     required this.onApply,
+    this.saveOnApply = true,
     this.title,
   });
 
@@ -297,7 +302,10 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         ),
         ElevatedButton(
           onPressed: () async {
-            await savePreferredColumns(List<String>.from(selected));
+            // Only persist preferred columns when explicitly requested.
+            if (widget.saveOnApply) {
+              await savePreferredColumns(List<String>.from(selected));
+            }
             widget.onApply(List<String>.from(selected));
           },
           child: const Text('Apply'),
