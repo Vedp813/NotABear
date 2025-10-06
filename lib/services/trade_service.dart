@@ -40,7 +40,7 @@ class TradeService {
       return null;
     }
   }
-  static const _host = 'tradeideaservice-production.up.railway.app';
+  static const _host = 'tradeideaservice-testing.up.railway.app';
   static const _base = '/api/v1/trade';
 
   /// GET /get-trades?active=...&page=...&limit=...
