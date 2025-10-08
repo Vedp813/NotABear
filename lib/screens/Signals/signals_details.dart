@@ -206,7 +206,7 @@ class _SignalsDetailsScreenState extends State<SignalsDetailsScreen> {
                 _kvEnhanced('Stop loss', '${widget.trade["stop_loss"] ?? "-"}', Icons.warning_amber_rounded, valueColor: Colors.redAccent),
                 const Divider(color: Color(0xFF3A3A3A), height: 32),
                 _kvWithBadge('Risk', '${widget.trade["risk"] ?? "-"}', Icons.shield, _getRiskColor(widget.trade["risk"] ?? "")),
-                _kvEnhanced('Conviction', '${widget.trade["conviction_level"] ?? "-"}', Icons.star, valueColor: Colors.amberAccent),
+                _kvEnhanced('Conviction (AI backed)', '${widget.trade["conviction_level"] ?? "-"}', Icons.star, valueColor: Colors.amberAccent),
                 _kvEnhanced('Timeframe', '${widget.trade["timeframe"] ?? "-"}', Icons.access_time),
                 _kvEnhanced('Date', '${widget.trade["date"] ?? "-"}', Icons.calendar_today),
                 if (widget.trade['profit_made'] != null) ...[
