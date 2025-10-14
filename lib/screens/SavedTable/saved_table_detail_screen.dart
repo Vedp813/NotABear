@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../Home/home_screen.dart';
 import '../SignIn/google_signin_screen.dart';
-import '../../main.dart' show RootRouterDelegate, AppRoutePath;
+import '../../main.dart' show RootRouterDelegate;
 import '../../widgets/share_dialog.dart';
 
 
@@ -23,7 +23,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   void _showShareDialog() {
     final slug = widget.slug;
     final origin = Uri.base.origin;
-    final url = '$origin/#/screens/$slug';
+    final url = '$origin/screens/$slug';
     showDialog(
       context: context,
       builder: (context) => ShareDialog(
@@ -180,10 +180,11 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
 void _goHome() {
   final delegate = Router.of(context).routerDelegate;
   if (delegate is RootRouterDelegate) {
-   delegate.setNewRoutePath(AppRoutePath.home());
-      delegate.notifyListeners();
+    // Use the clear-stack variant to avoid leftover pushed pages which
+    // cause the UI to require two clicks to navigate back and forth.
+    delegate.goToScreensAndClearStack();
   } else {
-    Navigator.of(context).pushNamedAndRemoveUntil('/', (r) => false);
+    Navigator.of(context).pushNamedAndRemoveUntil('/screens', (r) => false);
   }
 }
 

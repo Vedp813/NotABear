@@ -11,6 +11,7 @@ import '../../provider/auth_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/screener_service.dart';
 import '../SignIn/google_signin_screen.dart';
+import '../../main.dart' show RootRouterDelegate;
 import '../../widgets/main_layout.dart';
 import '../../widgets/edit_columns_dialog.dart';
 import '../../widgets/share_dialog.dart';
@@ -199,6 +200,22 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   // ---------- small helpers ----------
   void _genThread() => threadId = UniqueKey().toString();
+  
+  // Router-aware navigation to the login screen. If the custom router is
+  // present we call its goLogin() helper so the browser URL becomes '/'.
+  // Otherwise we fall back to Navigator pushes.
+  void _navigateToLogin({bool replace = false}) {
+    final rd = Router.of(context).routerDelegate;
+    if (rd is RootRouterDelegate) {
+      rd.goLogin();
+    } else {
+      if (replace) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+      }
+    }
+  }
   bool get _isLoggedIn => (context.read<AuthProviderSignIn>().idToken ?? '').isNotEmpty;
 
   void _showLoginPopup() {
@@ -215,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               if (widget.onRequireLogin != null) {
                 widget.onRequireLogin!();
               } else {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+                _navigateToLogin();
               }
             },
             child: const Text('Go to Login'),
@@ -648,7 +665,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       await auth.signOut();
       _genThread();
       if (!mounted) return {};
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+      final rd = Router.of(context).routerDelegate;
+      if (rd is RootRouterDelegate) {
+        rd.goLogin();
+      } else {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+      }
       return {};
     }
 
@@ -1155,10 +1177,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                                         newFilters[k] = _activeFilters[k]!;
                                                                       }
                                                                     }
-                                                                    if (kDebugMode) {
-                                                                      // ignore: avoid_print
-                                                                      print('Merged _activeFilters order: ${newFilters.keys.toList()}');
-                                                                    }
                                                                     _activeFilters = newFilters;
                                                                     _filtersVersion++; // ensure child rebuilds with new ordering
                                                                     // update the visible query expression by appending the
@@ -1320,7 +1338,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               if (widget.onRequireLogin != null) {
                 widget.onRequireLogin!();
               } else {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+                _navigateToLogin();
               }
             },
             child: const Text('Login to Continue'),
@@ -1348,7 +1366,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                     if (widget.onRequireLogin != null) {
                       widget.onRequireLogin!();
                     } else {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+                      _navigateToLogin();
                     }
                   },
                   child: const Text('Login to Continue'),
@@ -1379,7 +1397,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                     if (widget.onRequireLogin != null) {
                       widget.onRequireLogin!();
                     } else {
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+                      _navigateToLogin();
                     }
                   },
                   child: const Text('Login to Continue'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_theme.dart';
 import '../../services/trade_service.dart';
 import 'signals_details.dart';
+// No longer need the RootRouterDelegate here; signals use Navigator push to open details.
 import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -435,6 +436,7 @@ class _SignalsScreenState extends State<SignalsScreen>
               isPremiumExpired: isPremiumExpired,
               onPremiumRequired: isPremiumExpired ? () => _showRechargeDialog(context) : null,
               onTap: () {
+                // Always navigate with Navigator to the details screen (no per-signal route IDs).
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => SignalsDetailsScreen(trade: t),

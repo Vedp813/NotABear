@@ -6,6 +6,7 @@ import '../../widgets/message_input.dart';
 import 'widgets/filter_panel.dart';
 import '../../models/chat_message.dart';
 import '../SignIn/google_signin_screen.dart';
+import '../../main.dart' show RootRouterDelegate;
 
 class HomeScreenMobile extends StatefulWidget {
   final bool isLoggedIn;
@@ -96,7 +97,12 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   late TextEditingController _queryController;
 
   void _navigateToLogin() {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+    final rd = Router.of(context).routerDelegate;
+    if (rd is RootRouterDelegate) {
+      rd.goLogin();
+    } else {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
+    }
   }
 
   Widget _lockedWidget({required String text}) => Center(

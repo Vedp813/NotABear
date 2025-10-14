@@ -24,7 +24,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
     final slug = (table['slug'] ?? table['title'] ?? '').toString();
     if (slug.isEmpty) return;
     final origin = Uri.base.origin;
-    final url = '$origin/#/screens/$slug';
+    final url = '$origin/screens/$slug';
     showDialog(
       context: context,
       builder: (context) => ShareDialog(shareUrl: url),
@@ -152,10 +152,16 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
   if (slug.isEmpty) return;
 
   final delegate = Router.of(context).routerDelegate;
+  Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => SavedTableDetailScreen(slug: slug)),
+  );
+
   if (delegate is RootRouterDelegate) {
-    delegate.goToSaved(slug);     // <-- instant navigation
-  } else {
-    Navigator.of(context).pushNamed('/screens/$slug');
+    try {
+      delegate.goToSaved(slug);
+    } catch (_) {
+      // ignore delegate issues; view is already pushed
+    }
   }
 }
 
@@ -193,6 +199,12 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
         final decoded = jsonDecode(data);
         final List<dynamic> jsonList = decoded['data'] ?? [];
         savedTables = List<Map<String, dynamic>>.from(jsonList);
+        // Sort saved tables by title for deterministic ordering
+        savedTables.sort((a, b) {
+          final sa = (a['title'] ?? '').toString().toLowerCase();
+          final sb = (b['title'] ?? '').toString().toLowerCase();
+          return sa.compareTo(sb);
+        });
       } else {
         print('Failed to fetch tables: ${res.statusCode} ${res.body}');
       }

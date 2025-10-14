@@ -6,6 +6,7 @@ import '../constants/app_theme.dart';
 import '../screens/order_history_screen.dart';
 import '../screens/legal_support_screen.dart';
 import '../services/profile_image_cache.dart';
+import '../main.dart';
 
 class ProfileMenu extends StatefulWidget {
   final VoidCallback onLogout;
@@ -217,21 +218,32 @@ class _ProfileMenuState extends State<ProfileMenu> {
           ],
           onSelected: (value) {
             if (value == 0) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const OrderHistoryScreen(),
-                ),
-              );
+              // Prefer router-based navigation so the top nav remains visible
+              final rd = Router.of(context).routerDelegate;
+              if (rd is RootRouterDelegate) {
+                rd.goOrderHistory();
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const OrderHistoryScreen(),
+                  ),
+                );
+              }
             } else if (value == 1) {
               widget.onLogout();
             } else if (value == 2) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const LegalSupportScreen(),
-                ),
-              );
+              final rd = Router.of(context).routerDelegate;
+              if (rd is RootRouterDelegate) {
+                rd.goLegalSupport();
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const LegalSupportScreen(),
+                  ),
+                );
+              }
             }
           },
           child: Row(
