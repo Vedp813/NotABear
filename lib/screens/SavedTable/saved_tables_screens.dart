@@ -9,7 +9,6 @@ import '../../services/screener_service.dart';
 import '../../config.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'saved_table_detail_screen.dart';
 import '../../main.dart';
 
 class SavedTablesScreen extends StatefulWidget {
@@ -20,6 +19,14 @@ class SavedTablesScreen extends StatefulWidget {
 }
 
 class _SavedTablesScreenState extends State<SavedTablesScreen> {
+  List<Map<String, dynamic>> popularScreens = [];
+  bool isPopularLoading = true;
+  
+  // Search functionality
+  final TextEditingController _searchController = TextEditingController();
+  bool isSearching = false;
+  List<Map<String, dynamic>> searchResults = [];
+  bool isSearchLoading = false;
   void _showShareDialog(Map<String, dynamic> table) {
     final slug = (table['slug'] ?? table['title'] ?? '').toString();
     if (slug.isEmpty) return;
@@ -175,6 +182,96 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
   void initState() {
     super.initState();
     fetchSavedTables();
+    fetchPopularScreens();
+    
+    // Add listener for search field
+    _searchController.addListener(_onSearchChanged);
+  }
+  
+  @override
+  void dispose() {
+    _searchController.removeListener(_onSearchChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+  
+  // Debounce search to avoid too many API calls
+  Future<void> _onSearchChanged() async {
+    final query = _searchController.text.trim();
+    if (query.length >= 2) {
+      // Only search if at least 2 characters are entered
+      searchScreens(query);
+    } else if (query.isEmpty) {
+      setState(() {
+        isSearching = false;
+        searchResults = [];
+      });
+    }
+  }
+  
+  // Search API call
+  Future<void> searchScreens(String title) async {
+    setState(() {
+      isSearching = true;
+      isSearchLoading = true;
+    });
+    
+    try {
+      final url = Uri.parse('https://screener-backend-production-c7e2.up.railway.app/api/v1/screen/search?title=$title');
+      final res = await http.get(url);
+      
+      if (!mounted) return;
+      
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final List<dynamic> jsonList = decoded['data'] ?? [];
+        setState(() {
+          searchResults = List<Map<String, dynamic>>.from(jsonList);
+          isSearchLoading = false;
+        });
+      } else {
+        print('Failed to search screens: ${res.statusCode} ${res.body}');
+        setState(() {
+          searchResults = [];
+          isSearchLoading = false;
+        });
+      }
+    } catch (e) {
+      print('Error searching screens: $e');
+      if (mounted) {
+        setState(() {
+          searchResults = [];
+          isSearchLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> fetchPopularScreens() async {
+    setState(() => isPopularLoading = true);
+    try {
+      final url = Uri.parse('https://screener-backend-production-c7e2.up.railway.app/api/v1/screen/get-all-theme-based-screens');
+      // API expects JSON body
+      final res = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'page': 1, 'limit': 20}),
+      );
+      if (!mounted) return;
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        final List<dynamic> jsonList = decoded['data'] ?? [];
+        popularScreens = List<Map<String, dynamic>>.from(jsonList);
+      } else {
+        print('Failed to fetch popular screens: ${res.statusCode} ${res.body}');
+        popularScreens = [];
+      }
+    } catch (e) {
+      print('Error fetching popular screens: $e');
+      popularScreens = [];
+    }
+    if (!mounted) return;
+    setState(() => isPopularLoading = false);
   }
 
   Future<void> fetchSavedTables() async {
@@ -249,126 +346,267 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Widget buildCard(Map<String, dynamic> table, {int? savedIndex, bool isPopular = false}) {
+      final title = table['title'] ?? '';
+      final desc = table['description'] ?? '';
+      return Container(
+        width: 300,
+        margin: const EdgeInsets.only(right: AppSpacing.md),
+        child: Card(
+          elevation: 0,
+          color: AppColors.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppBorderRadius.lg),
+            side: const BorderSide(
+              color: AppColors.borderColor,
+              width: 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Card content - takes most of the space
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title, 
+                        style: AppTextStyles.heading2.copyWith(fontSize: 18), 
+                        maxLines: 1, 
+                        overflow: TextOverflow.ellipsis
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: Text(
+                          desc, 
+                          style: AppTextStyles.bodyMedium.copyWith(fontSize: 13), 
+                          maxLines: 3, 
+                          overflow: TextOverflow.ellipsis
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              
+              // Button row - fixed height at the bottom
+              Container(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    IconButton(
+                      constraints: const BoxConstraints(minWidth: 36, maxWidth: 36),
+                      iconSize: 20,
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.share, color: Colors.white70),
+                      tooltip: 'Share',
+                      onPressed: () => _showShareDialog(table),
+                    ),
+                    const SizedBox(width: 4),
+                    ElevatedButton.icon(
+                      onPressed: () => openTableDetail(table),
+                      icon: const Icon(Icons.table_chart, size: 16),
+                      label: const Text('Open', style: TextStyle(fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.darkBackground,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: const Size(70, 32),
+                      ),
+                    ),
+                    if (!isPopular) ...[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        constraints: const BoxConstraints(minWidth: 36, maxWidth: 36),
+                        iconSize: 20,
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.edit, color: Colors.white70),
+                        tooltip: 'Edit',
+                        onPressed: savedIndex != null ? () => editTableDialog(savedIndex) : null,
+                      ),
+                    ]
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : savedTables.isEmpty
-          ? Center(
-              child: Text(
-                "No saved tables yet.",
-                style: AppTextStyles.bodyLarge,
+      body: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+            // Search bar
+            Container(
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(AppBorderRadius.md),
+                border: Border.all(color: AppColors.borderColor),
               ),
-            )
-          : ListView.builder(
-              itemCount: savedTables.length,
-              itemBuilder: (context, index) {
-                final table = savedTables[index];
-                return Dismissible(
-                  key: ValueKey(table['title'] ?? index),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    color: Colors.red,
-                    child: const Icon(
-                      Icons.delete,
-                      color: Colors.white,
-                      size: 32,
-                    ),
-                  ),
-                  confirmDismiss: (_) async {
-                    await deleteTable(index);
-                    return false; // Don't auto-dismiss, we handle removal
-                  },
-                  child: Card(
-                    margin: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    elevation: 0,
-                    color: AppColors.cardBackground,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppBorderRadius.lg),
-                      side: const BorderSide(
-                        color: AppColors.borderColor,
-                        width: 1,
+              child: TextField(
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search for screens...',
+                  hintStyle: const TextStyle(color: Colors.white54),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white54),
+                  suffixIcon: _searchController.text.isNotEmpty 
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, color: Colors.white54),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            isSearching = false;
+                            searchResults = [];
+                          });
+                        },
+                      ) 
+                    : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                ),
+              ),
+            ),
+            
+            // Search results
+            if (isSearching) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text('Search Results', style: AppTextStyles.heading2),
+              const SizedBox(height: AppSpacing.sm),
+              isSearchLoading
+                ? const SizedBox(
+                    height: 100, 
+                    child: Center(child: CircularProgressIndicator())
+                  )
+                : searchResults.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Center(
+                        child: Text(
+                          'No matching screens found',
+                          style: TextStyle(color: Colors.white70)
+                        ),
                       ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            table['title'] ?? '',
-                                            style: AppTextStyles.heading2,
-                                          ),
-                                          const SizedBox(height: AppSpacing.sm),
-                                          Text(
-                                            table['description'] ?? '',
-                                            style: AppTextStyles.bodyMedium,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.edit,
-                                            color: Colors.white70,
-                                          ),
-                                          tooltip: 'Edit',
-                                          onPressed: () => editTableDialog(index),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.share,
-                                            color: Colors.white70,
-                                          ),
-                                          tooltip: 'Share',
-                                          onPressed: () => _showShareDialog(table),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        ElevatedButton.icon(
-                                          onPressed: () => openTableDetail(table),
-                                          icon: const Icon(Icons.table_chart),
-                                          label: const Text('Open Table'),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: AppColors.accent,
-                                            foregroundColor: AppColors.darkBackground,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ],
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: searchResults.length,
+                      itemBuilder: (context, idx) {
+                        final result = searchResults[idx];
+                        return ListTile(
+                          title: Text(
+                            result['title'] ?? 'Unnamed Screen',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                        ],
-                      ),
+                          subtitle: Text(
+                            result['description'] ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          trailing: ElevatedButton(
+                            onPressed: () => openTableDetail(result),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: AppColors.darkBackground,
+                            ),
+                            child: const Text('Open'),
+                          ),
+                          onTap: () => openTableDetail(result),
+                        );
+                      },
                     ),
-                  ),
-                );
-              },
+              const Divider(color: AppColors.borderColor),
+            ],
+                
+            // Popular screens (collapsible)
+            ExpansionTile(
+              initiallyExpanded: !isSearching,
+              title: Text('Popular Screens', style: AppTextStyles.heading1),
+              childrenPadding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+              children: [
+                // Use a Wrap so items naturally flow to new rows and the ExpansionTile grows to fit content
+                isPopularLoading
+                    ? const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()))
+                    : popularScreens.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                            child: Center(child: Text('No popular screens', style: AppTextStyles.bodyLarge)),
+                          )
+                        : SizedBox(
+                            height: 220, // Optimal height for the card content
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: popularScreens.length,
+                              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                              itemBuilder: (context, idx) {
+                                final table = popularScreens[idx];
+                                return buildCard(table, isPopular: true);
+                              },
+                            ),
+                          ),
+              ],
             ),
+            const SizedBox(height: AppSpacing.lg),
+
+            // My Saved screens header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('My Saved Screens', style: AppTextStyles.heading1),
+                TextButton(
+                  onPressed: fetchSavedTables,
+                  child: const Text('Refresh'),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Saved screens grid (now shrink-wrapped so the whole page scrolls)
+            isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : savedTables.isEmpty
+                    ? Center(child: Text('You have no saved screens', style: AppTextStyles.bodyLarge))
+                    : LayoutBuilder(builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        final crossCount = (width / 320).floor().clamp(1, 6);
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossCount,
+                            mainAxisSpacing: AppSpacing.md,
+                            crossAxisSpacing: AppSpacing.md,
+                            childAspectRatio: 300 / 170,
+                          ),
+                          itemCount: savedTables.length,
+                          itemBuilder: (context, idx) {
+                            final table = savedTables[idx];
+                            return buildCard(table, savedIndex: idx);
+                          },
+                        );
+                      }),
+          ],
+          ),
+        ),
+      ),
     );
   }
 }
