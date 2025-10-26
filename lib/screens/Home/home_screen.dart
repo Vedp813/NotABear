@@ -107,6 +107,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   String? lastScreenQuery;
   // Deprecated: base query caching is no longer needed after decoupling filters.
 
+  // Independent bases and persistence keys
+  static const String _kBaseQueryDefault = 'market_capitalization > 0';
+  static const String _kPrefChatLastPrompt = 'chat_last_prompt';
+  static const String _kPrefQueryLastQuery = 'query_last_query';
+  static const String _kPrefFiltersLastState = 'filters_last_state';
+  String _filterBaseQuery = _kBaseQueryDefault;
+
   // active filters: column -> { 'min': double?, 'max': double? }
   Map<String, Map<String, double?>> _activeFilters = {};
   int _filtersVersion = 0;
@@ -161,9 +168,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     super.initState();
     _genThread();
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
-    // Clear filters whenever user leaves the Filter panel; also hides chips
-    // and re-fetches results without filters to fully decouple panels.
-    rightPanelNotifier.addListener(_onRightPanelChanged);
+    // Panels are independent; do not auto-clear filters when switching panels.
   }
 
   @override
@@ -178,26 +183,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     _chatController.dispose();
     _chatScrollController.dispose();
     _filterDebounceTimer?.cancel();
-    rightPanelNotifier.removeListener(_onRightPanelChanged);
     // unsubscribe route observer
     rpc.routeObserver.unsubscribe(this);
     super.dispose();
   }
 
-  void _onRightPanelChanged() {
-    final mode = rightPanelNotifier.value;
-    if (mode != RightPanelMode.filter && _activeFilters.isNotEmpty) {
-      setState(() {
-        _activeFilters.clear();
-        _filtersVersion++;
-      });
-      // Refresh with base query only
-      final q = _effectiveQueryForFetch();
-      if (q.isNotEmpty) {
-        _loadPage(1, q);
-      }
-    }
-  }
+  // Removed: panel switch listener no longer needed
 
   void _scheduleFilterLoad() {
     // Debounce frequent updates from slider moves to avoid spamming the
@@ -208,18 +199,41 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       final combined = _effectiveQueryForFetch();
       if (combined.isNotEmpty) {
         _loadPage(1, combined);
+        // Persist filters after a change triggers a load
+        _persistFiltersSafely();
       }
     });
   }
 
+  Future<void> _persistFiltersSafely() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final serializable = _activeFilters.map((k, v) => MapEntry(k, {
+            'min': v['min'],
+            'max': v['max'],
+          }));
+      await prefs.setString(_kPrefFiltersLastState, jsonEncode(serializable));
+    } catch (_) {}
+  }
+
   // Compose the effective query string to send to backend without mutating
-  // the visible/base query. Base = last successfully executed query.
+  // the visible/base query. When filters are active, use the Filters base
+  // (market_capitalization > 0) to keep panels independent.
   String _effectiveQueryForFetch() {
-    final baseRaw = (lastScreenQuery ?? '').toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
     final suffix = _filtersToSuffix(_activeFilters);
-    if (suffix.isEmpty) return baseRaw;
-    // Important: strip numeric comparisons for the columns we are filtering
-    // so filters can override base constraints like `rsi > 90`.
+    if (suffix.isEmpty) {
+      // No filters => paginate/query using last successful query or default base
+      final baseRaw = (lastScreenQuery ?? _kBaseQueryDefault)
+          .toLowerCase()
+          .trim()
+          .replaceAll(RegExp(r'\s+'), ' ');
+      return baseRaw;
+    }
+    // Filters active => compose with Filters base only
+    final baseRaw = (_filterBaseQuery)
+        .toLowerCase()
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
     final base = _stripNumericComparisonsForColumns(baseRaw, _activeFilters.keys);
     return base.isNotEmpty ? '$base and $suffix' : suffix;
   }
@@ -286,24 +300,61 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       }
     }
 
-    // query: initial > cached
+    // Restore per-panel state: Query, Chat, Filters
+    final prefs = await SharedPreferences.getInstance();
+
+    // Query: initial > saved > base
     if ((widget.initialQuery ?? '').isNotEmpty) {
       lastScreenQuery = widget.initialQuery!;
-      _queryController.text = lastScreenQuery!;
-      // If the initial query contains filter expressions (e.g. "col >= 10 and col <= 20"),
-      // parse them out so the FilterPanel starts with the same active filters, but
-      // do NOT mutate the visible query string.
-      final parsed = _parseFiltersFromQuery(lastScreenQuery!);
-      if (parsed.isNotEmpty) {
-        _activeFilters = parsed;
-        _filtersVersion++; // structural change so FilterPanel rebuilds
-      }
     } else {
-      final prefs = await SharedPreferences.getInstance();
-      lastScreenQuery = prefs.getString('last_screen_query');
-      _queryController.text = lastScreenQuery ?? '';
-      _messages.add(ChatMessage(text: kStartingMessage, isUser: false));
+      lastScreenQuery = (prefs.getString(_kPrefQueryLastQuery) ??
+          // Back-compat with older key if present
+          prefs.getString('last_screen_query') ??
+          _kBaseQueryDefault);
     }
+    _queryController.text = lastScreenQuery ?? _kBaseQueryDefault;
+
+    // Chat: restore last typed prompt in the input (doesn't auto-send)
+    final lastPrompt = prefs.getString(_kPrefChatLastPrompt);
+    if ((lastPrompt ?? '').isNotEmpty) {
+      _chatController.text = lastPrompt!;
+    } else {
+      // Seed with default base if nothing saved
+      _chatController.text = _kBaseQueryDefault;
+    }
+
+    // Filters: restore last applied filters if any
+    final filtStr = prefs.getString(_kPrefFiltersLastState);
+    if ((filtStr ?? '').isNotEmpty) {
+      try {
+        final decoded = jsonDecode(filtStr!);
+        if (decoded is Map) {
+          final m = <String, Map<String, double?>>{};
+          decoded.forEach((k, v) {
+            if (v is Map) {
+              final minV = (v['min'] is num) ? (v['min'] as num).toDouble() : null;
+              final maxV = (v['max'] is num) ? (v['max'] as num).toDouble() : null;
+              m[k.toString()] = {'min': minV, 'max': maxV};
+            }
+          });
+          if (m.isNotEmpty) {
+            _activeFilters = m;
+            _filtersVersion++;
+          }
+        }
+      } catch (_) {}
+    }
+    // If still empty, prepopulate with default base filter
+    if (_activeFilters.isEmpty) {
+      _activeFilters = {
+        'market_capitalization': {'min': 0.0, 'max': null},
+      };
+      _filtersVersion++;
+      await _persistFiltersSafely();
+    }
+
+    // Seed a friendly starting message in Chat
+    _messages.add(ChatMessage(text: kStartingMessage, isUser: false));
 
     // fetch first page if we have any query
     final q = widget.initialQuery ?? lastScreenQuery;
@@ -439,17 +490,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _baselineQueryKey = baseKey;
         }
       }
-      // If filters are empty (first load) but the query contains filter-like
-      // expressions, parse them to show defaults in the panel.
-      if (_activeFilters.isEmpty) {
-        final parsed = _parseFiltersFromQuery(normalizedQuery);
-        if (parsed.isNotEmpty) {
-          setState(() {
-            _activeFilters = parsed;
-            _filtersVersion++;
-          });
-        }
-      }
+      // Do not derive filters from the query anymore; panels are independent.
       // NOTE: Do not auto-populate default filters here. Previously we
       // injected a few sensible defaults when the table first loaded which
       // caused unexpected filters to appear when the user only expected a
@@ -496,70 +537,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     return double.tryParse(cleaned) != null;
   }
 
-  // Parse simple numeric filter expressions from a query string. We support
-  // expressions joined by 'and', and comparisons using >=, <=, >, <. Example
-  // suffix: "price_to_earning >= 10 and price_to_earning <= 20 and rsi > 50"
-  // Returns a map column -> { 'min': double?, 'max': double? }
-  Map<String, Map<String, double?>> _parseFiltersFromQuery(String q) {
-    final out = <String, Map<String, double?>>{};
-    try {
-      final parts = q.split(RegExp(r'\band\b', caseSensitive: false));
-      for (var raw in parts) {
-        raw = raw.trim();
-        // pattern: column >= number
-        final m1 = RegExp(r"^(\w+)\s*>=\s*([0-9\.,]+)", caseSensitive: false).firstMatch(raw);
-        if (m1 != null) {
-          final col = m1.group(1)!;
-          final numStr = m1.group(2)!.replaceAll(',', '');
-          final v = double.tryParse(numStr);
-          if (v != null) {
-            out.putIfAbsent(col, () => {'min': null, 'max': null});
-            out[col]!['min'] = v;
-            continue;
-          }
-        }
-
-        final m2 = RegExp(r"^(\w+)\s*<=\s*([0-9\.,]+)", caseSensitive: false).firstMatch(raw);
-        if (m2 != null) {
-          final col = m2.group(1)!;
-          final numStr = m2.group(2)!.replaceAll(',', '');
-          final v = double.tryParse(numStr);
-          if (v != null) {
-            out.putIfAbsent(col, () => {'min': null, 'max': null});
-            out[col]!['max'] = v;
-            continue;
-          }
-        }
-
-        final m3 = RegExp(r"^(\w+)\s*>\s*([0-9\.,]+)", caseSensitive: false).firstMatch(raw);
-        if (m3 != null) {
-          final col = m3.group(1)!;
-          final numStr = m3.group(2)!.replaceAll(',', '');
-          final v = double.tryParse(numStr);
-          if (v != null) {
-            out.putIfAbsent(col, () => {'min': null, 'max': null});
-            out[col]!['min'] = v;
-            continue;
-          }
-        }
-
-        final m4 = RegExp(r"^(\w+)\s*<\s*([0-9\.,]+)", caseSensitive: false).firstMatch(raw);
-        if (m4 != null) {
-          final col = m4.group(1)!;
-          final numStr = m4.group(2)!.replaceAll(',', '');
-          final v = double.tryParse(numStr);
-          if (v != null) {
-            out.putIfAbsent(col, () => {'min': null, 'max': null});
-            out[col]!['max'] = v;
-            continue;
-          }
-        }
-      }
-    } catch (_) {
-      // ignore parse errors and return what we could extract
-    }
-    return out;
-  }
+  // (removed) parsing filters from query strings to keep panels independent
 
   // Turn the active filters map into a short human-readable suffix that can
   // be appended to the query so users can save the filtered state.
@@ -882,7 +860,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       if (res['action_type'] == 'screen_stock' && res['query'] != null) {
         final q = res['query'] as String;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('last_screen_query', q);
+        await prefs.setString(_kPrefQueryLastQuery, q); // persist for Query panel
+        await prefs.setString('last_screen_query', q); // back-compat
         setState(() {
           lastScreenQuery = q;
           _sortColumn = null;
@@ -914,6 +893,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   // Chat is fully decoupled from query/filters per UX: send only the user's message.
   final ctx = userMsg;
+
+    // Persist last chat prompt
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kPrefChatLastPrompt, userMsg);
+    } catch (_) {}
 
     setState(() {
       _messages.add(ChatMessage(text: userMsg, isUser: true));
@@ -991,11 +976,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _sortColumn = null;
           _sortAscending = true;
         });
-        final parsed = _parseFiltersFromQuery(normalized);
-        setState(() {
-          _activeFilters = parsed;
-          _filtersVersion++;
-        });
+        // Persist last query for the Query panel
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_kPrefQueryLastQuery, normalized);
+        } catch (_) {}
         if (mounted) {
           await showDialog(
             context: context,
@@ -1019,12 +1004,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _sortColumn = null;
           _sortAscending = true;
         });
-        // Parse filters from the current query and reflect them in the Filter panel
-        final parsed = _parseFiltersFromQuery(normalized);
-        setState(() {
-          _activeFilters = parsed;
-          _filtersVersion++; // rebuild panel with parsed defaults
-        });
+        // Persist last query for the Query panel
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_kPrefQueryLastQuery, normalized);
+        } catch (_) {}
       }
     } catch (e) {
       // On any error, prompt user to enter correct query
@@ -1088,6 +1072,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         isStreaming: _isStreaming,
         onSendMessage: (text, threadId) async {
           if (!_isLoggedIn) { _showLoginPopup(); return; }
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_kPrefChatLastPrompt, text);
+          } catch (_) {}
           setState(() { _messages.add(ChatMessage(text: text, isUser: true)); _isStreaming = true; });
           try {
             // Decoupled from query/filters; send only user's message
@@ -1107,13 +1095,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             _activeFilters = filters;
           });
           _scheduleFilterLoad();
+          _persistFiltersSafely();
         },
         onFiltersClear: () async {
           setState(() {
             _activeFilters.clear();
             _filtersVersion++;
           });
-          await _loadPage(1, _effectiveQueryForFetch());
+          await _loadPage(1, _filterBaseQuery);
+          await _persistFiltersSafely();
         },
         onAddFilter: () async {
           final items = kAllColumns.where((c) => _effectiveAvailableRanges.containsKey(c)).toList();
@@ -1140,6 +1130,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               _filtersVersion++;
             });
             await _loadPage(1, _effectiveQueryForFetch());
+            await _persistFiltersSafely();
           }
         },
         onResetAll: () async {
@@ -1147,7 +1138,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             _activeFilters.clear();
             _filtersVersion++;
           });
-          await _loadPage(1, _effectiveQueryForFetch());
+          await _loadPage(1, _filterBaseQuery);
+          await _persistFiltersSafely();
         },
       );
     }
@@ -1223,41 +1215,40 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if ((lastScreenQuery ?? '').isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(8)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SelectableText(
+                      ValueListenableBuilder<RightPanelMode>(
+                        valueListenable: rightPanelNotifier,
+                        builder: (context, mode, _) {
+                          // Show only the relevant info per panel:
+                          // - Filter panel: show only filter chips (no Screen: ...)
+                          // - Chat/Query panels: show only Screen: ... (no filter chips)
+                          if (mode == RightPanelMode.filter) {
+                            if (_activeFilters.isEmpty) return const SizedBox.shrink();
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              margin: const EdgeInsets.only(bottom: 8),
+                              decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(8)),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: _buildFilterChips(),
+                              ),
+                            );
+                          } else {
+                            if ((lastScreenQuery ?? '').isEmpty) return const SizedBox.shrink();
+                            return Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              margin: const EdgeInsets.only(bottom: 8),
+                              decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(8)),
+                              child: SelectableText(
                                 'Screen: $lastScreenQuery',
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                               ),
-                              ValueListenableBuilder<RightPanelMode>(
-                                valueListenable: rightPanelNotifier,
-                                builder: (context, mode, _) {
-                                  if (mode != RightPanelMode.filter || _activeFilters.isEmpty) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const SizedBox(height: 6),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: _buildFilterChips(),
-                                      ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
+                            );
+                          }
+                        },
+                      ),
                       Expanded(
               child: StockTableArea(
                 currentTable: _displayTable,
@@ -1359,7 +1350,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                                   _filtersVersion++; // structural change: rebuild panel
                                                                 });
                                                                 // load page 1 with restored query (or empty)
-                                                                await _loadPage(1, _effectiveQueryForFetch());
+                                                                await _loadPage(1, _filterBaseQuery);
+                                                                await _persistFiltersSafely();
                                                               },
                                                               child: const Text('Reset all'),
                                                             ),
@@ -1404,6 +1396,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                                     // DO NOT mutate the visible query; fetch using combined query only.
                                                                     // load page 1 with the new filters
                                                                     _loadPage(1, _effectiveQueryForFetch());
+                                                                    _persistFiltersSafely();
                                                                   });
                                                                 }
                                                               },
@@ -1454,6 +1447,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                     _activeFilters = filters;
                                                   });
                                                   _scheduleFilterLoad();
+                                                  _persistFiltersSafely();
                                                 },
                                                 onClear: () async {
                                                   setState(() {
@@ -1461,6 +1455,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                     _filtersVersion++;
                                                   });
                                                   await _loadPage(1, _effectiveQueryForFetch());
+                                                  await _persistFiltersSafely();
                                                 },
                                               );
                                           }
@@ -1471,43 +1466,59 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                 ),
                               ),
                             ),
+
+                            // Bottom tabs: Chat | Query | Filters (with labels)
+                            const SizedBox(height: 8),
+                            ValueListenableBuilder<RightPanelMode>(
+                              valueListenable: rightPanelNotifier,
+                              builder: (context, mode, _) {
+                                Color colorFor(RightPanelMode m) =>
+                                    m == mode ? AppColors.accent : Colors.white70;
+
+                                Widget navItem({
+                                  required IconData icon,
+                                  required String label,
+                                  required RightPanelMode target,
+                                }) {
+                                  return InkWell(
+                                    onTap: () => rightPanelNotifier.value = target,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(icon, size: 20, color: colorFor(target)),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            label,
+                                            style: TextStyle(color: colorFor(target)),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                }
+
+                                return Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  color: Colors.transparent,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                    children: [
+                                      navItem(icon: Icons.chat_bubble_outline, label: 'Chat', target: RightPanelMode.chat),
+                                      navItem(icon: Icons.search, label: 'Query', target: RightPanelMode.query),
+                                      navItem(icon: Icons.filter_alt_outlined, label: 'Filters', target: RightPanelMode.filter),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
-
-                      // small vertical rail with fixed width (icons)
-                      Container(
-                        width: 56,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: ValueListenableBuilder<RightPanelMode>(
-                          valueListenable: rightPanelNotifier,
-                          builder: (context, mode, _) => Column(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.chat_bubble_outline),
-                                tooltip: 'Chat',
-                                color: mode == RightPanelMode.chat ? AppColors.accent : Colors.white70,
-                                onPressed: () => rightPanelNotifier.value = RightPanelMode.chat,
-                              ),
-                              const SizedBox(height: 8),
-                              IconButton(
-                                icon: const Icon(Icons.search),
-                                tooltip: 'Query',
-                                color: mode == RightPanelMode.query ? AppColors.accent : Colors.white70,
-                                onPressed: () => rightPanelNotifier.value = RightPanelMode.query,
-                              ),
-                              const SizedBox(height: 8),
-                              IconButton(
-                                icon: const Icon(Icons.filter_alt_outlined),
-                                tooltip: 'Filters',
-                                color: mode == RightPanelMode.filter ? AppColors.accent : Colors.white70,
-                                onPressed: () => rightPanelNotifier.value = RightPanelMode.filter,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      // Removed right-side vertical rail; buttons are now below the card
                     ],
                   ),
                 ),

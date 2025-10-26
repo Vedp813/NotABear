@@ -28,6 +28,7 @@ class _QueryPanelState extends State<QueryPanel> {
   final GlobalKey _panelKey = GlobalKey();
   List<String> _suggestions = [];
   int _highlightIndex = -1;
+  bool _suppressNextSuggestions = false;
 
   static const List<String> _operators = ['>=', '<=', '>', '<'];
 
@@ -62,6 +63,11 @@ class _QueryPanelState extends State<QueryPanel> {
   }
 
   void _onTextChanged() {
+    if (_suppressNextSuggestions) {
+      _suppressNextSuggestions = false;
+      // Do not show suggestions for this programmatic edit
+      return;
+    }
     _maybeShowSuggestions();
   }
 
@@ -109,11 +115,16 @@ class _QueryPanelState extends State<QueryPanel> {
     }
     final newText = text.replaceRange(start, cursor, value);
     final newCursor = start + value.length;
+    _suppressNextSuggestions = true; // avoid reopening dropdown immediately
     widget.controller.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(offset: newCursor),
     );
-    _maybeShowSuggestions();
+    // Close dropdown until the user types again
+    setState(() {
+      _suggestions = [];
+      _highlightIndex = -1;
+    });
   }
 
   bool _handleKeyEvent(KeyEvent event) {

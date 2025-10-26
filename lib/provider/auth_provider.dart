@@ -139,7 +139,15 @@ class AuthProviderSignIn extends ChangeNotifier {
   Future<String?> getFreshIdToken() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return null;
-    return await user.getIdToken(true);
+    // Force refresh to ensure validity when the tab wakes up from sleep
+    final fresh = await user.getIdToken(true);
+    if (fresh != null && fresh.isNotEmpty && fresh != _idToken) {
+      _idToken = fresh;
+      notifyListeners();
+      // make sure auto-refresh continues after a manual refresh
+      startAutoRefresh();
+    }
+    return fresh;
   }
 
   // Call this to check and clear if token expired

@@ -155,7 +155,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   final AuthProviderSignIn auth;
-  bool _booting = true;
+  // Do not gate UI behind a router-level splash; HTML splash covers pre-frame.
   // Start the router on the public home route by default.
   AppRoutePath _config = AppRoutePath.home();
 
@@ -240,12 +240,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     notifyListeners();
   }
   // ---------------------------------------------
-
-  void finishBoot() {
-    if (!_booting) return;
-    _booting = false;
-    notifyListeners();
-  }
+  // No router-level finishBoot; we render immediately.
 
   @override
   void dispose() {
@@ -265,15 +260,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   @override
   Widget build(BuildContext context) {
-    // Note: We no longer read and mutate route state here. The router
-    // updates state via setNewRoutePath when the browser/location changes.
-    if (_booting) {
-      return Navigator(
-        key: navigatorKey,
-        pages: const [MaterialPage(child: SplashScreen())],
-        onPopPage: (route, result) => route.didPop(result),
-      );
-    }
+    // Render pages right away; HTML splash covers pre-first-frame only.
 
     final loggedIn = (auth.idToken ?? '').isNotEmpty;
     final pages = <Page>[];
@@ -365,47 +352,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 }
 
 
-/// ---------- SPLASH ----------
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF181818),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo, not rotating
-            Image.asset('assets/Logo.png', width: 120, height: 120),
-            const SizedBox(height: 36),
-            const Text(
-              'Notabear: Your wealth-hunting bear',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                fontFamily: 'Georgia', 
-                letterSpacing: 0.2,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 48),
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 6,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)), // blue accent
-                backgroundColor: Colors.white24,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+// No in-app splash; the HTML splash in index.html covers initial blank.
 
 /// ---------- ENTRY ----------
 void main() {
@@ -497,8 +444,7 @@ class _AppRootState extends State<AppRoot> {
       // ignore bootstrap errors
     }
 
-    // 3) Switch router from Splash to real pages
-    _delegate.finishBoot();
+    // Bootstrap complete — HTML splash is already hidden on first frame
   }
 
   @override

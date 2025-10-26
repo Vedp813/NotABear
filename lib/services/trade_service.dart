@@ -18,17 +18,20 @@ class TradeService {
         return _imageCache[id]!;
       }
       final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
-      final token = authProvider.idToken;
+      // Ensure we always use a valid token (web tabs can pause auto-refresh)
+      final token = await authProvider.getFreshIdToken() ?? authProvider.idToken;
       if (token == null || token.isEmpty) {
         throw Exception('Authentication token not found');
       }
       final uri = Uri.https(_host, '$_base/get-trade-image/$id');
-      final res = await http.get(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      );
+      var res = await http.get(uri, headers: {'Authorization': 'Bearer $token'});
+      // If the token expired while the tab was sleeping, refresh and retry once
+      if (res.statusCode == 401) {
+        final refreshed = await authProvider.getFreshIdToken();
+        if ((refreshed ?? '').isNotEmpty) {
+          res = await http.get(uri, headers: {'Authorization': 'Bearer $refreshed'});
+        }
+      }
       if (res.statusCode == 200) {
         _imageCache[id] = res.bodyBytes;
         return res.bodyBytes;
@@ -55,7 +58,8 @@ class TradeService {
         context,
         listen: false,
       );
-      final token = authProvider.idToken;
+      // Ensure we always use a valid token (background tabs may miss refresh)
+      final token = await authProvider.getFreshIdToken() ?? authProvider.idToken;
       if (token == null || token.isEmpty) {
         throw Exception('Authentication token not found');
       }
@@ -70,13 +74,27 @@ class TradeService {
         },
       );
 
-      final res = await http.get(
+      var res = await http.get(
         uri,
         headers: {
           'Accept': 'application/json',
           'Authorization': 'Bearer $token',
         },
       );
+
+      // Token may have expired during a long idle period; refresh and retry once
+      if (res.statusCode == 401) {
+        final refreshed = await authProvider.getFreshIdToken();
+        if ((refreshed ?? '').isNotEmpty) {
+          res = await http.get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $refreshed',
+            },
+          );
+        }
+      }
 
       if (res.statusCode == 200) {
         final body = jsonDecode(res.body) as Map<String, dynamic>;
