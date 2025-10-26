@@ -48,7 +48,7 @@ return B.r(A.pu.Fk(d,k,"receipt_"+Date.now()),$async$Dz)
 case 2:t=g
 k=J.a5(t)
 s=k.h(t,"key")
-if(s==null)s="rzp_live_RGK2oJTZJjfC6e"
+if(s==null)s="rzp_test_XidzC4i83Alevs"
 r=k.h(t,"amount")
 q=k.h(t,"currency")
 if(q==null)q="INR"
@@ -152,4 +152,4 @@ D.a6t=new B.q(!0,null,null,null,null,null,17,A.a9,null,null,null,null,null,null,
 D.a76=new B.aP("-19%",null,A.og,null,null,null,null,null,null,null,null)
 D.a7R=new B.aP("Get This Plan",null,null,null,null,null,null,null,null,null,null)
 D.a8e=new B.aP("Please login to purchase a plan",null,A.cN,null,null,null,null,null,null,null,null)})()};
-(a=>{a["WB7NyIvs80vVQ758PPA0uu8Qa7g="]=a.current})($__dart_deferred_initializers__);
+(a=>{a["8272bcFKBrIRprnWbCoOJiHhvD8="]=a.current})($__dart_deferred_initializers__);

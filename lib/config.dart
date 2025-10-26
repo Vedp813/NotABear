@@ -10,4 +10,6 @@
  const String baseUrl = 'https://screener-backend-testing.up.railway.app';
 
 // Razorpay Live Keys
-const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
+// const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
+// Razorpay Test Keys
+ const String razorpayKey = 'rzp_test_XidzC4i83Alevs';
