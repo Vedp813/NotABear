@@ -9,9 +9,12 @@ class LegalSupportScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
       appBar: AppBar(
-        title: const Text('Legal & Support'),
         backgroundColor: AppColors.cardBackground,
-        foregroundColor: Colors.white,
+        title: Text('Legal & Support', style: AppTextStyles.heading2),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
         elevation: 0,
       ),
       body: LayoutBuilder(

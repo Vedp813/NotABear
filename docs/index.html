@@ -4,6 +4,56 @@
 <head>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://apis.google.com/js/api.js"></script>
+  <script>
+    // Ensure gapi.client is available for pages that call gapi.client.setToken
+    // The Google Identity Services token client will attempt to pass the token
+    // to gapi.client if it's loaded. Load the gapi client library proactively.
+    (function loadGapiClient() {
+      function tryLoad() {
+        if (window.gapi && typeof window.gapi.load === 'function') {
+          try {
+            window.gapi.load('client', function() {
+              // Initialize gapi.client with an API key and at least one discovery doc
+              // so that token clients can pass tokens to gapi.client.
+              try {
+                window.gapi.client.init({
+                  apiKey: firebaseConfig.apiKey,
+                  discoveryDocs: [
+                    'https://www.googleapis.com/discovery/v1/apis/people/v1/rest'
+                  ]
+                }).then(function() {
+                  console.info('gapi.client initialized');
+                }, function(err) {
+                  console.warn('gapi.client.init failed', err);
+                });
+              } catch (e) {
+                console.warn('gapi.client init error', e);
+              }
+            });
+          } catch (e) {
+            console.warn('gapi.client load error', e);
+          }
+        } else {
+          // Retry a few times while gapi becomes available
+          setTimeout(tryLoad, 150);
+        }
+      }
+      tryLoad();
+    })();
+  </script>
+    <script>
+      // Expose a minimal firebase config on window so other inline scripts can access it
+      // (the module script below also defines a local `firebaseConfig` const).
+      window.firebaseConfig = {
+        apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+        authDomain: "screener-backend-298af.firebaseapp.com",
+        projectId: "screener-backend-298af",
+        storageBucket: "screener-backend-298af.firebasestorage.app",
+        messagingSenderId: "523529661038",
+        appId: "1:523529661038:web:07a68e74615a7e526f147f",
+        measurementId: "G-48TXE0BF7S"
+      };
+    </script>
   <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.

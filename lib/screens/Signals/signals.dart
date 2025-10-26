@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:provider/provider.dart';
 import '../../provider/auth_provider.dart';
 import '../../widgets/main_layout.dart';
+import '../../main.dart';
 
 class SignalsScreen extends StatefulWidget {
   const SignalsScreen({super.key});
@@ -215,11 +216,26 @@ class _SignalsScreenState extends State<SignalsScreen>
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this);
-    _fetchActive();
-    _fetchInactive();
+    // Defer fetching until after first frame; if user is not logged in,
+    // skip network calls so we don't show auth error snackbars.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+      final loggedIn = (auth.idToken ?? '').isNotEmpty;
+      if (loggedIn) {
+        _fetchActive();
+        _fetchInactive();
+      }
+    });
   }
   
   Future<void> _fetchActive() async {
+    if (!mounted) return;
+    final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+    if ((auth.idToken ?? '').isEmpty) {
+      // Anonymous: do not call backend; leave lists empty to show overlay.
+      setState(() { _loading = false; _error = null; _active = []; _totalPages = 1; _totalTrades = 0; });
+      return;
+    }
     setState(() { _loading = true; _error = null; });
     try {
       final rows = await _svc.fetchTrades(
@@ -228,6 +244,7 @@ class _SignalsScreenState extends State<SignalsScreen>
         page: _page,
         limit: _limit,
       );
+      if (!mounted) return;
       setState(() {
         _active = rows;
         // If your API returns total count, set _totalTrades and _totalPages accordingly
@@ -256,12 +273,8 @@ class _SignalsScreenState extends State<SignalsScreen>
           }
         }
       } else {
+        if (!mounted) return;
         setState(() => _error = e.toString());
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error fetching trades: $e')),
-          );
-        }
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -269,6 +282,12 @@ class _SignalsScreenState extends State<SignalsScreen>
   }
 
   Future<void> _fetchInactive() async {
+    if (!mounted) return;
+    final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+    if ((auth.idToken ?? '').isEmpty) {
+      setState(() { _inactiveLoading = false; _inactiveError = null; _inactive = []; _inactiveTotalPages = 1; _inactiveTotalTrades = 0; });
+      return;
+    }
     setState(() { _inactiveLoading = true; _inactiveError = null; });
     try {
       final rows = await _svc.fetchTrades(
@@ -277,6 +296,7 @@ class _SignalsScreenState extends State<SignalsScreen>
         page: _inactivePage,
         limit: _limit,
       );
+      if (!mounted) return;
       setState(() {
         _inactive = rows;
         // Calculate total trades and pages for inactive just like active
@@ -298,12 +318,8 @@ class _SignalsScreenState extends State<SignalsScreen>
           });
         }
       } else {
+        if (!mounted) return;
         setState(() => _inactiveError = e.toString());
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error fetching inactive trades: $e')),
-          );
-        }
       }
     } finally {
       if (mounted) setState(() => _inactiveLoading = false);
@@ -345,10 +361,15 @@ class _SignalsScreenState extends State<SignalsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
-      body: Column(
+      body: Stack(
         children: [
+          // Base content (always visible behind the overlay so users can
+          // see what we offer while blurred when logged out)
+          Column(
+            children: [
           Container(
             width: double.infinity,
             color: Colors.amber.withOpacity(0.15),
@@ -379,6 +400,55 @@ class _SignalsScreenState extends State<SignalsScreen>
               ],
             ),
           ),
+            ],
+          ),
+
+          if (!isLoggedIn)
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.zero,
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    color: Colors.black.withOpacity(0.35),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 420,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white24, width: 1),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20)],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_outline, size: 44, color: Colors.white),
+                          const SizedBox(height: 12),
+                          const Text('Login required', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          const Text('Please login to view Signals', style: TextStyle(color: Colors.white70)),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final rd = Router.of(context).routerDelegate;
+                              if (rd is RootRouterDelegate) {
+                                rd.goLogin();
+                              } else {
+                                Navigator.of(context).pushNamed('/login');
+                              }
+                            },
+                            icon: const Icon(Icons.login),
+                            label: const Text('Login to Continue'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

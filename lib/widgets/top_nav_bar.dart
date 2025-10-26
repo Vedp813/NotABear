@@ -3,6 +3,7 @@ import '../constants/app_theme.dart';
 import 'profile_menu.dart';
 import '../provider/auth_provider.dart';
 import 'package:provider/provider.dart';
+import '../main.dart';
 
 class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedIndex;
@@ -14,6 +15,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 600;
@@ -159,60 +161,80 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ],
-              ProfileMenu(
-                onLogout: () async {
-                  final authProvider = Provider.of<AuthProviderSignIn>(
-                    context,
-                    listen: false,
-                  );
-                  final bool? shouldLogout = await showDialog<bool>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: Row(
-                        children: [
-                          Icon(Icons.logout, color: Colors.red[600]),
-                          const SizedBox(width: 8),
-                          const Text('Confirm Logout'),
+              if (isLoggedIn)
+                ProfileMenu(
+                  onLogout: () async {
+                    final authProvider = Provider.of<AuthProviderSignIn>(
+                      context,
+                      listen: false,
+                    );
+                    final bool? shouldLogout = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: Row(
+                          children: [
+                            Icon(Icons.logout, color: Colors.red[600]),
+                            const SizedBox(width: 8),
+                            const Text('Confirm Logout'),
+                          ],
+                        ),
+                        content: const Text('Are you sure you want to sign out?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: () => Navigator.pop(context, true),
+                            icon: const Icon(Icons.logout),
+                            label: const Text('Sign Out'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.red[600],
+                            ),
+                          ),
                         ],
                       ),
-                      content: const Text('Are you sure you want to sign out?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('Cancel'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: () => Navigator.pop(context, true),
-                          icon: const Icon(Icons.logout),
-                          label: const Text('Sign Out'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.red[600],
+                    );
+                    if (shouldLogout == true) {
+                      try {
+                        await authProvider.signOut();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Successfully signed out'),
+                            backgroundColor: Colors.green,
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (shouldLogout == true) {
-                    try {
-                      await authProvider.signOut();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Successfully signed out'),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                      // Navigation is now handled by RouterDelegate via Provider state
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Error signing out: $e'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
+                        );
+                        // Navigation is now handled by RouterDelegate via Provider state
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error signing out: $e'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
                     }
-                  }
-                },
-              ),
+                  },
+                )
+              else
+                TextButton.icon(
+                  onPressed: () {
+                    final rd = Router.of(context).routerDelegate;
+                    if (rd is RootRouterDelegate) {
+                      rd.goLogin();
+                    } else {
+                      Navigator.of(context).pushNamed('/login');
+                    }
+                  },
+                  icon: const Icon(Icons.login, color: Colors.white),
+                  label: const Text('Login', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    backgroundColor: AppColors.cardBackground.withOpacity(0.6),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.white24)),
+                  ),
+                ),
             ],
           ),
         );

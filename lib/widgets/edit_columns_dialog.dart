@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:screener/config.dart';
 import '../provider/auth_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Top-level constant for all backend columns
 const List<String> kAllColumns = [
@@ -170,7 +171,15 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
       final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
       String? token = authProvider.idToken;
       if (token == null || token.isEmpty) {
-        throw Exception('Authentication token not found');
+        // Anonymous user: persist locally so they can customize columns.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList('preferred_columns_anonymous', columns);
+        // Also update provider so other parts of the app can read it immediately.
+        authProvider.setPreferredColumns(columns);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Columns saved for this device')),
+        );
+        return;
       }
       final headers = <String, String>{
         'Content-Type': 'application/json',
@@ -183,6 +192,10 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         body: jsonEncode({'preferred_columns': columns}),
       );
       if (response.statusCode == 200) {
+        // Mirror backend-saved preference locally as well.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList('preferred_columns_anonymous', columns);
+        authProvider.setPreferredColumns(columns);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Preferred columns saved!')),
         );

@@ -26,6 +26,8 @@ class HomeScreenMobile extends StatefulWidget {
   final Function(int) onPageChange;
   final Function() onEditColumns;
   final Function() onSaveTable;
+  // New: direct Query execution handler (hits Screener API only)
+  final Future<void> Function(String) onExecuteQuery;
   // Filters support
   final Map<String, Map<String, double>> availableRanges;
   final Map<String, Map<String, double?>> activeFilters;
@@ -62,6 +64,7 @@ class HomeScreenMobile extends StatefulWidget {
     required this.onPageChange,
     required this.onEditColumns,
     required this.onSaveTable,
+  required this.onExecuteQuery,
     this.onSort,
     this.sortColumn,
     this.sortAscending = true,
@@ -137,6 +140,12 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
       _queryController.text = widget.lastScreenQuery!;
     }
     _generateThreadId();
+
+    // Clear Query input whenever user switches tabs so it doesn't sustain
+    _tabController.addListener(() {
+      // Always clear Query field when switching tabs so it doesn't sustain
+      _queryController.clear();
+    });
   }
 
   @override
@@ -169,7 +178,8 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   void _executeQuery() {
     final text = _queryController.text.trim();
     if (text.isNotEmpty) {
-      widget.onSendMessage(text, threadId);
+      // Call parent handler to hit Screener API only
+      widget.onExecuteQuery(text);
     }
   }
 
@@ -258,18 +268,18 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
             )
           : null,
       body: TabBarView(
-    controller: _tabController,
-    physics: NeverScrollableScrollPhysics(),
-    children: [
-      _buildStocksTab(),
-      widget.isLoggedIn
-        ? _buildChatTab()
-        : _lockedWidget(text: 'Login required to use chat.'),
-      widget.isLoggedIn
-        ? _buildQueryTab()
-        : _lockedWidget(text: 'Login required to use query.'),
-      widget.isLoggedIn ? _buildFiltersTab() : _lockedWidget(text: 'Login required to use filters.'),
-    ],
+        controller: _tabController,
+        physics: NeverScrollableScrollPhysics(),
+        children: [
+          _buildStocksTab(),
+          widget.isLoggedIn
+              ? _buildChatTab()
+              : _lockedWidget(text: 'Login required to use chat.'),
+          // Query is available without login
+          _buildQueryTab(),
+          // Filters are available without login
+          _buildFiltersTab(),
+        ],
       ),
       bottomNavigationBar: Container(
         color: AppColors.cardBackground,
@@ -304,7 +314,7 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
               borderRadius: BorderRadius.circular(8),
             ),
             child: SelectableText(
-              'Query: ${widget.lastScreenQuery!}',
+              'Screen: ${widget.lastScreenQuery!}',
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,

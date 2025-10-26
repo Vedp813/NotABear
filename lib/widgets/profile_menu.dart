@@ -5,7 +5,6 @@ import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
 import '../screens/order_history_screen.dart';
 import '../screens/legal_support_screen.dart';
-import '../services/profile_image_cache.dart';
 import '../main.dart';
 
 class ProfileMenu extends StatefulWidget {

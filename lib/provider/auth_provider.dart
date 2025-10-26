@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:typed_data';
@@ -12,7 +11,7 @@ class AuthProviderSignIn extends ChangeNotifier {
   Duration _refreshBuffer = const Duration(
     minutes: 5,
   ); // refresh 5 min before expiry
-  DateTime? _tokenExpiry;
+  // Token expiry is computed on demand; we don't keep an unused field.
   bool _autoRefreshStarted = false;
 
   void startAutoRefresh() {
@@ -31,8 +30,7 @@ class AuthProviderSignIn extends ChangeNotifier {
       final decoded = utf8.decode(base64Url.decode(normalized));
       final exp = RegExp(r'"exp":(\d+)').firstMatch(decoded)?.group(1);
       if (exp == null) return;
-      final expiry = DateTime.fromMillisecondsSinceEpoch(int.parse(exp) * 1000);
-      _tokenExpiry = expiry;
+  final expiry = DateTime.fromMillisecondsSinceEpoch(int.parse(exp) * 1000);
       final now = DateTime.now();
       final refreshAt = expiry.subtract(_refreshBuffer);
       final delay = refreshAt.difference(now);

@@ -14,6 +14,8 @@ import 'provider/auth_provider.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
+import 'screens/order_history_screen.dart';
+import 'screens/legal_support_screen.dart';
 // payments and signals are now shown inside MainPage so the direct imports
 // here are no longer needed.
 
@@ -115,9 +117,9 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   final uri = Uri.parse(rawLoc);
   final path = uri.path.isEmpty ? '/' : uri.path;
 
-    // Treat '/home' as the explicit home page. Map the root '/' (and '/login') to the login page.
-    if (path == '/home') return AppRoutePath.home();
-    if (path == '/' || path == '/login') return AppRoutePath.login();
+  // Treat '/' and '/home' as the public home page. '/login' is the explicit login route.
+  if (path == '/' || path == '/home') return AppRoutePath.home();
+  if (path == '/login') return AppRoutePath.login();
     if (path == '/payments') return AppRoutePath.payments();
     if (path == '/order-history') return AppRoutePath.orderHistory();
     if (path == '/legal-support') return AppRoutePath.legalSupport();
@@ -133,8 +135,8 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
 
   @override
   RouteInformation restoreRouteInformation(AppRoutePath configuration) {
-  // When the app is on the login route, restore the root path '/'
-  if (configuration.isLogin) return const RouteInformation(location: '/');
+  // When the app is on the login route, use '/login'
+  if (configuration.isLogin) return const RouteInformation(location: '/login');
     if (configuration.isPayments) return const RouteInformation(location: '/payments');
   if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
   if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
@@ -154,10 +156,8 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   final AuthProviderSignIn auth;
   bool _booting = true;
-  // Start the router on the login route by default so the browser shows '/'.
-  // The delegate will navigate to home after sign-in or when a different
-  // path is supplied by the OS/browser.
-  AppRoutePath _config = AppRoutePath.login();
+  // Start the router on the public home route by default.
+  AppRoutePath _config = AppRoutePath.home();
 
   // NEW: remember where to go after login
   String? _returnSlug;
@@ -170,9 +170,12 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   void _onAuthChanged() {
     final loggedIn = (auth.idToken ?? '').isNotEmpty;
-    // If the user signed out, push them to the login route (and update URL).
+    // If the user signed out, stay on the current public route unless it's a
+    // protected page. Keep Payments and Signals visible with frosted popups;
+    // protect only Order History and Legal & Support.
     if (!loggedIn) {
-      if (!_config.isLogin) {
+      final isProtected = _config.isOrderHistory || _config.isLegalSupport;
+      if (isProtected) {
         _config = AppRoutePath.login();
         notifyListeners();
       }
@@ -262,48 +265,8 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   @override
   Widget build(BuildContext context) {
-    // Sync with the browser's current location (helpful for back/forward)
-    try {
-      final rawLoc = Router.of(context).routeInformationProvider?.value.location;
-      if (rawLoc != null) {
-        final uri = Uri.parse(rawLoc);
-        final path = uri.path.isEmpty ? '/' : uri.path;
-        AppRoutePath parsed;
-        if (path == '/home') parsed = AppRoutePath.home();
-        else if (path == '/' || path == '/login') parsed = AppRoutePath.login();
-        else if (path == '/payments') parsed = AppRoutePath.payments();
-        else if (path == '/order-history') parsed = AppRoutePath.orderHistory();
-        else if (path == '/legal-support') parsed = AppRoutePath.legalSupport();
-        else if (path == '/signals') parsed = AppRoutePath.signals();
-        else if (path == '/screens') parsed = AppRoutePath.screensList();
-        else if (path.startsWith('/screens/')) {
-          final slug = path.substring('/screens/'.length);
-          parsed = AppRoutePath.savedTable(slug);
-        } else {
-          parsed = AppRoutePath.home();
-        }
-        // If browser location indicates a different page, update internal config.
-        String canonical(AppRoutePath c) {
-          if (c.isLogin) return '/';
-          if (c.isPayments) return '/payments';
-          if (c.isOrderHistory) return '/order-history';
-          if (c.isLegalSupport) return '/legal-support';
-          if (c.isSignals) return '/signals';
-          if (c.isScreensList) return '/screens';
-          if (c.slug != null) return '/screens/${c.slug}';
-          return '/home';
-        }
-        final currentLoc = canonical(_config);
-        final parsedLoc = canonical(parsed);
-        if (currentLoc != parsedLoc) {
-          _config = parsed;
-          // Notify so Router rebuilds and the visible page matches the
-          // browser location when the user navigates via the address bar
-          // or uses back/forward buttons.
-          notifyListeners();
-        }
-      }
-    } catch (_) {}
+    // Note: We no longer read and mutate route state here. The router
+    // updates state via setNewRoutePath when the browser/location changes.
     if (_booting) {
       return Navigator(
         key: navigatorKey,
@@ -319,7 +282,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     // Navigator can tell when the intended page changes (important when
     // switching tabs via URL without pushing new routes).
     String canonicalKeyFor(AppRoutePath c) {
-      if (c.isLogin) return '/';
+      if (c.isLogin) return '/login';
       if (c.isPayments) return '/payments';
       if (c.isOrderHistory) return '/order-history';
       if (c.isLegalSupport) return '/legal-support';
@@ -332,44 +295,38 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     if (_config.isLogin) {
       pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const GoogleSignInScreen()));
     } else if (_config.isPayments) {
-      if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
-      } else {
-        // Show main page but focus Payments tab so the top nav remains visible.
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
-      }
+      // Always show Payments tab; the screen itself handles login gating
+      // with a frosted overlay if needed.
+      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
     } else if (_config.isOrderHistory) {
       if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
+        pages.add(MaterialPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
       } else {
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 4)));
+        // Standalone page (no top nav tabs)
+        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
       }
     } else if (_config.isLegalSupport) {
       if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
+        pages.add(MaterialPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
       } else {
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 5)));
+        // Standalone page (no top nav tabs)
+        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const LegalSupportScreen()));
       }
     } else if (_config.isScreensList) {
-      // Show the main page but focus the Saved / Screens tab when the route is `/screens`.
-      if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
-      } else {
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
-      }
+      // Show the main page focused on Saved / Screens; allow anonymous access.
+      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
     } else if (_config.isSignals) {
-      if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
-      } else {
-        // Show main page but focus Signals tab so the top nav remains visible.
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
-      }
+      // Always show Signals tab; the screen itself shows frosted login overlay
+      // when the user is not authenticated.
+      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
       pages.add(MaterialPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
-    } else if (_config.isHome && loggedIn) {
+    } else if (_config.isHome) {
+      // Home is public; Chat remains gated at the widget level.
       pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage()));
     } else {
-      pages.add(MaterialPage(key: ValueKey('/'), child: const GoogleSignInScreen()));
+      // Fallback to home for any unknown state
+      pages.add(MaterialPage(key: const ValueKey('/home'), child: const MainPage()));
     }
 
     return Navigator(

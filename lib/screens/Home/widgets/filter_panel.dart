@@ -1,14 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-// ...existing code...
 
-/// FilterPanel is dynamic: it accepts a set of available numeric ranges and
-/// lets the user add/remove filters, each displayed as an expansion panel with
-/// a RangeSlider and numeric inputs. It notifies the parent via `onChanged`
-/// whenever active filters change. It also supports onClear.
 class FilterPanel extends StatefulWidget {
-  /// availableRanges: map of columnKey -> { 'min': double, 'max': double }
+
   final Map<String, Map<String, double>> availableRanges;
 
   /// initial active filters: map of columnKey -> { 'min': double?, 'max': double? }
@@ -43,6 +38,10 @@ class _FilterPanelState extends State<FilterPanel> {
   final Map<String, bool> _expanded = {};
   final Map<String, TextEditingController> _minControllers = {};
   final Map<String, TextEditingController> _maxControllers = {};
+  // Persisted slider domains per filter key so bounds don't shrink when
+  // new results arrive. Initialized from availableRanges on first use and
+  // only expanded if the user enters values outside the initial domain.
+  final Map<String, Map<String, double>> _domains = {};
   // (no defaults here; parent controls which filters are active initially)
 
   @override
@@ -72,6 +71,10 @@ class _FilterPanelState extends State<FilterPanel> {
       final rng = widget.availableRanges[k];
       final min = (rng != null ? (rng['min'] ?? 0.0) : 0.0).toDouble();
       final max = (rng != null ? (rng['max'] ?? min) : min).toDouble();
+      // Initialize persisted domain for this key if missing. Once set, it
+      // remains stable (except for expansion) regardless of subsequent
+      // availableRanges updates.
+      _domains.putIfAbsent(k, () => {'min': min, 'max': max});
       // Use stored filter values if present (do not coerce) so users can
       // explicitly set bounds outside the currently available range.
       final curMin = (cur['min'] ?? min).toDouble();
@@ -99,6 +102,7 @@ class _FilterPanelState extends State<FilterPanel> {
         _minControllers.remove(k)?.dispose();
         _maxControllers.remove(k)?.dispose();
         _expanded.remove(k);
+        _domains.remove(k);
       }
 
       _activeFilters = Map.fromEntries(widget.initialFilters.entries
@@ -109,8 +113,10 @@ class _FilterPanelState extends State<FilterPanel> {
         // Show stored values if present; otherwise show available ranges.
         final storedMin = _activeFilters[k]!['min'];
         final storedMax = _activeFilters[k]!['max'];
-        final showMin = (storedMin ?? widget.availableRanges[k]?['min'] ?? 0.0).toDouble();
-        final showMax = (storedMax ?? widget.availableRanges[k]?['max'] ?? showMin).toDouble();
+        final domainMin = (_domains[k]?['min'] ?? widget.availableRanges[k]?['min'] ?? 0.0).toDouble();
+        final domainMax = (_domains[k]?['max'] ?? widget.availableRanges[k]?['max'] ?? domainMin).toDouble();
+        final showMin = (storedMin ?? domainMin).toDouble();
+        final showMax = (storedMax ?? domainMax).toDouble();
         _minControllers[k]?.text = showMin.toStringAsFixed(2);
         _maxControllers[k]?.text = showMax.toStringAsFixed(2);
       }
@@ -170,7 +176,7 @@ class _FilterPanelState extends State<FilterPanel> {
     return Stack(
       children: [
         SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 84),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -201,8 +207,8 @@ class _FilterPanelState extends State<FilterPanel> {
                       children: keys.map((k) {
                         final rng = widget.availableRanges[k]!;
                         final cur = _activeFilters[k]!;
-                        final min = rng['min'] ?? 0.0;
-                        final max = rng['max'] ?? min;
+                          final min = _domains[k]?['min'] ?? rng['min'] ?? 0.0;
+                          final max = _domains[k]?['max'] ?? rng['max'] ?? min;
                         // Use stored values (if present) without coercing to the
                         // currently available range. This preserves user-entered
                         // extremes (e.g. 27.22) even when availableRanges change after
@@ -215,8 +221,12 @@ class _FilterPanelState extends State<FilterPanel> {
                         // Allow the slider domain to include the user's current values
                         // so switching pages does not force the user's chosen min/max
                         // to be clamped away.
+                        // Use persisted domain and expand if user values are outside.
                         final sliderMin = math.min(min, curMin);
                         final sliderMax = math.max(max, curMax);
+                        // Persist potential expansion so subsequent rebuilds
+                        // keep the enlarged domain and never shrink.
+                        _domains[k] = {'min': sliderMin, 'max': sliderMax};
                         return ExpansionPanel(
                           canTapOnHeader: true,
                           headerBuilder: (context, isOpen) => ListTile(
@@ -241,11 +251,6 @@ class _FilterPanelState extends State<FilterPanel> {
                                     // update controllers so textfields reflect slider
                                     _minControllers[k]?.text = rv.start.toStringAsFixed(2);
                                     _maxControllers[k]?.text = rv.end.toStringAsFixed(2);
-                                    if (kDebugMode) {
-                                      // ignore: avoid_print
-                                      print('RangeSlider.onChanged for $k -> ${rv.start}, ${rv.end}; expanded=${_expanded[k]}');
-                                    }
-                                    _notify();
                                     setState(() {});
                                   },
                                 ),
@@ -264,7 +269,6 @@ class _FilterPanelState extends State<FilterPanel> {
                                           _activeFilters[k]!['min'] = v;
                                           final newMin = (_activeFilters[k]!['min'] ?? min).toDouble();
                                           _minControllers[k]?.text = newMin.toStringAsFixed(2);
-                                          _notify();
                                           setState(() {});
                                         },
                                       ),
@@ -280,7 +284,6 @@ class _FilterPanelState extends State<FilterPanel> {
                                           _activeFilters[k]!['max'] = v;
                                           final newMax = (_activeFilters[k]!['max'] ?? max).toDouble();
                                           _maxControllers[k]?.text = newMax.toStringAsFixed(2);
-                                          _notify();
                                           setState(() {});
                                         },
                                       ),
@@ -288,42 +291,7 @@ class _FilterPanelState extends State<FilterPanel> {
                                   ],
                                 ),
                                 const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        // Parse the text fields and commit the values, then
-                                        // notify parent so Apply works even if the user
-                                        // didn't press Enter in the field. Do NOT coerce the
-                                        // parsed values to the current availableRanges here;
-                                        // we want to preserve user-entered extremes and widen
-                                        // the slider domain instead.
-                                        final minText = _minControllers[k]?.text ?? '';
-                                        final maxText = _maxControllers[k]?.text ?? '';
-                                        final parsedMin = double.tryParse(minText);
-                                        final parsedMax = double.tryParse(maxText);
-                                        _activeFilters[k]!['min'] = parsedMin;
-                                        _activeFilters[k]!['max'] = parsedMax;
-                                        _minControllers[k]?.text = (_activeFilters[k]!['min'] ?? sliderMin).toDouble().toStringAsFixed(2);
-                                        _maxControllers[k]?.text = (_activeFilters[k]!['max'] ?? sliderMax).toDouble().toStringAsFixed(2);
-                                        _notify();
-                                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Filter applied')));
-                                        setState(() {});
-                                      },
-                                      child: const Text('Apply'),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    TextButton(
-                                      onPressed: () {
-                                        _activeFilters[k]!['min'] = min;
-                                        _activeFilters[k]!['max'] = max;
-                                        _notify();
-                                        setState(() {});
-                                      },
-                                      child: const Text('Reset'),
-                                    ),
-                                  ],
-                                ),
+                                const SizedBox(height: 4),
                               ],
                             ),
                           ),
@@ -334,6 +302,50 @@ class _FilterPanelState extends State<FilterPanel> {
 
               const SizedBox(height: 12),
             ],
+          ),
+        ),
+
+        // Bottom pinned action bar with divider
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              border: Border(top: BorderSide(color: Colors.grey.shade800, width: 1)),
+            ),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Row(
+              children: [
+                ElevatedButton(
+                  onPressed: () {
+                    for (final k in _activeFilters.keys) {
+                      final minText = _minControllers[k]?.text ?? '';
+                      final maxText = _maxControllers[k]?.text ?? '';
+                      final parsedMin = double.tryParse(minText);
+                      final parsedMax = double.tryParse(maxText);
+                      _activeFilters[k]!['min'] = parsedMin;
+                      _activeFilters[k]!['max'] = parsedMax;
+                      final rng = widget.availableRanges[k];
+                      final baseMin = (rng?['min'] ?? 0.0).toDouble();
+                      final baseMax = (rng?['max'] ?? baseMin).toDouble();
+                      final d = _domains[k] ?? {'min': baseMin, 'max': baseMax};
+                      final newDomMin = math.min(d['min'] ?? baseMin, (parsedMin ?? baseMin).toDouble());
+                      final newDomMax = math.max(d['max'] ?? baseMax, (parsedMax ?? baseMax).toDouble());
+                      _domains[k] = {'min': newDomMin, 'max': newDomMax};
+                    }
+                    _notify();
+                  },
+                  child: const Text('Apply Filters'),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: widget.onClear,
+                  child: const Text('Clear All'),
+                ),
+              ],
+            ),
           ),
         ),
 

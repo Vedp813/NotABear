@@ -2,13 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../provider/auth_provider.dart';
-import '../../config.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../Home/home_screen.dart';
 import '../SignIn/google_signin_screen.dart';
 import '../../main.dart' show RootRouterDelegate;
 import '../../widgets/share_dialog.dart';
+import '../../services/screen_service.dart';
 
 
 class SavedTableDetailScreen extends StatefulWidget {
@@ -62,27 +60,30 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
                     ? null
                     : () async {
                         setState(() => isLoading = true);
-                        final token = context.read<AuthProviderSignIn>().idToken ?? '';
-                        final url = Uri.parse('$baseUrl/api/v1/screen/edit');
-                        final res = await http.put(
-                          url,
-                          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-                          body: jsonEncode({
-                            'old_title': table['title'],
-                            'new_title': titleController.text.trim(),
-                            'description': descController.text.trim(),
-                          }),
-                        );
-                        setState(() => isLoading = false);
-                        if (res.statusCode == 200) {
-                          setState(() {
-                            table['title'] = titleController.text.trim();
-                            table['description'] = descController.text.trim();
-                          });
-                          Navigator.pop(context, true);
-                        } else {
+                        try {
+                          final ok = await const ScreenService().editScreen(
+                            context: context,
+                            title: titleController.text.trim(),
+                            description: descController.text.trim(),
+                            screenQuery: (table['screen_query'] ?? '').toString(),
+                          );
+                          setState(() => isLoading = false);
+                          if (ok) {
+                            setState(() {
+                              table['title'] = titleController.text.trim();
+                              table['description'] = descController.text.trim();
+                            });
+                            // ignore: use_build_context_synchronously
+                            Navigator.pop(context, true);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Failed to update table.')),
+                            );
+                          }
+                        } catch (e) {
+                          setState(() => isLoading = false);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed to update: ${res.body}')),
+                            SnackBar(content: Text('Failed to update: $e')),
                           );
                         }
                       },
@@ -122,26 +123,18 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
 
     if (confirm == true) {
       try {
-        final auth = context.read<AuthProviderSignIn>();
-        final token = auth.idToken ?? '';
         final query = table?['screen_query'] as String? ?? '';
-        final url = Uri.parse('$baseUrl/api/v1/screen/delete');
-
-        final request = http.Request('DELETE', url)
-          ..headers.addAll({'Content-Type': 'application/json', 'Authorization': 'Bearer $token'})
-          ..body = jsonEncode({'screen_query': query});
-        final streamedResponse = await request.send();
-        final response = await http.Response.fromStream(streamedResponse);
-
-        if (response.statusCode == 200) {
+        final ok = await const ScreenService().deleteScreen(
+          context: context,
+          screenQuery: query,
+        );
+        if (ok) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Table deleted successfully!')));
-          _goHome(); // send to home after delete
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to delete table: ${response.body}')),
-          );
+          _goHome();
         }
       } catch (e) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error deleting table: $e')));
       }
     }
@@ -154,23 +147,15 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
   }
 
   Future<void> _fetchTable() async {
-    final url = Uri.parse('$baseUrl/api/v1/screen/${widget.slug}');
     try {
       final auth = context.read<AuthProviderSignIn>();
       final token = auth.idToken ?? '';
       isLoggedIn = token.isNotEmpty;
 
-      final headers = token.isNotEmpty ? <String, String>{'Authorization': 'Bearer $token'} : <String, String>{};
-      final res = await http.get(url, headers: headers);
-
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        table = decoded['data'] ?? decoded;
-        final uid = auth.uid;
-        isOwner = isLoggedIn && uid != null && table?['uid'] == uid;
-      } else {
-        table = null;
-      }
+      final data = await const ScreenService().getScreenBySlug(context, widget.slug);
+      table = data;
+      final uid = auth.uid;
+      isOwner = isLoggedIn && uid != null && table?['uid'] == uid;
     } catch (_) {
       table = null;
     }
