@@ -109,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   // Independent bases and persistence keys
   static const String _kBaseQueryDefault = 'market_capitalization > 0';
-  static const String _kPrefChatLastPrompt = 'chat_last_prompt';
   static const String _kPrefQueryLastQuery = 'query_last_query';
   static const String _kPrefFiltersLastState = 'filters_last_state';
   String _filterBaseQuery = _kBaseQueryDefault;
@@ -314,14 +313,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     }
     _queryController.text = lastScreenQuery ?? _kBaseQueryDefault;
 
-    // Chat: restore last typed prompt in the input (doesn't auto-send)
-    final lastPrompt = prefs.getString(_kPrefChatLastPrompt);
-    if ((lastPrompt ?? '').isNotEmpty) {
-      _chatController.text = lastPrompt!;
-    } else {
-      // Seed with default base if nothing saved
-      _chatController.text = _kBaseQueryDefault;
-    }
+    // Chat: start with an empty input (do not restore or persist typed messages)
+    _chatController.text = '';
 
     // Filters: restore last applied filters if any
     final filtStr = prefs.getString(_kPrefFiltersLastState);
@@ -894,11 +887,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // Chat is fully decoupled from query/filters per UX: send only the user's message.
   final ctx = userMsg;
 
-    // Persist last chat prompt
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kPrefChatLastPrompt, userMsg);
-    } catch (_) {}
+    // Do NOT persist chat input. We intentionally do not save typed chat prompts.
 
     setState(() {
       _messages.add(ChatMessage(text: userMsg, isUser: true));
@@ -1072,10 +1061,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         isStreaming: _isStreaming,
         onSendMessage: (text, threadId) async {
           if (!_isLoggedIn) { _showLoginPopup(); return; }
-          try {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(_kPrefChatLastPrompt, text);
-          } catch (_) {}
+          // Do NOT persist chat input on mobile send either.
           setState(() { _messages.add(ChatMessage(text: text, isUser: true)); _isStreaming = true; });
           try {
             // Decoupled from query/filters; send only user's message

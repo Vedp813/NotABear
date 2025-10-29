@@ -16,12 +16,14 @@ import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
 import 'screens/order_history_screen.dart';
 import 'screens/legal_support_screen.dart';
+import 'screens/company/company_detail_screen.dart';
 // payments and signals are now shown inside MainPage so the direct imports
 // here are no longer needed.
 
 /// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
+  final String? companyTicker;
   final bool isLogin;
   final bool isHome;
   final bool isPayments;
@@ -29,80 +31,107 @@ class AppRoutePath {
   final bool isOrderHistory;
   final bool isLegalSupport;
   final bool isScreensList;
+  final bool isCompany;
   // no per-signal id routing; signals is a list page only
 
   AppRoutePath.home()
       : slug = null,
+        companyTicker = null,
         isLogin = false,
         isHome = true,
         isPayments = false,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = false,
-    isScreensList = false;
+    isScreensList = false,
+    isCompany = false;
   AppRoutePath.screensList()
       : slug = null,
+        companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = false,
-  isScreensList = true;
+  isScreensList = true,
+  isCompany = false;
   // removed signalDetail route (no id in URL)
   AppRoutePath.login()
       : slug = null,
+    companyTicker = null,
         isLogin = true,
         isHome = false,
         isPayments = false,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = false,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.savedTable(this.slug)
       : isLogin = false,
+    companyTicker = null,
         isHome = false,
         isPayments = false,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = false,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.payments()
       : slug = null,
+    companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = true,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = false,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.signals()
       : slug = null,
+    companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
         isSignals = true,
         isOrderHistory = false,
         isLegalSupport = false,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.orderHistory()
       : slug = null,
+    companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
         isSignals = false,
         isOrderHistory = true,
         isLegalSupport = false,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.legalSupport()
       : slug = null,
+    companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
         isSignals = false,
         isOrderHistory = false,
         isLegalSupport = true,
-  isScreensList = false;
+  isScreensList = false,
+  isCompany = false;
+  AppRoutePath.company(this.companyTicker)
+      : slug = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+        isScreensList = false,
+        isCompany = true;
 }
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
@@ -126,6 +155,10 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
     if (path == '/signals') return AppRoutePath.signals();
     if (path == '/screens') return AppRoutePath.screensList();
     if (path == '/login') return AppRoutePath.login();
+    if (path.startsWith('/company/')) {
+      final ticker = path.substring('/company/'.length);
+      return AppRoutePath.company(ticker);
+    }
     if (path.startsWith('/screens/')) {
       final slug = path.substring('/screens/'.length);
       return AppRoutePath.savedTable(slug);
@@ -142,6 +175,7 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
   if (configuration.isSignals) return const RouteInformation(location: '/signals');
   if (configuration.isScreensList) return const RouteInformation(location: '/screens');
+    if (configuration.isCompany && configuration.companyTicker != null) return RouteInformation(location: '/company/${configuration.companyTicker}');
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
@@ -275,6 +309,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       if (c.isLegalSupport) return '/legal-support';
       if (c.isSignals) return '/signals';
       if (c.isScreensList) return '/screens';
+      if (c.isCompany && c.companyTicker != null) return '/company/${c.companyTicker}';
       if (c.slug != null) return '/screens/${c.slug}';
       return '/home';
     }
@@ -308,6 +343,8 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
       pages.add(MaterialPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
+    } else if (_config.isCompany && _config.companyTicker != null) {
+      pages.add(MaterialPage(key: ValueKey('/company/${_config.companyTicker}'), child: CompanyDetailScreen(ticker: _config.companyTicker!)));
     } else if (_config.isHome) {
       // Home is public; Chat remains gated at the widget level.
       pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage()));

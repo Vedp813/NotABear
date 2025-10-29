@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../constants/app_theme.dart';
+import '../utils/open_link.dart';
+import '../screens/company/company_detail_screen.dart';
 
 class StickyStockTable extends StatefulWidget {
   final List<Map<String, dynamic>> stocks;
@@ -276,19 +278,74 @@ class _StickyStockTableState extends State<StickyStockTable> {
           height: rowHeight,
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: isHovered
-              ? SelectableText(
-                  text,
-                  style: AppTextStyles.bodyMedium,
-                  maxLines: 1,
-                  enableInteractiveSelection: true,
-                )
-              : Text(
-                  text,
-                  style: AppTextStyles.bodyMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+          child: Builder(builder: (ctx) {
+            // Style link-like appearance for the Name column
+            TextStyle baseStyle = AppTextStyles.bodyMedium;
+            if (colIdx == nameIdx) baseStyle = baseStyle.copyWith(color: AppColors.accent);
+            final hoverStyle = baseStyle.copyWith(color: colIdx == nameIdx ? AppColors.accentHover : baseStyle.color);
+
+
+            Widget display;
+            if (colIdx == nameIdx) {
+              // For the name column, never use SelectableText so clicks work
+              display = Text(
+                text,
+                style: isHovered ? hoverStyle : baseStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              );
+            } else {
+              display = isHovered
+                  ? SelectableText(
+                      text,
+                      style: hoverStyle,
+                      maxLines: 1,
+                      enableInteractiveSelection: true,
+                    )
+                  : Text(
+                      text,
+                      style: baseStyle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    );
+            }
+
+            // If this is the name column, make it clickable to open company page
+            if (colIdx == nameIdx) {
+              final ticker = (rows[rowIdx]['ticker'] ?? rows[rowIdx]['scrip'] ?? '').toString();
+              return InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                onTap: () {
+                  final rawTicker = ticker;
+                  final t = rawTicker.trim();
+                  if (t.isEmpty || t == '-' || t == '.') {
+                    // Show a small popup on the same page indicating no data
+                    showDialog(
+                      context: ctx,
+                      builder: (dctx) => AlertDialog(
+                        title: const Text('No data'),
+                        content: const Text('No data available currently to be shown.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.of(dctx).pop(), child: const Text('OK')),
+                        ],
+                      ),
+                    );
+                    return;
+                  }
+
+                  final path = '/company/${Uri.encodeComponent(t)}';
+                  final opened = openCompany(path);
+                  if (!opened) {
+                    // Not web or popup failed — fallback to in-app navigation
+                    Navigator.of(ctx).push(MaterialPageRoute(builder: (_) => CompanyDetailScreen(ticker: t)));
+                  }
+                },
+                child: display,
+              );
+            }
+
+            return display;
+          }),
         ),
       );
     }
