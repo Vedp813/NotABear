@@ -177,7 +177,7 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         // Also update provider so other parts of the app can read it immediately.
         authProvider.setPreferredColumns(columns);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Columns saved for this device')),
+          SnackBar(content: const Text('Columns saved for this device')),
         );
         return;
       }
@@ -197,7 +197,7 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         await prefs.setStringList('preferred_columns_anonymous', columns);
         authProvider.setPreferredColumns(columns);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Preferred columns saved!')),
+          SnackBar(content: const Text('Preferred columns saved!')),
         );
       } else {
         throw Exception('Failed to save preferred columns');

@@ -183,6 +183,22 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   }
 }
 
+/// Page subclass that disables transitions by returning a zero-duration route.
+class NoTransitionPage<T> extends Page<T> {
+  final Widget child;
+  NoTransitionPage({required LocalKey key, required this.child}) : super(key: key);
+
+  @override
+  Route<T> createRoute(BuildContext context) {
+    return PageRouteBuilder<T>(
+      settings: this,
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    );
+  }
+}
+
 class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   with ChangeNotifier, PopNavigatorRouterDelegateMixin<AppRoutePath> {
   @override
@@ -203,6 +219,11 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   }
 
   void _onAuthChanged() {
+    // Don't react to auth changes until the provider has completed initial
+    // initialization (prevents brief flashes of the wrong auth UI on startup)
+    try {
+      if (!(auth.isInitialized)) return;
+    } catch (_) {}
     final loggedIn = (auth.idToken ?? '').isNotEmpty;
     // If the user signed out, stay on the current public route unless it's a
     // protected page. Keep Payments and Signals visible with frosted popups;
@@ -315,42 +336,42 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     }
 
     if (_config.isLogin) {
-      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const GoogleSignInScreen()));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const GoogleSignInScreen()));
     } else if (_config.isPayments) {
       // Always show Payments tab; the screen itself handles login gating
       // with a frosted overlay if needed.
-      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
     } else if (_config.isOrderHistory) {
       if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
+        pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
       } else {
         // Standalone page (no top nav tabs)
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
+        pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
       }
     } else if (_config.isLegalSupport) {
       if (!loggedIn) {
-        pages.add(MaterialPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
+        pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
       } else {
         // Standalone page (no top nav tabs)
-        pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const LegalSupportScreen()));
+        pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const LegalSupportScreen()));
       }
     } else if (_config.isScreensList) {
       // Show the main page focused on Saved / Screens; allow anonymous access.
-      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
     } else if (_config.isSignals) {
       // Always show Signals tab; the screen itself shows frosted login overlay
       // when the user is not authenticated.
-      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
-      pages.add(MaterialPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
+      pages.add(NoTransitionPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
     } else if (_config.isCompany && _config.companyTicker != null) {
-      pages.add(MaterialPage(key: ValueKey('/company/${_config.companyTicker}'), child: CompanyDetailScreen(ticker: _config.companyTicker!)));
+      pages.add(NoTransitionPage(key: ValueKey('/company/${_config.companyTicker}'), child: CompanyDetailScreen(ticker: _config.companyTicker!)));
     } else if (_config.isHome) {
       // Home is public; Chat remains gated at the widget level.
-      pages.add(MaterialPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage()));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage()));
     } else {
       // Fallback to home for any unknown state
-      pages.add(MaterialPage(key: const ValueKey('/home'), child: const MainPage()));
+      pages.add(NoTransitionPage(key: const ValueKey('/home'), child: const MainPage()));
     }
 
     return Navigator(

@@ -1,7 +1,7 @@
 ((a,b)=>{a[b]=a[b]||{}})(self,"$__dart_deferred_initializers__")
 $__dart_deferred_initializers__.current=function(a,b,c,$){var A,B={
-bgp(){return new A.GA(null)}}
+bgv(){return new A.GB(null)}}
 A=c[0]
 B=a.updateHolder(c[7],B)
 var z=a.updateTypes([])};
-(a=>{a["avX3wcdkyZCe713BrJi2JtvWk20="]=a.current})($__dart_deferred_initializers__);
+(a=>{a["evqmQ1/n4BYLc/34muDYCSBeHeo="]=a.current})($__dart_deferred_initializers__);

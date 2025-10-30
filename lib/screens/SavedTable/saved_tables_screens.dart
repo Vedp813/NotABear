@@ -62,7 +62,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Table deleted.')));
+  ).showSnackBar(SnackBar(content: const Text('Table deleted.')));
     }
   }
 
@@ -149,7 +149,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       await fetchSavedTables();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Table updated.')));
+  ).showSnackBar(SnackBar(content: const Text('Table updated.')));
     }
   }
 

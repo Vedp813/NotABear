@@ -99,7 +99,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
 
     if (result == true) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Table updated.')));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('Table updated.')));
       _edited = true;
     }
   }
@@ -130,7 +130,7 @@ class _SavedTableDetailScreenState extends State<SavedTableDetailScreen> {
         );
         if (ok) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Table deleted successfully!')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: const Text('Table deleted successfully!')));
           _goHome();
         }
       } catch (e) {

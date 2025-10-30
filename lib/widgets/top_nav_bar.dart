@@ -3,7 +3,7 @@ import '../constants/app_theme.dart';
 import 'profile_menu.dart';
 import '../provider/auth_provider.dart';
 import 'package:provider/provider.dart';
-import '../main.dart';
+import '../main.dart' show RootRouterDelegate;
 
 class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedIndex;
@@ -15,7 +15,9 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
+  final auth = context.watch<AuthProviderSignIn>();
+  final isInitialized = auth.isInitialized;
+  final bool? isLoggedIn = isInitialized ? (auth.idToken?.isNotEmpty ?? false) : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 600;
@@ -25,21 +27,48 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
           automaticallyImplyLeading: false,
           title: Row(
             children: [
-              Image.asset(
-                'assets/Logo.png',
-                width: isMobile ? 44 : 56,
-                height: isMobile ? 44 : 56,
-              ),
-              SizedBox(width: isMobile ? 8 : AppSpacing.sm),
-              Text(
-                'Notabear',
-                style: isMobile
-                    ? AppTextStyles.heading3.copyWith(
-                        fontSize: 16,
-                        color: AppColors.accent,
-                      )
-                    : AppTextStyles.heading2.copyWith(color: AppColors.accent),
-              ),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: InkWell(
+                  onTap: () {
+                  // Prefer the provided tab callback so the app uses a single
+                  // navigation source. Otherwise fall back to router delegate
+                  // or Navigator push so clicks always go to home.
+                  if (onTabSelected != null) {
+                    onTabSelected!(0);
+                    return;
+                  }
+                  final rd = Router.of(context).routerDelegate;
+                  if (rd is RootRouterDelegate) {
+                    rd.goHome();
+                  } else {
+                    Navigator.of(context).pushNamed('/');
+                  }
+                },
+                // remove splash/hover highlight
+                hoverColor: Colors.transparent,
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                child: Row(
+                  children: [
+                    Image.asset(
+                      'assets/Logo.png',
+                      width: isMobile ? 44 : 56,
+                      height: isMobile ? 44 : 56,
+                    ),
+                    SizedBox(width: isMobile ? 8 : AppSpacing.sm),
+                    Text(
+                      'Notabear',
+                      style: isMobile
+                          ? AppTextStyles.heading3.copyWith(
+                              fontSize: 16,
+                              color: AppColors.accent,
+                            )
+                          : AppTextStyles.heading2.copyWith(color: AppColors.accent),
+                    ),
+                  ],
+                ),
+                )),
               const Spacer(),
               if (!isMobile) ...[
                 _NavTabUnderline(
@@ -161,7 +190,10 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ],
-              if (isLoggedIn)
+              if (isLoggedIn == null)
+                // reserve space while auth initializes to avoid layout/content flash
+                const SizedBox(width: 160)
+              else if (isLoggedIn)
                 ProfileMenu(
                   onLogout: () async {
                     final authProvider = Provider.of<AuthProviderSignIn>(
@@ -200,7 +232,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                         await authProvider.signOut();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Successfully signed out'),
+                            content: Text('Successfully signed out', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
                             backgroundColor: Colors.green,
                           ),
                         );

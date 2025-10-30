@@ -23,6 +23,7 @@ import 'widgets/splitter_handler.dart';
 import '../../widgets/right_panel_controller.dart';
 import '../../widgets/right_panel_controller.dart' as rpc;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'widgets/filter_panel.dart';
 import 'widgets/add_filter_dialog.dart';
 
@@ -105,11 +106,18 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // query state
   final _queryController = TextEditingController();
   String? lastScreenQuery;
+  // Per-panel queries (persisted individually). Defaults to _kBaseQueryDefault.
+  String _chatPanelQuery = _kBaseQueryDefault;
+  String _queryPanelQuery = _kBaseQueryDefault;
+  String _filterPanelQuery = _kBaseQueryDefault;
   // Deprecated: base query caching is no longer needed after decoupling filters.
 
   // Independent bases and persistence keys
   static const String _kBaseQueryDefault = 'market_capitalization > 0';
   static const String _kPrefQueryLastQuery = 'query_last_query';
+  static const String _kPrefChatQueryKey = 'panel_query_chat';
+  static const String _kPrefQueryPanelKey = 'panel_query_query';
+  static const String _kPrefFilterQueryKey = 'panel_query_filter';
   static const String _kPrefFiltersLastState = 'filters_last_state';
   String _filterBaseQuery = _kBaseQueryDefault;
 
@@ -166,6 +174,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void initState() {
     super.initState();
     _genThread();
+    // Listen for right-panel mode changes so we can auto-apply/run when the
+    // user switches between Query and Filter panels.
+    rightPanelNotifier.addListener(_onRightPanelChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
     // Panels are independent; do not auto-clear filters when switching panels.
   }
@@ -184,7 +195,53 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     _filterDebounceTimer?.cancel();
     // unsubscribe route observer
     rpc.routeObserver.unsubscribe(this);
+    rightPanelNotifier.removeListener(_onRightPanelChanged);
     super.dispose();
+  }
+
+  void _onRightPanelChanged() {
+    // Called whenever the right-hand panel switches between chat/query/filter.
+    // If the user switches to Filter or Query and the query that should be
+    // applied is different from what's currently shown in the table, auto-run
+    // the appropriate fetch so the table reflects the panel's query.
+    if (!mounted) return;
+    final mode = rightPanelNotifier.value;
+    try {
+      if (mode == RightPanelMode.filter) {
+        // Compose the filter-based query and run it if it differs from the
+        // currently shown query.
+        final filterQuery = _effectiveQueryForFetch();
+        final normalized = filterQuery.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+        final current = (lastScreenQuery ?? '').toLowerCase().trim();
+        if (normalized.isNotEmpty && normalized != current) {
+          // Update the visible query and fetch the first page for filters.
+          lastScreenQuery = normalized;
+          _filterPanelQuery = normalized;
+          _loadPage(1, normalized);
+        }
+      } else if (mode == RightPanelMode.query) {
+        // Use the visible query text in the Query panel and run it if it
+        // differs from what's currently in the table. Reuse _sendQuery for
+        // validation and persistence.
+        final q = _queryController.text.trim();
+        final normalized = q.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+        final current = (lastScreenQuery ?? '').toLowerCase().trim();
+        if (normalized.isNotEmpty && normalized != current) {
+          // Run the query (this will set lastScreenQuery when successful).
+          _sendQuery();
+        }
+      } else if (mode == RightPanelMode.chat) {
+        // When switching to chat, show/run the chat panel query if it differs.
+        final normalized = _chatPanelQuery.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+        final current = (lastScreenQuery ?? '').toLowerCase().trim();
+        if (normalized.isNotEmpty && normalized != current) {
+          lastScreenQuery = normalized;
+          _loadPage(1, normalized);
+        }
+      }
+    } catch (_) {
+      // Do not crash the listener on unexpected errors.
+    }
   }
 
   // Removed: panel switch listener no longer needed
@@ -194,9 +251,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     // backend. If the user keeps changing values, we'll wait 350ms after
     // the last change to fetch the new results.
     _filterDebounceTimer?.cancel();
-    _filterDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+    _filterDebounceTimer = Timer(const Duration(milliseconds: 350), () async {
       final combined = _effectiveQueryForFetch();
       if (combined.isNotEmpty) {
+        // Update filter panel query and persist it
+        _filterPanelQuery = combined;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_kPrefFilterQueryKey, combined);
+        } catch (_) {}
+
         _loadPage(1, combined);
         // Persist filters after a change triggers a load
         _persistFiltersSafely();
@@ -303,13 +367,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     final prefs = await SharedPreferences.getInstance();
 
     // Query: initial > saved > base
+    // Load per-panel saved queries; fall back to default base.
+    _chatPanelQuery = prefs.getString(_kPrefChatQueryKey) ?? _kBaseQueryDefault;
+    _queryPanelQuery = prefs.getString(_kPrefQueryPanelKey) ?? prefs.getString(_kPrefQueryLastQuery) ?? _kBaseQueryDefault;
+    _filterPanelQuery = prefs.getString(_kPrefFilterQueryKey) ?? _kBaseQueryDefault;
+
     if ((widget.initialQuery ?? '').isNotEmpty) {
       lastScreenQuery = widget.initialQuery!;
     } else {
-      lastScreenQuery = (prefs.getString(_kPrefQueryLastQuery) ??
-          // Back-compat with older key if present
-          prefs.getString('last_screen_query') ??
-          _kBaseQueryDefault);
+      lastScreenQuery = _queryPanelQuery; // show the query panel query by default in banner
     }
     _queryController.text = lastScreenQuery ?? _kBaseQueryDefault;
 
@@ -853,15 +919,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       if (res['action_type'] == 'screen_stock' && res['query'] != null) {
         final q = res['query'] as String;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_kPrefQueryLastQuery, q); // persist for Query panel
-        await prefs.setString('last_screen_query', q); // back-compat
+  // Persist only as chat-panel query so panels remain independent
+  await prefs.setString(_kPrefChatQueryKey, q);
+  _chatPanelQuery = q;
+        // Update table results for the chat-originated query, but do NOT
+        // mutate the Query panel state (lastScreenQuery / _queryController).
         setState(() {
-          lastScreenQuery = q;
           _sortColumn = null;
           _sortAscending = true;
         });
         await _loadPage(1, q);
-        if (mounted) _queryController.text = q;
       }
     } catch (e) {
       _snack('Error fetching stock data: $e', color: Colors.red);
@@ -997,6 +1064,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_kPrefQueryLastQuery, normalized);
+          await prefs.setString(_kPrefQueryPanelKey, normalized);
+          _queryPanelQuery = normalized;
         } catch (_) {}
       }
     } catch (e) {
@@ -1221,15 +1290,44 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                               ),
                             );
                           } else {
-                            if ((lastScreenQuery ?? '').isEmpty) return const SizedBox.shrink();
+                            // Show the active panel's query in the banner. For Query panel prefer the live text the user typed;
+                            // otherwise show the stored panel query or lastScreenQuery as fallback.
+                            String displayQuery = '';
+                            if (mode == RightPanelMode.query) {
+                              final live = _queryController.text.trim();
+                              displayQuery = live.isNotEmpty ? live : _queryPanelQuery;
+                            } else if (mode == RightPanelMode.chat) {
+                              displayQuery = _chatPanelQuery;
+                            } else {
+                              // Fallback: prefer filter panel query if available, otherwise lastScreenQuery
+                              displayQuery = _filterPanelQuery.isNotEmpty ? _filterPanelQuery : (lastScreenQuery ?? '');
+                            }
+                            if (displayQuery.isEmpty) return const SizedBox.shrink();
                             return Container(
                               width: double.infinity,
                               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
                               margin: const EdgeInsets.only(bottom: 8),
                               decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(8)),
-                              child: SelectableText(
-                                'Screen: $lastScreenQuery',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: SelectableText(
+                                      'Screen: $displayQuery',
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Copy query',
+                                    icon: const Icon(Icons.copy, color: Colors.white70),
+                                    onPressed: () async {
+                                      await Clipboard.setData(ClipboardData(text: displayQuery));
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: const Text('Query copied to clipboard'), behavior: SnackBarBehavior.floating),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ),
                             );
                           }

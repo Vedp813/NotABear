@@ -135,10 +135,20 @@ class AuthProviderSignIn extends ChangeNotifier {
   String? get uid => FirebaseAuth.instance.currentUser?.uid;
   String? _idToken;
   String? get idToken => _idToken;
+  bool _initialized = false;
+  bool get isInitialized => _initialized;
   // Always get fresh token from Firebase Auth
   Future<String?> getFreshIdToken() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return null;
+    if (user == null) {
+      // mark initialized even if there's no logged-in user so listeners
+      // (like the router) can react after the initial check completes
+      if (!_initialized) {
+        _initialized = true;
+        notifyListeners();
+      }
+      return null;
+    }
     // Force refresh to ensure validity when the tab wakes up from sleep
     final fresh = await user.getIdToken(true);
     if (fresh != null && fresh.isNotEmpty && fresh != _idToken) {
@@ -146,6 +156,11 @@ class AuthProviderSignIn extends ChangeNotifier {
       notifyListeners();
       // make sure auto-refresh continues after a manual refresh
       startAutoRefresh();
+    }
+    // Mark provider initialized (we attempted fetching token)
+    if (!_initialized) {
+      _initialized = true;
+      notifyListeners();
     }
     return fresh;
   }
@@ -181,6 +196,8 @@ class AuthProviderSignIn extends ChangeNotifier {
     if (credits != null) {
       _credits = credits;
     }
+    // mark initialized when user is explicitly set
+    if (!_initialized) _initialized = true;
     notifyListeners();
     startAutoRefresh();
   }

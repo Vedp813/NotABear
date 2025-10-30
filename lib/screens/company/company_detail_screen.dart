@@ -4,6 +4,7 @@ import '../../constants/app_theme.dart';
 import '../../services/company_service.dart';
 import '../../widgets/main_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../main.dart' show RootRouterDelegate;
 
 class CompanyDetailScreen extends StatelessWidget {
   final String ticker;
@@ -14,6 +15,46 @@ class CompanyDetailScreen extends StatelessWidget {
     // Render the company details inside the MainLayout so the top nav is shown
     return MainLayout(
       selectedIndex: 0,
+      onTabSelected: (int idx) {
+        final rd = Router.of(context).routerDelegate;
+        if (rd is RootRouterDelegate) {
+          switch (idx) {
+            case 0:
+              rd.goHome();
+              break;
+            case 1:
+              // clear any stacked routes and go to screens
+              rd.goToScreensAndClearStack();
+              break;
+            case 2:
+              rd.goSignals();
+              break;
+            case 3:
+              rd.goPayments();
+              break;
+            default:
+              rd.goHome();
+          }
+        } else {
+          // Fallback navigation for non-router environments
+          switch (idx) {
+            case 0:
+              Navigator.of(context).pushNamed('/');
+              break;
+            case 1:
+              Navigator.of(context).pushNamed('/screens');
+              break;
+            case 2:
+              Navigator.of(context).pushNamed('/signals');
+              break;
+            case 3:
+              Navigator.of(context).pushNamed('/payments');
+              break;
+            default:
+              Navigator.of(context).pushNamed('/');
+          }
+        }
+      },
       child: CompanyDetailContent(ticker: ticker),
     );
   }
@@ -109,7 +150,10 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
       _showRatioSuggestions = false;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${_labelForKey(key)} added'), backgroundColor: Colors.green),
+      SnackBar(
+        content: Text('${_labelForKey(key)} added', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+        backgroundColor: Colors.green,
+      ),
     );
   }
 
@@ -317,8 +361,13 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
                     });
                     if (context.mounted) {
                       Navigator.of(dctx).pop();
+                      // If token was present we assume user is logged in and preferences were persisted server-side
+                      final msg = (token != null && token.isNotEmpty) ? 'Ratio Preferences Saved' : 'Ratio Preferences Changed';
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Preferences saved'), backgroundColor: Colors.green),
+                        SnackBar(
+                          content: Text(msg, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+                          backgroundColor: Colors.green,
+                        ),
                       );
                     }
                   } catch (e) {
@@ -411,26 +460,36 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
                       // Header: large name + price row
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _data?['name'] ?? widget.ticker,
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Text('₹ ${_formatNumber(_data?['current_price'])}', style: const TextStyle(color: AppColors.accent, fontSize: 20, fontWeight: FontWeight.bold)),
-                                const SizedBox(width: 12),
-                                if (_data?['return_over_1year'] != null)
-                                  Text('${_data!['return_over_1year'].toString()} %', style: const TextStyle(color: AppColors.positive)),
-                                const SizedBox(width: 12),
-                                if (_data?['industry'] != null) Text(_data!['industry'], style: const TextStyle(color: Colors.white70)),
-                              ],
-                            ),
-                          ],
+                        child: InkWell(
+                          onTap: () {
+                            final rd = Router.of(context).routerDelegate;
+                            if (rd is RootRouterDelegate) {
+                              rd.goHome();
+                            } else {
+                              Navigator.of(context).pushNamed('/');
+                            }
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _data?['name'] ?? widget.ticker,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Text('₹ ${_formatNumber(_data?['current_price'])}', style: const TextStyle(color: AppColors.accent, fontSize: 20, fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: 12),
+                                  if (_data?['return_over_1year'] != null)
+                                    Text('${_data!['return_over_1year'].toString()} %', style: const TextStyle(color: AppColors.positive)),
+                                  const SizedBox(width: 12),
+                                  if (_data?['industry'] != null) Text(_data!['industry'], style: const TextStyle(color: Colors.white70)),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
 
