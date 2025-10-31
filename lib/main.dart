@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'constants/app_theme.dart';
 import 'config.dart';
 import 'provider/auth_provider.dart';
+import 'src/splash_handoff.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
@@ -219,11 +220,6 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   }
 
   void _onAuthChanged() {
-    // Don't react to auth changes until the provider has completed initial
-    // initialization (prevents brief flashes of the wrong auth UI on startup)
-    try {
-      if (!(auth.isInitialized)) return;
-    } catch (_) {}
     final loggedIn = (auth.idToken ?? '').isNotEmpty;
     // If the user signed out, stay on the current public route unless it's a
     // protected page. Keep Payments and Signals visible with frosted popups;
@@ -434,6 +430,8 @@ class _AppRootState extends State<AppRoot> {
   late final AuthProviderSignIn _auth;
   late final AppRouteInformationParser _parser;
   late final RootRouterDelegate _delegate;
+  // Whether initial bootstrap (Firebase init + token refresh) has completed.
+  final ValueNotifier<bool> _bootstrapped = ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -502,7 +500,12 @@ class _AppRootState extends State<AppRoot> {
       // ignore bootstrap errors
     }
 
-    // Bootstrap complete — HTML splash is already hidden on first frame
+    // Bootstrap complete — signal and hide the HTML splash (web only).
+    _bootstrapped.value = true;
+    try {
+      // Use the conditional splash handoff (no-op on non-web platforms).
+      hideSplash();
+    } catch (_) {}
   }
 
   @override
@@ -515,6 +518,8 @@ class _AppRootState extends State<AppRoot> {
         debugShowCheckedModeBanner: false,
         routeInformationParser: _parser,
         routerDelegate: _delegate,
+        // No in-Flutter overlay: index.html splash is used and Flutter will
+        // call hideSplash() when bootstrap completes.
       ),
     );
   }

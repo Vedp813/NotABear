@@ -54,9 +54,9 @@ q=k.h(t,"currency")
 if(q==null)q="INR"
 k=k.h(t,"order_id")
 p=C.boJ(new C.aMg(v,u))
-o=u.x
+o=u.w
 if(o==null)o="User"
-n=u.w
+n=u.r
 if(n==null)n="user@example.com"
 m=y.R
 l=B.a9(["key",s,"amount",r,"currency",q,"name","Notabear","description",e,"order_id",k,"handler",p,"prefill",B.a9(["name",o,"email",n],m,m),"theme",B.a9(["color","#3399cc"],m,m)],m,y.z)
@@ -76,17 +76,17 @@ v=B.a3(140,A.j.n()>>>16&255,A.j.n()>>>8&255,A.j.n()&255)
 u=B.aT(20)
 t=B.fw(A.ly,1)
 s=B.b([new B.d2(0,A.b0,B.a3(102,A.j.n()>>>16&255,A.j.n()>>>8&255,A.j.n()&255),A.i,20)],y.V)
-x.push(B.Ia(0,B.le(A.al,B.adI(B.b_(A.V,B.b_(r,B.aZ(B.b([E.rC,A.bB,E.En,A.ai,D.a8D,A.aM,B.uE(E.rH,A.on,new C.aMi(d),r)],w),A.o,A.l,A.aa),A.n,r,r,new B.bh(v,r,t,u,s,r,A.z),r,r,r,A.e0,r,r,420),A.n,q,r,r,r,r,r,r,r,r,r),new B.td(8,8,r)),A.b3)))}return B.lJ(r,A.j,B.fO(A.be,x,A.r,A.aW,r),r)},
+x.push(B.Ia(0,B.le(A.al,B.adI(B.b_(A.V,B.b_(r,B.aZ(B.b([E.rC,A.bB,E.En,A.ai,D.a8C,A.aM,B.uE(E.rH,A.on,new C.aMi(d),r)],w),A.o,A.l,A.aa),A.n,r,r,new B.bh(v,r,t,u,s,r,A.z),r,r,r,A.e0,r,r,420),A.n,q,r,r,r,r,r,r,r,r,r),new B.td(8,8,r)),A.b3)))}return B.lJ(r,A.j,B.fO(A.be,x,A.r,A.aW,r),r)},
 Cc(d,e,f,g,h,i){var x,w,v=null,u=B.aT(20),t=B.fw(B.a3(46,A.E.n()>>>16&255,A.E.n()>>>8&255,A.E.n()&255),2),s=B.b([new B.d2(0,A.b0,B.a3(41,A.j.n()>>>16&255,A.j.n()>>>8&255,A.j.n()&255),A.jA,16)],y.V),r=B.U(d).ok.e,q=y.p
 r=B.b([B.al(h,v,v,v,v,r==null?v:r.aCq(A.E,28,A.a7),v,v)],q)
 if(A.c.p(i.toLowerCase(),"year")){x=B.U(d).ok.r
-A.b.E(r,B.b([A.aV,B.al("\u20b9 1188",v,v,v,v,x==null?v:x.aCs(A.na,A.od,18,A.W),v,v),A.aV,B.b_(v,D.a7r,A.n,v,v,new B.bh(A.E,v,v,B.aT(6),v,v,A.z),v,v,v,D.Oq,v,v,v)],q))}r.push(A.aV)
+A.b.E(r,B.b([A.aV,B.al("\u20b9 1188",v,v,v,v,x==null?v:x.aCs(A.na,A.od,18,A.W),v,v),A.aV,B.b_(v,D.a7q,A.n,v,v,new B.bh(A.E,v,v,B.aT(6),v,v,A.z),v,v,v,D.Oq,v,v,v)],q))}r.push(A.aV)
 r.push(B.al(g,v,v,v,v,A.di.c0(A.I),v,v))
 r=B.be(r,A.dX,A.aL,A.m,0,v)
 x=B.al(i,2,A.aj,v,v,A.bN.aC9(22,A.a7),A.aO,v)
 w=B.Y(f).i("a0<1,f>")
 w=B.V(new B.a0(f,new C.aMc(this),w),w.i("az.E"))
-return B.b_(v,B.aZ(B.b([A.ai,r,A.aM,x,A.aM,B.aZ(w,A.o,A.l,A.m),A.fA,B.hp(!1,D.a8e,v,v,v,v,v,v,new C.aMd(this,e,i),v,B.kk(v,v,A.E,v,v,v,0,v,v,A.f,v,v,D.OJ,v,new B.c7(B.aT(10),A.q),v,v,v,D.a6O,v))],q),A.o,A.l,A.m),A.n,v,D.Gy,new B.bh(A.G,v,t,u,s,v,A.z),v,v,A.hn,A.dD,v,v,1/0)}}
+return B.b_(v,B.aZ(B.b([A.ai,r,A.aM,x,A.aM,B.aZ(w,A.o,A.l,A.m),A.fA,B.hp(!1,D.a8d,v,v,v,v,v,v,new C.aMd(this,e,i),v,B.kk(v,v,A.E,v,v,v,0,v,v,A.f,v,v,D.OJ,v,new B.c7(B.aT(10),A.q),v,v,v,D.a6N,v))],q),A.o,A.l,A.m),A.n,v,D.Gy,new B.bh(A.G,v,t,u,s,v,A.z),v,v,A.hn,A.dD,v,v,1/0)}}
 var z=a.updateTypes([])
 C.amr.prototype={
 $1(d){var x,w,v,u,t=this.a
@@ -124,7 +124,7 @@ C.aMh.prototype={
 $2(d,e){var x,w="Unlimited queries",v="Lock in today \u2014 new amazing features could raise the price soon ;)",u="Monthly Unlimited",t="Yearly Unlimited",s=y.s,r=this.a,q=y.p
 if(e.b<800){x=B.b([w,"Analyse stocks","Screen stocks",v],s)
 return B.aZ(B.b([r.Cc(d,99,x,"/mo","\u20b9 99",u),A.aM,r.Cc(d,999,x,"/yr","\u20b9 999",t)],q),A.o,A.l,A.m)}else{x=B.b([w,"Analyse stocks","Screen stocks",v],s)
-return new B.aF(D.ON,B.be(B.b([B.bP(r.Cc(d,99,x,"/mo","\u20b9 99",u),1),D.a0V,B.bP(r.Cc(d,999,x,"/yr","\u20b9 999",t),1)],q),A.Y,A.aL,A.m,0,null),null)}},
+return new B.aF(D.ON,B.be(B.b([B.bP(r.Cc(d,99,x,"/mo","\u20b9 99",u),1),D.a0U,B.bP(r.Cc(d,999,x,"/yr","\u20b9 999",t),1)],q),A.Y,A.aL,A.m,0,null),null)}},
 $S:775}
 C.aMi.prototype={
 $0(){B.j9(this.a,y.X).e.t8()},
@@ -147,9 +147,9 @@ return{g:x("nW"),N:x("o<@>"),V:x("D<d2>"),s:x("D<h>"),p:x("D<f>"),f:x("ax<@,@>")
 D.Oq=new B.af(10,2,10,2)
 D.OJ=new B.af(28,16,28,16)
 D.ON=new B.af(48,0,48,0)
-D.a0V=new B.cS(32,null,null,null)
-D.a6O=new B.q(!0,null,null,null,null,null,17,A.a7,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-D.a7r=new B.aI("-19%",null,A.ki,null,null,null,null,null,null,null,null)
-D.a8e=new B.aI("Get This Plan",null,null,null,null,null,null,null,null,null,null)
-D.a8D=new B.aI("Please login to purchase a plan",null,A.bM,null,null,null,null,null,null,null,null)})()};
-(a=>{a["yiDAD9d3RPwlN5+i5mM2uV6oY90="]=a.current})($__dart_deferred_initializers__);
+D.a0U=new B.cW(32,null,null,null)
+D.a6N=new B.q(!0,null,null,null,null,null,17,A.a7,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+D.a7q=new B.aI("-19%",null,A.ki,null,null,null,null,null,null,null,null)
+D.a8d=new B.aI("Get This Plan",null,null,null,null,null,null,null,null,null,null)
+D.a8C=new B.aI("Please login to purchase a plan",null,A.bM,null,null,null,null,null,null,null,null)})()};
+(a=>{a["J8SoBAQkVcUypAR63nGchnAOhpU="]=a.current})($__dart_deferred_initializers__);

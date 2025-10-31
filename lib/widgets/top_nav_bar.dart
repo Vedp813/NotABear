@@ -15,9 +15,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-  final auth = context.watch<AuthProviderSignIn>();
-  final isInitialized = auth.isInitialized;
-  final bool? isLoggedIn = isInitialized ? (auth.idToken?.isNotEmpty ?? false) : null;
+    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 600;
@@ -190,10 +188,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ],
-              if (isLoggedIn == null)
-                // reserve space while auth initializes to avoid layout/content flash
-                const SizedBox(width: 160)
-              else if (isLoggedIn)
+              if (isLoggedIn)
                 ProfileMenu(
                   onLogout: () async {
                     final authProvider = Provider.of<AuthProviderSignIn>(

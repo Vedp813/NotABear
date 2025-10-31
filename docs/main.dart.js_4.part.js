@@ -175,7 +175,7 @@ F=c[13]
 D.Iw.prototype={
 saA5(d,e){if(this.D===e)return
 this.D=e
-this.a_()},
+this.Z()},
 bd(d){var x
 if(isFinite(d))return d*this.D
 x=this.F$
@@ -270,10 +270,10 @@ if(x==null)return!0
 return new A.ep(Date.now(),0,!1).Gz(x)},
 a_U(d){A.fo(null,!1,new D.aQO(this,d),d,y.z)},
 ahE(d){var x=null,w=B.d.av(178.5)
-return A.dc(A.aZ(A.b([A.fC(B.ht,A.a3(w,B.E.n()>>>16&255,B.E.n()>>>8&255,B.E.n()&255),x,60),B.en,C.a7o,B.bB,new A.aF(C.OL,A.al("Renew your premium subscription to view "+d,x,x,x,x,A.c8(x,x,A.a3(w,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,x,x,x,x,x,x,x,16,x,x,x,x,x,!0,x,x,x,x,x,x,x,x),B.aO,x),x),B.en,A.b1K(C.QG,C.a86,new D.aQo(this),A.ain(B.aH,x,C.OH,x))],y.p),B.o,B.aL,B.m),x,x)},
+return A.dc(A.aZ(A.b([A.fC(B.ht,A.a3(w,B.E.n()>>>16&255,B.E.n()>>>8&255,B.E.n()&255),x,60),B.en,C.a7n,B.bB,new A.aF(C.OL,A.al("Renew your premium subscription to view "+d,x,x,x,x,A.c8(x,x,A.a3(w,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,x,x,x,x,x,x,x,16,x,x,x,x,x,!0,x,x,x,x,x,x,x,x),B.aO,x),x),B.en,A.b1K(C.QG,C.a85,new D.aQo(this),A.ain(B.aH,x,C.OH,x))],y.p),B.o,B.aL,B.m),x,x)},
 X1(){var x=this.c.G0(y.U)
 if((x==null?null:x.e)!=null){x.e.$1(3)
-A.qB(B.e_,new D.aQH(this),y.P)}else this.c.ac(y.q).f.ei(C.a1a)},
+A.qB(B.e_,new D.aQH(this),y.P)}else this.c.ac(y.q).f.ei(C.a19)},
 a_Y(d){var x,w,v,u,t,s,r="action_type",q="recharge_credits"
 try{x=J.bJ(d)
 w=A.aD("\\{.*\\}",!0,!1,!1).ep(x)
@@ -387,7 +387,7 @@ this.f.l()
 this.afG()},
 J(d){var x,w,v,u,t,s,r=null,q=A.dB(d,!0,y.g).f
 q=q==null?r:q.length!==0
-x=A.b_(r,C.a7z,B.n,A.a3(38,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),r,r,r,r,r,C.Oz,r,r,1/0)
+x=A.b_(r,C.a7y,B.n,A.a3(38,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),r,r,r,r,r,C.Oz,r,r,1/0)
 w=this.e
 w===$&&A.a()
 v=y.p
@@ -398,7 +398,7 @@ x=A.a3(140,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255)
 u=A.aT(20)
 t=A.fw(B.ly,1)
 s=A.b([new A.d2(0,B.b0,A.a3(102,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),B.i,20)],y.V)
-w.push(A.Ia(0,A.le(B.al,A.adI(A.b_(B.V,A.b_(r,A.aZ(A.b([F.rC,B.bB,F.En,B.ai,C.a87,B.aM,A.uE(F.rH,B.on,new D.aQR(d),r)],v),B.o,B.l,B.aa),B.n,r,r,new A.bh(x,r,t,u,s,r,B.z),r,r,r,B.e0,r,r,420),B.n,q,r,r,r,r,r,r,r,r,r),new A.td(8,8,r)),B.b3)))}return A.lJ(r,B.j,A.fO(B.be,w,B.r,B.aW,r),r)},
+w.push(A.Ia(0,A.le(B.al,A.adI(A.b_(B.V,A.b_(r,A.aZ(A.b([F.rC,B.bB,F.En,B.ai,C.a86,B.aM,A.uE(F.rH,B.on,new D.aQR(d),r)],v),B.o,B.l,B.aa),B.n,r,r,new A.bh(x,r,t,u,s,r,B.z),r,r,r,B.e0,r,r,420),B.n,q,r,r,r,r,r,r,r,r,r),new A.td(8,8,r)),B.b3)))}return A.lJ(r,B.j,A.fO(B.be,w,B.r,B.aW,r),r)},
 Uj(d,e){var x=null
 if(d)return B.d0
 if(e!=null)return A.dc(new A.aF(B.e0,A.al("Could not load trades:\n"+e,x,x,x,x,B.E_,B.aO,x),x),x,x)
@@ -426,7 +426,7 @@ return A.aZ(A.b([x,B.ai,u.a_X(v<w,v>1,v,u.ax,u.gapY(),new D.aQn(u),u.gaq_(),w,u.
 a_X(d,e,f,g,h,i,j,k,l){var x=null,w=y.p,v=A.b([A.dR(x,x,x,x,x,B.mM,x,x,e&&!g?j:x,x,x,x,x,"Previous list page")],w)
 B.b.E(v,this.ax3(f,g,i,k))
 v.push(A.dR(x,x,x,x,x,B.mL,x,x,d&&!g?h:x,x,x,x,x,"Next list page"))
-return A.be(A.b([A.bP(A.be(v,B.o,B.aL,B.m,0,x),1),A.al("Total trades: "+l,x,x,x,x,C.a5k,x,x),B.k7],w),B.o,B.l,B.m,0,x)},
+return A.be(A.b([A.bP(A.be(v,B.o,B.aL,B.m,0,x),1),A.al("Total trades: "+l,x,x,x,x,C.a5j,x,x),B.k7],w),B.o,B.l,B.m,0,x)},
 ax3(d,e,f,g){var x,w,v,u,t=A.b([],y.p),s=new D.aQP(d,t,e,f)
 if(g<=7)for(x=1;x<=g;++x)s.$1(x)
 else{s.$1(1)
@@ -465,9 +465,9 @@ $.a8()
 l=A.b([A.a3(153,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),A.a3(204,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255)],y.O)
 q=A.aT(14)
 p=A.fw(A.a3(51,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),0.5)
-s.push(A.Ia(0,A.le(m,A.adI(A.b_(n,A.dc(A.aZ(A.b([A.b_(n,C.Qp,B.n,n,n,new A.bh(A.U(d).ax.b.aW(0.3),n,n,n,A.b([new A.d2(1,B.b0,A.a3(B.d.av(76.5),B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),B.nj,8)],y.V),n,B.iq),n,n,n,B.bF,n,n,n),B.aM,A.b_(n,C.a8g,B.n,n,n,new A.bh(A.a3(153,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),n,n,A.aT(20),n,n,B.z),n,n,n,B.iX,n,n,n),B.ai,C.a7W],r),B.o,B.aL,B.m),n,n),B.n,n,n,new A.bh(n,n,p,q,n,new A.hv(B.eA,B.ii,B.b6,l,n,n),B.z),n,n,n,n,n,n,n),new A.td(5,5,n)),B.b3)))}return new A.aF(B.c8,A.im(!1,n,!0,A.fO(B.be,s,B.r,B.aW,n),n,!0,n,n,n,n,n,n,n,n,k,n,n,n,n,n,n,n),n)},
+s.push(A.Ia(0,A.le(m,A.adI(A.b_(n,A.dc(A.aZ(A.b([A.b_(n,C.Qp,B.n,n,n,new A.bh(A.U(d).ax.b.aW(0.3),n,n,n,A.b([new A.d2(1,B.b0,A.a3(B.d.av(76.5),B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),B.nj,8)],y.V),n,B.iq),n,n,n,B.bF,n,n,n),B.aM,A.b_(n,C.a8f,B.n,n,n,new A.bh(A.a3(153,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),n,n,A.aT(20),n,n,B.z),n,n,n,B.iX,n,n,n),B.ai,C.a7V],r),B.o,B.aL,B.m),n,n),B.n,n,n,new A.bh(n,n,p,q,n,new A.hv(B.eA,B.ii,B.b6,l,n,n),B.z),n,n,n,n,n,n,n),new A.td(5,5,n)),B.b3)))}return new A.aF(B.c8,A.im(!1,n,!0,A.fO(B.be,s,B.r,B.aW,n),n,!0,n,n,n,n,n,n,n,n,k,n,n,n,n,n,n,n),n)},
 DH(d,e){var x=null,w=A.aT(12)
-return A.b_(x,A.be(A.b([A.al(d+": ",x,x,x,x,C.a6G,x,x),A.bP(A.al(e,x,B.aj,x,x,B.dh,x,x),1)],y.p),B.o,B.l,B.m,0,x),B.n,x,x,new A.bh(B.b9,x,x,w,x,x,B.z),x,x,x,C.Or,x,x,x)}}
+return A.b_(x,A.be(A.b([A.al(d+": ",x,x,x,x,C.a6F,x,x),A.bP(A.al(e,x,B.aj,x,x,B.dh,x,x),1)],y.p),B.o,B.l,B.m,0,x),B.n,x,x,new A.bh(B.b9,x,x,w,x,x,B.z),x,x,x,C.Or,x,x,x)}}
 D.QC.prototype={
 l(){var x=this,w=x.c_$
 if(w!=null)w.I(0,x.ghU())
@@ -505,7 +505,7 @@ p=A.b([new A.d2(0,B.b0,A.a3(r,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),C.ni
 o=A.b([A.a3(r,B.eN.n()>>>16&255,B.eN.n()>>>8&255,B.eN.n()&255),A.a3(51,C.lo.n()>>>16&255,C.lo.n()>>>8&255,C.lo.n()&255)],w)
 n=A.a3(t,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255)
 m=y.p
-o=A.b_(a8,A.be(A.b([A.b_(a8,C.Ql,B.n,a8,a8,new A.bh(A.a3(51,B.ce.n()>>>16&255,B.ce.n()>>>8&255,B.ce.n()&255),a8,a8,A.aT(10),a8,a8,B.z),a8,a8,a8,B.c8,a8,a8,a8),B.bA,C.a8z],m),B.o,B.l,B.m,0,a8),B.n,a8,a8,new A.bh(a8,a8,new A.dg(B.q,B.q,new A.aV(n,1,B.t,-1),B.q),C.Gg,a8,new A.hv(B.bP,B.cW,B.b6,o,a8,a8),B.z),a8,a8,a8,B.dD,a8,a8,a8)
+o=A.b_(a8,A.be(A.b([A.b_(a8,C.Ql,B.n,a8,a8,new A.bh(A.a3(51,B.ce.n()>>>16&255,B.ce.n()>>>8&255,B.ce.n()&255),a8,a8,A.aT(10),a8,a8,B.z),a8,a8,a8,B.c8,a8,a8,a8),B.bA,C.a8y],m),B.o,B.l,B.m,0,a8),B.n,a8,a8,new A.bh(a8,a8,new A.dg(B.q,B.q,new A.aV(n,1,B.t,-1),B.q),C.Gg,a8,new A.hv(B.bP,B.cW,B.b6,o,a8,a8),B.z),a8,a8,a8,B.dD,a8,a8,a8)
 n=J.a5(a7.a.c,a9)
 n=a7.Dk("Stock Name",A.j(n==null?b0:n),C.Pv)
 l=J.a5(a7.a.c,"stock_ticker")
@@ -548,7 +548,7 @@ u=A.aT(20)
 s=A.fw(A.a3(r,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),1)
 p=A.b([new A.d2(0,B.b0,A.a3(t,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),C.yr,20)],q)
 o=A.b([C.qh,C.qm],w)
-o=A.be(A.b([A.b_(a8,C.Qa,B.n,a8,a8,new A.bh(a8,a8,a8,A.aT(12),A.b([new A.d2(0,B.b0,A.a3(r,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),B.jA,8)],q),new A.hv(B.bP,B.cW,B.b6,o,a8,a8),B.z),a8,a8,a8,C.qK,a8,a8,a8),B.bA,C.a8x],m),B.o,B.l,B.m,0,a8)
+o=A.be(A.b([A.b_(a8,C.Qa,B.n,a8,a8,new A.bh(a8,a8,a8,A.aT(12),A.b([new A.d2(0,B.b0,A.a3(r,C.bZ.n()>>>16&255,C.bZ.n()>>>8&255,C.bZ.n()&255),B.jA,8)],q),new A.hv(B.bP,B.cW,B.b6,o,a8,a8),B.z),a8,a8,a8,C.qK,a8,a8,a8),B.bA,C.a8w],m),B.o,B.l,B.m,0,a8)
 n=A.a3(r,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255)
 l=A.aT(12)
 k=A.fw(A.a3(13,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),1)
@@ -559,7 +559,7 @@ u=A.aT(20)
 s=A.fw(A.a3(r,C.fg.n()>>>16&255,C.fg.n()>>>8&255,C.fg.n()&255),1)
 t=A.b([new A.d2(0,B.b0,A.a3(t,C.fg.n()>>>16&255,C.fg.n()>>>8&255,C.fg.n()&255),C.yr,20)],q)
 w=A.b([B.eN,C.IU],w)
-w=A.be(A.b([A.b_(a8,C.Qf,B.n,a8,a8,new A.bh(a8,a8,a8,A.aT(12),A.b([new A.d2(0,B.b0,A.a3(r,B.ce.n()>>>16&255,B.ce.n()>>>8&255,B.ce.n()&255),B.jA,8)],q),new A.hv(B.bP,B.cW,B.b6,w,a8,a8),B.z),a8,a8,a8,C.qK,a8,a8,a8),B.bA,C.a7q],m),B.o,B.l,B.m,0,a8)
+w=A.be(A.b([A.b_(a8,C.Qf,B.n,a8,a8,new A.bh(a8,a8,a8,A.aT(12),A.b([new A.d2(0,B.b0,A.a3(r,B.ce.n()>>>16&255,B.ce.n()>>>8&255,B.ce.n()&255),B.jA,8)],q),new A.hv(B.bP,B.cW,B.b6,w,a8,a8),B.z),a8,a8,a8,C.qK,a8,a8,a8),B.bA,C.a7p],m),B.o,B.l,B.m,0,a8)
 r=A.a3(r,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255)
 p=A.aT(12)
 o=A.fw(A.a3(13,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),1)
@@ -576,7 +576,7 @@ w=A.xT(v,!u,s,t,a8,w,a8)
 if(a7.d)b2=x
 else{if(b2.a.a>700){b2=A.aT(20)
 q=A.b([new A.d2(0,B.b0,A.a3(102,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),C.ni,20)],q)
-m=A.be(A.b([A.bP(A.aZ(A.b([A.b_(a8,new D.DO(1.7777777777777777,A.le(A.aT(20),x,B.b3),a8),B.n,a8,a8,new A.bh(a8,a8,a8,b2,q,a8,B.z),a8,a8,a8,a8,a8,a8,a8),a5,a6],m),B.Y,B.l,B.m),3),C.a0U,A.bP(a4,2)],m),B.Y,B.l,B.m,0,a8)
+m=A.be(A.b([A.bP(A.aZ(A.b([A.b_(a8,new D.DO(1.7777777777777777,A.le(A.aT(20),x,B.b3),a8),B.n,a8,a8,new A.bh(a8,a8,a8,b2,q,a8,B.z),a8,a8,a8,a8,a8,a8,a8),a5,a6],m),B.Y,B.l,B.m),3),C.a0T,A.bP(a4,2)],m),B.Y,B.l,B.m,0,a8)
 b2=m}else{b2=A.aT(20)
 q=A.b([new A.d2(0,B.b0,A.a3(102,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),C.ni,20)],q)
 m=A.aZ(A.b([A.b_(a8,new D.DO(1.7777777777777777,A.le(A.aT(20),x,B.b3),a8),B.n,a8,a8,new A.bh(a8,a8,a8,b2,q,a8,B.z),a8,a8,C.lV,a8,a8,a8,a8),A.b_(a8,a4,B.n,a8,a8,a8,a8,a8,C.lV,a8,a8,a8,a8),a5,a6],m),B.o,B.l,B.m)
@@ -586,7 +586,7 @@ u===$&&A.a()
 u=A.jH(v,A.b2n(B.H,A.b_(v,A.dc(A.Vb(d,new D.aQc(this),B.l_,v,v),v,v),B.n,B.j,v,v,v,v,v,v,v,v,v),!0,4,0.5,!0,!0,u),B.a0,!1,v,new D.aQd(this),v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,v,!1,B.bI)
 x=A.b([A.a3(204,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255),A.a3(153,B.j.n()>>>16&255,B.j.n()>>>8&255,B.j.n()&255)],y.O)
 w=A.aT(24)
-return A.fO(B.be,A.b([u,A.j6(24,A.dc(A.b_(v,C.a88,B.n,v,v,new A.bh(v,v,A.fw(A.a3(51,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),1),w,v,new A.hv(B.bP,B.cW,B.b6,x,v,v),B.z),v,v,v,B.lZ,v,v,v),v,v),v,v,0,0,v,v)],y.p),B.r,B.aW,v)},
+return A.fO(B.be,A.b([u,A.j6(24,A.dc(A.b_(v,C.a87,B.n,v,v,new A.bh(v,v,A.fw(A.a3(51,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),1),w,v,new A.hv(B.bP,B.cW,B.b6,x,v,v),B.z),v,v,v,B.lZ,v,v,v),v,v),v,v,0,0,v,v)],y.p),B.r,B.aW,v)},
 Da(){var x=null,w=A.b([B.b9,C.eO],y.O)
 return A.b_(x,A.dc(A.aZ(A.b([A.fC(C.Q1,A.a3(B.d.av(76.5),B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,80),B.aM,A.al("No chart available",x,x,x,x,A.c8(x,x,A.a3(B.d.av(127.5),B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,x,x,x,x,x,x,x,16,x,x,x,x,x,!0,x,x,x,x,x,x,x,x),x,x)],y.p),B.o,B.aL,B.m),x,x),B.n,x,x,new A.bh(x,x,x,x,x,new A.hv(B.bQ,C.fX,B.b6,w,x,x),B.z),x,x,x,x,x,x,x)},
 xL(d,e,f,g){var x=null,w=A.fC(f,A.a3(153,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,20),v=A.al(d,x,x,x,x,A.c8(x,x,A.a3(153,B.f.n()>>>16&255,B.f.n()>>>8&255,B.f.n()&255),x,x,x,x,x,x,x,x,13,x,x,B.W,x,x,!0,x,0.5,x,x,x,x,x,x),x,x),u=y.p
@@ -606,7 +606,7 @@ x=7
 return A.r(s.nY(),$async$nn)
 case 7:m=g
 r=m==null?s.f:m
-if(r==null||r.length===0){n=A.cf("Authentication token not found")
+if(r==null||r.length===0){n=A.cg("Authentication token not found")
 throw A.e(n)}q=D.b6v("https","tradeideaservice-testing.up.railway.app","/api/v1/trade/get-trade-image/"+e,null)
 n=y.N
 x=8
@@ -627,7 +627,7 @@ case 13:case 10:if(p.b===200){$.aYM.m(0,e,p.w)
 n=p.w
 v=n
 x=1
-break}else{n=A.cf("Image fetch failed ("+p.b+"): "+J.aWK(p))
+break}else{n=A.cg("Image fetch failed ("+p.b+"): "+J.aWK(p))
 throw A.e(n)}u=2
 x=6
 break
@@ -652,7 +652,7 @@ x=7
 return A.r(s.nY(),$async$pb)
 case 7:k=a3
 r=k==null?s.f:k
-if(r==null||r.length===0){j=A.cf("Authentication token not found")
+if(r==null||r.length===0){j=A.cg("Authentication token not found")
 throw A.e(j)}j=y.N
 q=D.b6v("https","tradeideaservice-testing.up.railway.app","/api/v1/trade/get-trades",A.a9(["active",String(d),"page",""+a1,"limit",""+a0],j,y.z))
 x=8
@@ -677,14 +677,14 @@ m=h==null?[]:h
 j=A.dh(m,!0,i)
 v=j
 x=1
-break}else{j=A.cf("GET "+A.j(q)+" failed ("+p.b+"): "+J.aWK(p))
+break}else{j=A.cg("GET "+A.j(q)+" failed ("+p.b+"): "+J.aWK(p))
 throw A.e(j)}u=2
 x=6
 break
 case 4:u=3
 f=t.pop()
 l=A.ad(f)
-j=A.cf("Error fetching trades: "+A.j(l))
+j=A.cg("Error fetching trades: "+A.j(l))
 throw A.e(j)
 x=6
 break
@@ -711,13 +711,13 @@ $0(){var x=this.a
 x.e=new D.kc(C.lA,null,this.b,this.c,x.$ti.i("kc<1>"))},
 $S:0}
 D.aQO.prototype={
-$1(d){var x=null,w=this.b,v=y.p,u=A.aZ(A.b([A.fC(B.ht,A.U(w).ax.b,x,48),B.aM,C.a8f,B.ai,C.a7u],v),B.o,B.l,B.aa)
-return A.ig(A.b([A.eX(!1,C.a8u,x,x,x,x,x,x,new D.aQM(w),x,x),A.b1I(!1,C.a8w,B.n,x,x,x,x,x,new D.aQN(this.a,w),x,A.ain(B.E,x,x,x))],v),B.G,x,u,new A.c7(A.aT(16),B.q),C.a7D)},
+$1(d){var x=null,w=this.b,v=y.p,u=A.aZ(A.b([A.fC(B.ht,A.U(w).ax.b,x,48),B.aM,C.a8e,B.ai,C.a7t],v),B.o,B.l,B.aa)
+return A.ig(A.b([A.eX(!1,C.a8t,x,x,x,x,x,x,new D.aQM(w),x,x),A.b1I(!1,C.a8v,B.n,x,x,x,x,x,new D.aQN(this.a,w),x,A.ain(B.E,x,x,x))],v),B.G,x,u,new A.c7(A.aT(16),B.q),C.a7C)},
 $S:29}
 D.aQM.prototype={
 $0(){var x=this.a
 A.bS(x,!1).cX(null)
-x.ac(y.q).f.ei(C.a1b)},
+x.ac(y.q).f.ei(C.a1a)},
 $S:0}
 D.aQN.prototype={
 $0(){A.bS(this.b,!1).cX(null)
@@ -964,10 +964,10 @@ C.Cf=new A.b1(20,20)
 C.Gg=new A.d1(C.Cf,C.Cf,B.C,B.C)
 C.Cc=new A.b1(14,14)
 C.pe=new A.d1(C.Cc,C.Cc,B.C,B.C)
-C.a8_=new A.aI("No inactive trades right now.",null,B.bM,null,null,null,null,null,null,null,null)
-C.Iw=new A.hl(B.V,null,null,C.a8_,null)
-C.a7F=new A.aI("No active trades right now.",null,B.bM,null,null,null,null,null,null,null,null)
-C.Ix=new A.hl(B.V,null,null,C.a7F,null)
+C.a7Z=new A.aI("No inactive trades right now.",null,B.bM,null,null,null,null,null,null,null,null)
+C.Iw=new A.hl(B.V,null,null,C.a7Z,null)
+C.a7E=new A.aI("No active trades right now.",null,B.bM,null,null,null,null,null,null,null,null)
+C.Ix=new A.hl(B.V,null,null,C.a7E,null)
 C.PJ=new A.bA(58164,"MaterialIcons",!1)
 C.Qg=new A.bI(C.PJ,48,E.iE,null,null)
 C.eK=new A.hl(B.V,null,null,C.Qg,null)
@@ -1007,15 +1007,15 @@ C.Ql=new A.bI(C.PU,24,B.ce,null,null)
 C.Qp=new A.bI(B.ht,32,B.f,null,null)
 C.Q2=new A.bA(61917,"MaterialIcons",!1)
 C.QG=new A.bI(C.Q2,null,null,null,null)
-C.a1X=new A.pe("Active",null,null)
-C.a1Z=new A.pe("Inactive",null,null)
-C.T7=x([C.a1X,C.a1Z],y.p)
+C.a1W=new A.pe("Active",null,null)
+C.a1Y=new A.pe("Inactive",null,null)
+C.T7=x([C.a1W,C.a1Y],y.p)
 C.Q_=new A.bA(59133,"MaterialIcons",!1)
 C.QD=new A.bI(C.Q_,18,B.f,null,null)
-C.a0Y=new A.cS(6,null,null,null)
-C.a3p=new A.q(!0,B.f,null,null,null,null,13,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a7R=new A.aI("View Full",null,C.a3p,null,null,null,null,null,null,null,null)
-C.To=x([C.QD,C.a0Y,C.a7R],y.p)
+C.a0X=new A.cW(6,null,null,null)
+C.a3o=new A.q(!0,B.f,null,null,null,null,13,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a7Q=new A.aI("View Full",null,C.a3o,null,null,null,null,null,null,null,null)
+C.To=x([C.QD,C.a0X,C.a7Q],y.p)
 C.Mu=new A.t(1,0.7254901960784313,0.9647058823529412,0.792156862745098,B.e)
 C.Mj=new A.t(1,0.4117647058823529,0.9411764705882353,0.6823529411764706,B.e)
 C.Lu=new A.t(1,0,0.9019607843137255,0.4627450980392157,B.e)
@@ -1070,36 +1070,36 @@ C.Wj=new A.cQ([50,C.IW,100,C.M6,200,C.LZ,300,C.LX,400,C.Mq,500,C.L7,600,C.qh,700
 C.bZ=new A.ku(C.Wj,1,1,0.7568627450980392,0.027450980392156862,B.e)
 C.ni=new A.i(0,10)
 C.yr=new A.i(0,5)
-C.a0U=new A.cS(24,null,null,null)
-C.a8i=new A.aI("Please navigate to Payments to recharge your account",null,null,null,null,null,null,null,null,null,null)
+C.a0T=new A.cW(24,null,null,null)
+C.a8h=new A.aI("Please navigate to Payments to recharge your account",null,null,null,null,null,null,null,null,null,null)
 C.O2=new A.bs(5e6)
-C.a1a=new A.lN(C.a8i,null,null,null,null,null,null,null,null,null,null,null,null,C.O2,null,null,null,B.r,null)
-C.a7G=new A.aI("Premium required to view trade details",null,null,null,null,null,null,null,null,null,null)
+C.a19=new A.lN(C.a8h,null,null,null,null,null,null,null,null,null,null,null,null,C.O2,null,null,null,B.r,null)
+C.a7F=new A.aI("Premium required to view trade details",null,null,null,null,null,null,null,null,null,null)
 C.O_=new A.bs(3e6)
-C.a1b=new A.lN(C.a7G,null,null,null,null,null,null,null,B.fC,null,null,null,null,C.O_,null,null,null,B.r,null)
+C.a1a=new A.lN(C.a7F,null,null,null,null,null,null,null,B.fC,null,null,null,null,C.O_,null,null,null,B.r,null)
 C.E7=new A.q(!0,B.h7,null,null,null,null,15,null,null,null,null,null,1.6,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a5k=new A.q(!0,B.h9,null,null,null,null,14,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a6G=new A.q(!0,B.I,null,null,null,null,null,B.bW,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a7o=new A.aI("Premium Required",null,F.E5,null,null,null,null,null,null,null,null)
+C.a5j=new A.q(!0,B.h9,null,null,null,null,14,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a6F=new A.q(!0,B.I,null,null,null,null,null,B.bW,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a7n=new A.aI("Premium Required",null,F.E5,null,null,null,null,null,null,null,null)
 C.oj=new A.q(!0,B.f,null,null,null,null,20,B.a7,null,0.5,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a7q=new A.aI("Live Commentary",null,C.oj,null,null,null,null,null,null,null,null)
-C.a7u=new A.aI("To view trade details and access all premium features, please renew your subscription.",null,null,B.aO,null,null,null,null,null,null,null)
-C.a3n=new A.q(!0,C.bZ,null,null,null,null,15,B.a7,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a7z=new A.aI("Disclaimer: All signals and information on this page are for academic purpose only. This is not financial advice.",null,C.a3n,B.aO,null,null,null,null,null,null,null)
-C.a7D=new A.aI("Premium Access Required",null,B.fG,null,null,null,null,null,null,null,null)
-C.a7W=new A.aI("Tap to unlock",null,B.E0,null,null,null,null,null,null,null,null)
-C.a52=new A.q(!0,null,null,null,null,null,16,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a86=new A.aI("Renew Premium",null,C.a52,null,null,null,null,null,null,null,null)
-C.a87=new A.aI("Please login to view Signals",null,B.bM,null,null,null,null,null,null,null,null)
-C.a5H=new A.q(!0,B.f,null,null,null,null,14,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a88=new A.aI("Pinch to zoom \u2022 Double-tap to reset",null,C.a5H,null,null,null,null,null,null,null,null)
-C.a5t=new A.q(!0,null,null,null,null,null,null,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a8f=new A.aI("Your premium subscription has expired.",null,C.a5t,null,null,null,null,null,null,null,null)
-C.a6C=new A.q(!0,B.f,null,null,null,null,16,B.a7,null,0.5,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
-C.a8g=new A.aI("Premium Required",null,C.a6C,null,null,null,null,null,null,null,null)
-C.a8u=new A.aI("Later",null,null,null,null,null,null,null,null,null,null)
-C.a8w=new A.aI("Renew Premium",null,null,null,null,null,null,null,null,null,null)
-C.a8x=new A.aI("Theory",null,C.oj,null,null,null,null,null,null,null,null)
-C.a8z=new A.aI("Trade Details",null,C.oj,null,null,null,null,null,null,null,null)
+C.a7p=new A.aI("Live Commentary",null,C.oj,null,null,null,null,null,null,null,null)
+C.a7t=new A.aI("To view trade details and access all premium features, please renew your subscription.",null,null,B.aO,null,null,null,null,null,null,null)
+C.a3m=new A.q(!0,C.bZ,null,null,null,null,15,B.a7,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a7y=new A.aI("Disclaimer: All signals and information on this page are for academic purpose only. This is not financial advice.",null,C.a3m,B.aO,null,null,null,null,null,null,null)
+C.a7C=new A.aI("Premium Access Required",null,B.fG,null,null,null,null,null,null,null,null)
+C.a7V=new A.aI("Tap to unlock",null,B.E0,null,null,null,null,null,null,null,null)
+C.a51=new A.q(!0,null,null,null,null,null,16,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a85=new A.aI("Renew Premium",null,C.a51,null,null,null,null,null,null,null,null)
+C.a86=new A.aI("Please login to view Signals",null,B.bM,null,null,null,null,null,null,null,null)
+C.a5G=new A.q(!0,B.f,null,null,null,null,14,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a87=new A.aI("Pinch to zoom \u2022 Double-tap to reset",null,C.a5G,null,null,null,null,null,null,null,null)
+C.a5s=new A.q(!0,null,null,null,null,null,null,B.W,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a8e=new A.aI("Your premium subscription has expired.",null,C.a5s,null,null,null,null,null,null,null,null)
+C.a6B=new A.q(!0,B.f,null,null,null,null,16,B.a7,null,0.5,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null)
+C.a8f=new A.aI("Premium Required",null,C.a6B,null,null,null,null,null,null,null,null)
+C.a8t=new A.aI("Later",null,null,null,null,null,null,null,null,null,null)
+C.a8v=new A.aI("Renew Premium",null,null,null,null,null,null,null,null,null,null)
+C.a8w=new A.aI("Theory",null,C.oj,null,null,null,null,null,null,null,null)
+C.a8y=new A.aI("Trade Details",null,C.oj,null,null,null,null,null,null,null,null)
 C.EZ=new D.a36(null)})();(function staticFields(){$.aYM=A.n(y.N,y.D)})()};
-(a=>{a["zntAWk2OVFzj8sr7cEHJpYAXWLY="]=a.current})($__dart_deferred_initializers__);
+(a=>{a["Fs6/ZG2FoLFxNg5F/PfadLvKG20="]=a.current})($__dart_deferred_initializers__);
