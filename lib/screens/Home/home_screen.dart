@@ -1464,15 +1464,30 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                           TextButton(
                                                               style: TextButton.styleFrom(foregroundColor: Colors.white70, padding: const EdgeInsets.symmetric(horizontal: 12)),
                                                               onPressed: () async {
-                                                                // Option A: Clear all filters and restore the
-                                                                // original base view. Reset page to 1 and
-                                                                // fetch immediately so totals update.
+                                                                // Reset each active filter to the original
+                                                                // baseline range (if available) or to the
+                                                                // currently available range. Do NOT remove
+                                                                // the filter keys — this preserves the right
+                                                                // panel UI while restoring the sliders/text
+                                                                // to their original extents.
                                                                 setState(() {
-                                                                  _activeFilters.clear();
+                                                                  final baseline = _baselineRanges.isNotEmpty ? _baselineRanges : _availableRanges;
+                                                                  final newMap = <String, Map<String, double?>>{};
+                                                                  for (final k in _activeFilters.keys) {
+                                                                    final b = baseline[k];
+                                                                    if (b != null) {
+                                                                      newMap[k] = {'min': b['min'], 'max': b['max']};
+                                                                    } else {
+                                                                      // if no baseline, preserve existing values
+                                                                      newMap[k] = _activeFilters[k]!;
+                                                                    }
+                                                                  }
+                                                                  _activeFilters = newMap;
                                                                   _filtersVersion++; // structural change: rebuild panel
                                                                 });
-                                                                // load page 1 with restored query (or empty)
-                                                                await _loadPage(1, _filterBaseQuery);
+                                                                // Re-run using the reset filters so the table
+                                                                // reflects the baseline ranges.
+                                                                await _loadPage(1, _effectiveQueryForFetch());
                                                                 await _persistFiltersSafely();
                                                               },
                                                               child: const Text('Reset all'),

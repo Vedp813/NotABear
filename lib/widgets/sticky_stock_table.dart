@@ -311,10 +311,13 @@ class _StickyStockTableState extends State<StickyStockTable> {
         ),
       );
 
-      if (enableTooltip) {
+      // Only show a tooltip when the centralized header metadata provides a
+      // hover/full description. This prevents duplicate tooltips coming from
+      // both the underlying column and the central mapping — user requested
+      // preference is to show only the header_meta tooltip.
+      if (enableTooltip && meta != null && (meta['hover']?.isNotEmpty ?? false)) {
         return Tooltip(
-          // Show the full hover label (if provided) and the underlying query key on hover
-          message: unit.isNotEmpty ? '$fullTitle\n$key ($unit)' : '$fullTitle\n$key',
+          message: meta['hover']!,
           preferBelow: false,
           child: headerContent,
         );

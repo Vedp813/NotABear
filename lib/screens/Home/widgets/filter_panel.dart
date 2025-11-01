@@ -97,6 +97,19 @@ class _FilterPanelState extends State<FilterPanel> {
     final oldKeys = oldWidget.initialFilters.keys.toList();
     final newKeys = widget.initialFilters.keys.toList();
     if (!listEquals(oldKeys, newKeys)) {
+      // Avoid overwriting local user-applied filters with an empty
+      // `widget.initialFilters` which some parents send when they don't
+      // intend to reset filters (for example when switching tabs). Only
+      // replace local state when the parent actually provides a non-empty
+      // set of initial filters. Otherwise preserve _activeFilters so the
+      // user's applied min/max values remain visible.
+      if (widget.initialFilters.isEmpty) {
+        if (kDebugMode) {
+          // ignore: avoid_print
+          print('FilterPanel.didUpdateWidget: parent provided empty initialFilters; keeping local applied filters');
+        }
+        return;
+      }
       // dispose controllers for keys that will be removed
       final removed = oldKeys.where((k) => !newKeys.contains(k));
       for (var k in removed) {
@@ -174,10 +187,12 @@ class _FilterPanelState extends State<FilterPanel> {
   for (var k in _activeFilters.keys) _expanded.putIfAbsent(k, () => false);
   // ensure controllers exist for any active keys (in case values changed)
   _ensureControllersForKeys();
-    // Only render filters that have available ranges in the current data.
-    // Preserve the insertion order coming from the parent `_activeFilters` so
-    // that reordering in the Add Filter dialog is reflected here.
-    final keys = _activeFilters.keys.where((k) => widget.availableRanges.containsKey(k)).toList();
+  // Render filters that are currently active. Even when `availableRanges`
+  // is empty (for example when the backend returns no stocks) we still
+  // want to show the user's applied filters on the right so they can
+  // inspect or clear them. Preserve the insertion order coming from
+  // `_activeFilters` so reordering in the Add Filter dialog is reflected.
+  final keys = _activeFilters.keys.toList();
     return Stack(
       children: [
         SingleChildScrollView(
@@ -210,10 +225,17 @@ class _FilterPanelState extends State<FilterPanel> {
                         }
                       }),
                       children: keys.map((k) {
-                        final rng = widget.availableRanges[k]!;
-                        final cur = _activeFilters[k]!;
-                          final min = _domains[k]?['min'] ?? rng['min'] ?? 0.0;
-                          final max = _domains[k]?['max'] ?? rng['max'] ?? min;
+                          final rng = widget.availableRanges[k];
+                          final cur = _activeFilters[k]!;
+                            // Use persisted domain if available; otherwise fall
+                            // back to the availableRanges values. If both are
+                            // missing (no data) use sensible numeric defaults so
+                            // the RangeSlider remains functional.
+                            final baseMin = (_domains[k]?['min'] ?? rng?['min'] ?? 0.0).toDouble();
+                            var baseMax = (_domains[k]?['max'] ?? rng?['max'] ?? baseMin + 1.0).toDouble();
+                            if (baseMax == baseMin) baseMax = baseMin + 1.0;
+                            final min = baseMin;
+                            final max = baseMax;
                         // Use stored values (if present) without coercing to the
                         // currently available range. This preserves user-entered
                         // extremes (e.g. 27.22) even when availableRanges change after
@@ -228,7 +250,9 @@ class _FilterPanelState extends State<FilterPanel> {
                         // to be clamped away.
                         // Use persisted domain and expand if user values are outside.
                         final sliderMin = math.min(min, curMin);
-                        final sliderMax = math.max(max, curMax);
+                        var sliderMax = math.max(max, curMax);
+                        // Ensure slider domain is valid (min < max)
+                        if (sliderMax == sliderMin) sliderMax = sliderMin + 1.0;
                         // Persist potential expansion so subsequent rebuilds
                         // keep the enlarged domain and never shrink.
                         _domains[k] = {'min': sliderMin, 'max': sliderMax};
@@ -325,29 +349,29 @@ class _FilterPanelState extends State<FilterPanel> {
               children: [
                 ElevatedButton(
                   onPressed: () {
-                    for (final k in _activeFilters.keys) {
-                      final minText = _minControllers[k]?.text ?? '';
-                      final maxText = _maxControllers[k]?.text ?? '';
-                      final parsedMin = double.tryParse(minText);
-                      final parsedMax = double.tryParse(maxText);
-                      _activeFilters[k]!['min'] = parsedMin;
-                      _activeFilters[k]!['max'] = parsedMax;
-                      final rng = widget.availableRanges[k];
-                      final baseMin = (rng?['min'] ?? 0.0).toDouble();
-                      final baseMax = (rng?['max'] ?? baseMin).toDouble();
-                      final d = _domains[k] ?? {'min': baseMin, 'max': baseMax};
-                      final newDomMin = math.min(d['min'] ?? baseMin, (parsedMin ?? baseMin).toDouble());
-                      final newDomMax = math.max(d['max'] ?? baseMax, (parsedMax ?? baseMax).toDouble());
-                      _domains[k] = {'min': newDomMin, 'max': newDomMax};
-                    }
+                    // Apply the values into the local activeFilters and notify
+                    // parent. Use setState so the text fields and sliders update
+                    // immediately.
+                    setState(() {
+                      for (final k in _activeFilters.keys) {
+                        final minText = _minControllers[k]?.text ?? '';
+                        final maxText = _maxControllers[k]?.text ?? '';
+                        final parsedMin = double.tryParse(minText);
+                        final parsedMax = double.tryParse(maxText);
+                        _activeFilters[k]!['min'] = parsedMin;
+                        _activeFilters[k]!['max'] = parsedMax;
+                        final rng = widget.availableRanges[k];
+                        final baseMin = (rng?['min'] ?? 0.0).toDouble();
+                        final baseMax = (rng?['max'] ?? baseMin).toDouble();
+                        final d = _domains[k] ?? {'min': baseMin, 'max': baseMax};
+                        final newDomMin = math.min(d['min'] ?? baseMin, (parsedMin ?? baseMin).toDouble());
+                        final newDomMax = math.max(d['max'] ?? baseMax, (parsedMax ?? baseMax).toDouble());
+                        _domains[k] = {'min': newDomMin, 'max': newDomMax};
+                      }
+                    });
                     _notify();
                   },
                   child: const Text('Apply Filters'),
-                ),
-                const SizedBox(width: 12),
-                TextButton(
-                  onPressed: widget.onClear,
-                  child: const Text('Clear All'),
                 ),
               ],
             ),
