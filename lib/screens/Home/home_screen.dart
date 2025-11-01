@@ -106,6 +106,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // query state
   final _queryController = TextEditingController();
   String? lastScreenQuery;
+  // When a user runs a query that fails validation, we temporarily
+  // preserve the banner (top "Screen: ...") to show the last
+  // successful query instead of immediately reflecting the typed
+  // (invalid) query. _queryRunFailedAttempt is true between the
+  // run attempt and the user's next edit of the input.
+  bool _queryRunFailedAttempt = false;
+  String _queryBannerBackup = '';
   // Per-panel queries (persisted individually). Defaults to _kBaseQueryDefault.
   String _chatPanelQuery = _kBaseQueryDefault;
   String _queryPanelQuery = _kBaseQueryDefault;
@@ -174,6 +181,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void initState() {
     super.initState();
     _genThread();
+    _queryController.addListener(_onQueryTextChanged);
     // Listen for right-panel mode changes so we can auto-apply/run when the
     // user switches between Query and Filter panels.
     rightPanelNotifier.addListener(_onRightPanelChanged);
@@ -190,6 +198,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   void dispose() {
+    _queryController.removeListener(_onQueryTextChanged);
+    _queryController.dispose();
     _chatController.dispose();
     _chatScrollController.dispose();
     _filterDebounceTimer?.cancel();
@@ -197,6 +207,16 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     rpc.routeObserver.unsubscribe(this);
     rightPanelNotifier.removeListener(_onRightPanelChanged);
     super.dispose();
+  }
+
+  void _onQueryTextChanged() {
+    // If the user edits the query after a failed run, clear the suppressed
+    // banner so the live input is reflected again.
+    if (_queryRunFailedAttempt) {
+      setState(() {
+        _queryRunFailedAttempt = false;
+      });
+    }
   }
 
   void _onRightPanelChanged() {
@@ -1006,6 +1026,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   Future<void> _sendQuery() async {
     final text = _queryController.text.trim();
     if (text.isEmpty) return;
+    // Preserve the currently displayed banner so we can restore it if
+    // the new query fails validation. Set the 'failed attempt' flag so the
+    // banner shows the backup until the user edits the input again.
+  _queryBannerBackup = lastScreenQuery ?? _queryPanelQuery;
+    _queryRunFailedAttempt = true;
     setState(() => _isLoadingStocks = true);
     try {
       // Directly hit the Screener API instead of LLM
@@ -1029,6 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _totalPages = 1;
           _currentPage = 1;
           lastScreenQuery = normalized;
+          _queryRunFailedAttempt = false; // success (no results) -> show live input/banners
           _sortColumn = null;
           _sortAscending = true;
         });
@@ -1057,6 +1083,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _totalPages = ( (_totalStocks) / _stocksPerPage ).ceil().clamp(1, 1 << 20);
           _currentPage = 1;
           lastScreenQuery = normalized;
+          _queryRunFailedAttempt = false; // successful run -> show live/persisted banner
           _sortColumn = null;
           _sortAscending = true;
         });
@@ -1081,6 +1108,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             ],
           ),
         );
+        // Leave _queryRunFailedAttempt true so the banner keeps showing the
+        // previous successful query until the user edits the input.
       }
     } finally {
       if (mounted) setState(() => _isLoadingStocks = false);
@@ -1294,8 +1323,17 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                             // otherwise show the stored panel query or lastScreenQuery as fallback.
                             String displayQuery = '';
                             if (mode == RightPanelMode.query) {
-                              final live = _queryController.text.trim();
-                              displayQuery = live.isNotEmpty ? live : _queryPanelQuery;
+                              // Show only successful/persisted queries in the
+                              // banner. Do NOT reflect the live typed text here
+                              // (this prevents a mere focus/click from changing
+                              // the banner). If a run just failed, prefer the
+                              // backed-up last successful query until the user
+                              // edits the input.
+                              if (_queryRunFailedAttempt) {
+                                displayQuery = _queryBannerBackup.isNotEmpty ? _queryBannerBackup : _queryPanelQuery;
+                              } else {
+                                displayQuery = _queryPanelQuery.isNotEmpty ? _queryPanelQuery : (lastScreenQuery ?? '');
+                              }
                             } else if (mode == RightPanelMode.chat) {
                               displayQuery = _chatPanelQuery;
                             } else {

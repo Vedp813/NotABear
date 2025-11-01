@@ -31,6 +31,7 @@ class _QueryPanelState extends State<QueryPanel> {
   bool _suppressNextSuggestions = false;
 
   static const List<String> _operators = ['>=', '<=', '>', '<'];
+  static const List<String> _logicalOps = ['and', 'or'];
 
   @override
   void initState() {
@@ -96,9 +97,13 @@ class _QueryPanelState extends State<QueryPanel> {
       if (_operators.any((op) => op.startsWith(lower))) {
         items.insertAll(0, _operators.where((op) => op.startsWith(lower)));
       }
+      // Suggest logical operators (and/or) when typing letters
+      if (_logicalOps.any((op) => op.startsWith(lower))) {
+        items.insertAll(0, _logicalOps.where((op) => op.startsWith(lower)));
+      }
     } else {
       // No token: suggest a few helpful starters
-      items = ['rsi', 'price_to_earning', 'dividend_yield', 'return_on_equity', ..._operators];
+      items = ['rsi', 'price_to_earning', 'dividend_yield', 'return_on_equity', ..._logicalOps, ..._operators];
     }
     _suggestions = items.take(12).toList();
     _highlightIndex = _suggestions.isEmpty ? -1 : 0;

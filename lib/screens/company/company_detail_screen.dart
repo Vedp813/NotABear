@@ -12,9 +12,11 @@ class CompanyDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Render the company details inside the MainLayout so the top nav is shown
+    // Render the company details inside the MainLayout so the top nav is shown.
+    // Use -1 for selectedIndex so the company page is not visually grouped
+    // with the 'Home' tab (no tab appears selected).
     return MainLayout(
-      selectedIndex: 0,
+      selectedIndex: -1,
       onTabSelected: (int idx) {
         final rd = Router.of(context).routerDelegate;
         if (rd is RootRouterDelegate) {
