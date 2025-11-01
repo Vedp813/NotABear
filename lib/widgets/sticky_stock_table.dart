@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../constants/app_theme.dart';
+import '../constants/header_meta.dart';
 import '../utils/open_link.dart';
 import '../screens/company/company_detail_screen.dart';
 
@@ -216,7 +217,38 @@ class _StickyStockTableState extends State<StickyStockTable> {
     }
 
     // ---- builders ----
-    Widget headerCell(String title, double width, String key) {
+    // helper: humanize a key like "market_capitalization" -> "Market Capitalization"
+    String humanize(String s) {
+      if (s.isEmpty) return s;
+      if (s.contains('_')) {
+        return s
+            .split('_')
+            .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+            .join(' ');
+      }
+      return s;
+    }
+
+    // helper: produce a short label for constrained header space
+    String shortLabel(String s, [int max = 10]) {
+      final base = s.trim();
+      if (base.length <= max) return base;
+      return base.substring(0, math.max(0, max - 1)) + '…';
+    }
+
+    // helper: determine a small unit/format label for a given key
+    String unitForKey(String key) {
+      final k = key.toLowerCase();
+      if (k.contains('market_capitalization') || k.contains('sales') || k.contains('value') || k.contains('debt')) return 'Rs.Cr.';
+      if (k.contains('price') || k.contains('cmp') || k.contains('amount') || k.contains('cost')) return '₹';
+      if (k.contains('percentage') || k.contains('yield') || k.contains('ratio') || k.contains('roe') || k.contains('roce') || k.contains('growth') || k.contains('var')) return '%';
+      if (k == 's_no' || k == 's.no' || k == 'sno') return 'No.';
+      return '';
+    }
+
+    // headerMeta is imported from ../constants/header_meta.dart so it can be edited centrally.
+
+  Widget headerCell(String title, double width, String key, {bool enableTooltip = true}) {
       final isSorted = _sortColumn == key;
       final icon = isSorted
           ? (_sortAscending
@@ -224,38 +256,71 @@ class _StickyStockTableState extends State<StickyStockTable> {
                 : Icons.arrow_downward_rounded)
           : null;
 
-      return InkWell(
+      // Prefer metadata if available (only affects header visuals)
+      final meta = headerMeta[key];
+      final fullTitle = meta != null ? (meta['hover'] ?? humanize(key)) : ((title.trim().isEmpty) ? humanize(key) : (title.contains('_') ? humanize(title) : title));
+      final short = meta != null
+          ? (meta['label'] ?? shortLabel(fullTitle.replaceAll(RegExp(r"\s+Rs\.Cr\.|\s+Rs\.|\s+%"), ''), 10))
+          : shortLabel(fullTitle.replaceAll(RegExp(r"\s+Rs\.Cr\.|\s+Rs\.|\s+%"), ''), 10);
+      final unit = meta != null ? (meta['unit'] ?? unitForKey(key.isNotEmpty ? key : title)) : unitForKey(key.isNotEmpty ? key : title);
+
+      // Build the header content (keeps InkWell and visual layout the same)
+      final Widget headerContent = InkWell(
         onTap: () => _handleSort(key),
-        child: Tooltip(
-          message: key == 'market_capitalization'
-              ? 'market_capitalization in crores'
-              : title,
-          preferBelow: false,
-          child: Container(
-            width: width,
-            height: headerHeight,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            color: AppColors.surfaceColor,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
+        child: Container(
+          width: width,
+          height: headerHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          color: AppColors.surfaceColor,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      short,
+                      style: AppTextStyles.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textSecondary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                    if (unit.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2.0),
+                        child: Text(
+                          unit,
+                          style: AppTextStyles.caption.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.accent, // unit/type shown with accent color to distinguish
+                            fontSize: AppTextStyles.caption.fontSize! - 2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
                 ),
-                if (icon != null)
-                  Icon(icon, size: 14, color: AppColors.textSecondary),
-              ],
-            ),
+              ),
+              if (icon != null) Icon(icon, size: 14, color: AppColors.textSecondary),
+            ],
           ),
         ),
       );
+
+      if (enableTooltip) {
+        return Tooltip(
+          // Show the full hover label (if provided) and the underlying query key on hover
+          message: unit.isNotEmpty ? '$fullTitle\n$key ($unit)' : '$fullTitle\n$key',
+          preferBelow: false,
+          child: headerContent,
+        );
+      }
+
+      return headerContent;
     }
 
     Widget dataCell(String text, double width, int rowIdx, int colIdx) {
@@ -359,7 +424,8 @@ class _StickyStockTableState extends State<StickyStockTable> {
           children: [
             Row(
               children: List.generate(colCount, (c) {
-                return headerCell(columns[c], colWidths[c], columns[c]);
+                // Disable tooltip on the main (non-sticky) header row to avoid duplicate tooltips
+                return headerCell(columns[c], colWidths[c], columns[c], enableTooltip: false);
               }),
             ),
             ...List.generate(rows.length, (r) {

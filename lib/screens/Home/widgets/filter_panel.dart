@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../constants/header_meta.dart';
 
 class FilterPanel extends StatefulWidget {
 
@@ -158,9 +159,13 @@ class _FilterPanelState extends State<FilterPanel> {
   bool availableToAdd() => _availableKeys.any((k) => !_activeFilters.containsKey(k));
 
   String _labelFor(String key) {
-    // Use the raw column key as the label so the name stays identical to
-    // the backend column name (per UX request).
-    return key;
+    // Use centralized header metadata if available so the user sees the
+    // human friendly short label and unit (e.g. "Mar Cap (₹.Cr.)").
+    final meta = headerMeta[key];
+    final label = (meta != null && (meta['label']?.isNotEmpty ?? false)) ? meta['label']! : key;
+    final unit = (meta != null && (meta['unit']?.isNotEmpty ?? false)) ? meta['unit']! : '';
+    if (unit.isNotEmpty) return '$label ($unit)';
+    return label;
   }
 
   @override

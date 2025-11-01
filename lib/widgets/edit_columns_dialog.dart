@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:screener/config.dart';
 import '../provider/auth_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/header_meta.dart';
 
 // Top-level constant for all backend columns
 const List<String> kAllColumns = [
@@ -211,9 +212,12 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredColumns = dialogColumns
-        .where((col) => col.toLowerCase().contains(_searchText.toLowerCase()))
-        .toList();
+    final q = _searchText.toLowerCase();
+    final filteredColumns = dialogColumns.where((col) {
+      final label = headerMeta[col]?['label'] ?? '';
+      final hover = headerMeta[col]?['hover'] ?? '';
+      return col.toLowerCase().contains(q) || label.toLowerCase().contains(q) || hover.toLowerCase().contains(q);
+    }).toList();
     return AlertDialog(
       title: Row(
         children: [
@@ -254,9 +258,7 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                       horizontal: 8,
                     ),
                     elevation: isSelected ? 3 : 0,
-                    color: isSelected
-                        ? const Color(0xFFE0E0E0)
-                        : Colors.transparent,
+                    color: isSelected ? const Color(0xFFE0E0E0) : Colors.transparent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -264,13 +266,9 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                       children: [
                         if (isSelected && column != 'name')
                           ReorderableDragStartListener(
-                            // Use the visible filtered index here so the drag
-                            // handles map to the items shown in the list.
                             index: i,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
                               child: Icon(
                                 Icons.drag_handle,
                                 color: Colors.grey[700],
@@ -280,23 +278,16 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                         Expanded(
                           child: CheckboxListTile(
                             title: Text(
-                              column,
+                              _displayLabel(column),
                               style: TextStyle(
-                                color: isSelected
-                                    ? Colors.black87
-                                    : Colors.grey[400],
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
+                                color: isSelected ? Colors.black87 : Colors.grey[400],
+                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                               ),
                             ),
                             value: isSelected,
                             activeColor: Theme.of(context).colorScheme.primary,
                             checkColor: Colors.white,
-                            onChanged: column == 'name'
-                                ? null
-                                : (checked) =>
-                                      _onCheck(column, checked ?? false),
+                            onChanged: column == 'name' ? null : (checked) => _onCheck(column, checked ?? false),
                           ),
                         ),
                       ],
@@ -325,6 +316,14 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         ),
       ],
     );
+  }
+
+  String _displayLabel(String key) {
+    final meta = headerMeta[key];
+    final label = meta?['label'] ?? key;
+    final unit = meta?['unit'] ?? '';
+    if (unit.isNotEmpty) return '$label ($unit)';
+    return label;
   }
 }
 

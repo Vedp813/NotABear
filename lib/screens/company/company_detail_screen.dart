@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../constants/app_theme.dart';
+import '../../constants/header_meta.dart';
 import '../../services/company_service.dart';
 import '../../widgets/main_layout.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -174,35 +175,37 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
   }
 
   String _labelForKey(String key) {
-    switch (key) {
-      case 'current_price':
-        return 'Current Price';
-      case 'market_capitalization':
-        return 'Market Cap';
-      case 'price_to_earning':
-        return 'Stock P/E';
-      case 'return_on_equity':
-        return 'ROE';
-      case 'profit_growth_3years':
-        return 'Profit Growth 3Y';
-      case 'sales_growth_3years':
-        return 'Sales Growth 3Y';
-      case 'promoter_holding':
-        return 'Promoter Holding';
-      case 'return_over_1year':
-        return 'Return 1Y';
-      default:
-        return key.replaceAll('_', ' ');
-    }
+    // Prefer the centralized header metadata. Fall back to a readable key.
+    final meta = headerMeta[key];
+    if (meta != null && (meta['label']?.isNotEmpty ?? false)) return meta['label']!;
+    return key.replaceAll('_', ' ');
   }
 
   String _formatValueForKey(String key, dynamic value) {
     if (value == null) return '-';
-    if (key == 'current_price') return '₹ ${_formatNumber(value)}';
-    if (key == 'market_capitalization') return '₹ ${_formatNumber(value)} Cr.';
+    final meta = headerMeta[key];
+    final unit = meta?['unit'] ?? '';
+    // Try numeric parse for nicer formatting when appropriate
+    final n = double.tryParse(value.toString());
+
+    if (unit.contains('%')) {
+      // show as percentage
+      return '${value.toString()} %';
+    }
+
+    if (unit.contains('₹')) {
+      // currency formatting. If unit references Crores show Cr. suffix.
+      final inCr = unit.contains('Cr');
+      final formatted = n != null ? _formatNumber(n) : value.toString();
+      return inCr ? '₹ $formatted Cr.' : '₹ $formatted';
+    }
+
+    // Fallbacks for some legacy keys where unit wasn't present in headerMeta
     if (key.endsWith('growth_3years') || key == 'promoter_holding' || key == 'return_over_1year') {
       return '${value.toString()} %';
     }
+
+    if (n != null) return _formatNumber(n);
     return value.toString();
   }
 
