@@ -7,9 +7,8 @@ import '../../constants/app_theme.dart';
 import '../../provider/auth_provider.dart';
 import '../../services/screener_service.dart';
 import '../../config.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../../main.dart';
+import '../../services/screen_service.dart';
 
 class SavedTablesScreen extends StatefulWidget {
   const SavedTablesScreen({super.key});
@@ -31,7 +30,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
     final slug = (table['slug'] ?? table['title'] ?? '').toString();
     if (slug.isEmpty) return;
     final origin = Uri.base.origin;
-    final url = '$origin/#/screens/$slug';
+    final url = '$origin/screens/$slug';
     showDialog(
       context: context,
       builder: (context) => ShareDialog(shareUrl: url),
@@ -63,7 +62,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       });
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Table deleted.')));
+  ).showSnackBar(SnackBar(content: const Text('Table deleted.')));
     }
   }
 
@@ -104,31 +103,31 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
                     ? null
                     : () async {
                         setState(() => isLoading = true);
-                        final authProvider = Provider.of<AuthProviderSignIn>(
-                          context,
-                          listen: false,
-                        );
-                        final token = authProvider.idToken ?? '';
-                        final url = Uri.parse('$baseUrl/api/v1/screen/edit');
-                        final res = await http.put(
-                          url,
-                          headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': 'Bearer $token',
-                          },
-                          body: jsonEncode({
-                            'old_title': table['title'],
-                            'new_title': titleController.text.trim(),
-                            'description': descController.text.trim(),
-                          }),
-                        );
-                        setState(() => isLoading = false);
-                        if (res.statusCode == 200) {
-                          Navigator.pop(context, true);
-                        } else {
+                        try {
+                          final svc = const ScreenService();
+                          final ok = await svc.editScreen(
+                            context: context,
+                            title: titleController.text.trim(),
+                            description: descController.text.trim(),
+                            screenQuery: (table['screen_query'] ?? '').toString(),
+                          );
+                          setState(() => isLoading = false);
+                          if (ok) {
+                            // Close dialog and signal success
+                            // ignore: use_build_context_synchronously
+                            Navigator.pop(context, true);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Failed to update table'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setState(() => isLoading = false);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Failed to update: ${res.body}'),
+                              content: Text('Failed to update: $e'),
                             ),
                           );
                         }
@@ -150,7 +149,7 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
       await fetchSavedTables();
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Table updated.')));
+  ).showSnackBar(SnackBar(content: const Text('Table updated.')));
     }
   }
 
@@ -160,8 +159,9 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
 
   final delegate = Router.of(context).routerDelegate;
   if (delegate is RootRouterDelegate) {
-    delegate.goToSaved(slug);     // <-- instant navigation
+    delegate.goToSaved(slug);     // use Router for navigation + URL sync
   } else {
+    // Fallback for environments without our custom delegate
     Navigator.of(context).pushNamed('/screens/$slug');
   }
 }
@@ -203,35 +203,21 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
     }
   }
   
-  // Search API call
+  // Search API call via service
   Future<void> searchScreens(String title) async {
     setState(() {
       isSearching = true;
       isSearchLoading = true;
     });
-    
     try {
-      final url = Uri.parse('https://screener-backend-production-c7e2.up.railway.app/api/v1/screen/search?title=$title');
-      final res = await http.get(url);
-      
+      final svc = const ScreenService();
+      final results = await svc.searchScreens(title);
       if (!mounted) return;
-      
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        final List<dynamic> jsonList = decoded['data'] ?? [];
-        setState(() {
-          searchResults = List<Map<String, dynamic>>.from(jsonList);
-          isSearchLoading = false;
-        });
-      } else {
-        print('Failed to search screens: ${res.statusCode} ${res.body}');
-        setState(() {
-          searchResults = [];
-          isSearchLoading = false;
-        });
-      }
+      setState(() {
+        searchResults = results;
+        isSearchLoading = false;
+      });
     } catch (e) {
-      print('Error searching screens: $e');
       if (mounted) {
         setState(() {
           searchResults = [];
@@ -244,61 +230,44 @@ class _SavedTablesScreenState extends State<SavedTablesScreen> {
   Future<void> fetchPopularScreens() async {
     setState(() => isPopularLoading = true);
     try {
-      final url = Uri.parse('https://screener-backend-production-c7e2.up.railway.app/api/v1/screen/get-all-theme-based-screens');
-      // API expects JSON body
-      final res = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'page': 1, 'limit': 20}),
-      );
+      final svc = const ScreenService();
+      final list = await svc.getThemeBasedScreens(page: 1, limit: 20);
       if (!mounted) return;
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        final List<dynamic> jsonList = decoded['data'] ?? [];
-        popularScreens = List<Map<String, dynamic>>.from(jsonList);
-      } else {
-        print('Failed to fetch popular screens: ${res.statusCode} ${res.body}');
-        popularScreens = [];
-      }
+      setState(() {
+        popularScreens = list;
+        isPopularLoading = false;
+      });
     } catch (e) {
-      print('Error fetching popular screens: $e');
-      popularScreens = [];
+      if (!mounted) return;
+      setState(() {
+        popularScreens = [];
+        isPopularLoading = false;
+      });
     }
-    if (!mounted) return;
-    setState(() => isPopularLoading = false);
   }
 
   Future<void> fetchSavedTables() async {
     setState(() => isLoading = true);
     try {
-      final url = Uri.parse('$baseUrl/api/v1/screen/get-all');
-      final authProvider = Provider.of<AuthProviderSignIn>(
-        context,
-        listen: false,
-      );
-      final token = authProvider.idToken ?? '';
-      await Future.delayed(
-        const Duration(milliseconds: 300),
-      ); // Optional: simulate network delay
-      final res = await http.post(
-        url,
-        headers: {'Authorization': 'Bearer $token'},
-      );
+      final svc = const ScreenService();
+      final list = await svc.getSavedScreens(context);
       if (!mounted) return;
-      if (res.statusCode == 200) {
-        final data = res.body;
-        final decoded = jsonDecode(data);
-        final List<dynamic> jsonList = decoded['data'] ?? [];
-        savedTables = List<Map<String, dynamic>>.from(jsonList);
-      } else {
-        print('Failed to fetch tables: ${res.statusCode} ${res.body}');
-      }
+      setState(() {
+        savedTables = List<Map<String, dynamic>>.from(list);
+        savedTables.sort((a, b) {
+          final sa = (a['title'] ?? '').toString().toLowerCase();
+          final sb = (b['title'] ?? '').toString().toLowerCase();
+          return sa.compareTo(sb);
+        });
+        isLoading = false;
+      });
     } catch (e) {
-      print('Error fetching saved tables: $e');
-      savedTables = [];
+      if (!mounted) return;
+      setState(() {
+        savedTables = [];
+        isLoading = false;
+      });
     }
-    if (!mounted) return;
-    setState(() => isLoading = false);
   }
 
   Future<void> openTable(int index) async {

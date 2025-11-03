@@ -11,65 +11,157 @@ import 'package:http/http.dart' as http;
 import 'constants/app_theme.dart';
 import 'config.dart';
 import 'provider/auth_provider.dart';
+import 'src/splash_handoff.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
-import 'screens/payments_screen.dart';
-import 'screens/Signals/signals.dart';
+import 'screens/order_history_screen.dart';
+import 'screens/legal_support_screen.dart';
+import 'screens/company/company_detail_screen.dart';
+// payments and signals are now shown inside MainPage so the direct imports
+// here are no longer needed.
 
 /// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
+  final String? companyTicker;
   final bool isLogin;
   final bool isHome;
   final bool isPayments;
   final bool isSignals;
+  final bool isOrderHistory;
+  final bool isLegalSupport;
+  final bool isScreensList;
+  final bool isCompany;
+  // no per-signal id routing; signals is a list page only
 
   AppRoutePath.home()
       : slug = null,
+        companyTicker = null,
         isLogin = false,
         isHome = true,
         isPayments = false,
-        isSignals = false;
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+    isScreensList = false,
+    isCompany = false;
+  AppRoutePath.screensList()
+      : slug = null,
+        companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+  isScreensList = true,
+  isCompany = false;
+  // removed signalDetail route (no id in URL)
   AppRoutePath.login()
       : slug = null,
+    companyTicker = null,
         isLogin = true,
         isHome = false,
         isPayments = false,
-        isSignals = false;
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.savedTable(this.slug)
       : isLogin = false,
+    companyTicker = null,
         isHome = false,
         isPayments = false,
-        isSignals = false;
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.payments()
       : slug = null,
+    companyTicker = null,
         isLogin = false,
         isHome = false,
         isPayments = true,
-        isSignals = false;
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+  isScreensList = false,
+  isCompany = false;
   AppRoutePath.signals()
+      : slug = null,
+    companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = true,
+        isOrderHistory = false,
+        isLegalSupport = false,
+  isScreensList = false,
+  isCompany = false;
+  AppRoutePath.orderHistory()
+      : slug = null,
+    companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = true,
+        isLegalSupport = false,
+  isScreensList = false,
+  isCompany = false;
+  AppRoutePath.legalSupport()
+      : slug = null,
+    companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = true,
+  isScreensList = false,
+  isCompany = false;
+  AppRoutePath.company(this.companyTicker)
       : slug = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
-        isSignals = true;
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+        isScreensList = false,
+        isCompany = true;
 }
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   @override
   Future<AppRoutePath> parseRouteInformation(
       RouteInformation routeInformation) async {
-    final loc = routeInformation.location ?? '/';
-    final path = loc.startsWith('#') ? loc.substring(1) : loc; // hash strategy
-    final uri = Uri.parse(path);
+  final rawLoc = routeInformation.location;
+  // routeInformation.location can be either a path ('/screens') or an
+  // absolute URL ('http://localhost:9000/screens/...') depending on the
+  // platform and provider. Parse as a URI and use its path component so
+  // route matching works reliably.
+  final uri = Uri.parse(rawLoc);
+  final path = uri.path.isEmpty ? '/' : uri.path;
 
-    if (uri.path == '/home' || uri.path == '/') return AppRoutePath.home();
-    if (uri.path == '/payments') return AppRoutePath.payments();
-    if (uri.path == '/signals') return AppRoutePath.signals();
-    if (uri.path == '/login') return AppRoutePath.login();
-    if (uri.path.startsWith('/screens/')) {
-      final slug = uri.path.substring('/screens/'.length);
+  // Treat '/' and '/home' as the public home page. '/login' is the explicit login route.
+  if (path == '/' || path == '/home') return AppRoutePath.home();
+  if (path == '/login') return AppRoutePath.login();
+    if (path == '/payments') return AppRoutePath.payments();
+    if (path == '/order-history') return AppRoutePath.orderHistory();
+    if (path == '/legal-support') return AppRoutePath.legalSupport();
+    if (path == '/signals') return AppRoutePath.signals();
+    if (path == '/screens') return AppRoutePath.screensList();
+    if (path == '/login') return AppRoutePath.login();
+    if (path.startsWith('/company/')) {
+      final ticker = path.substring('/company/'.length);
+      return AppRoutePath.company(ticker);
+    }
+    if (path.startsWith('/screens/')) {
+      final slug = path.substring('/screens/'.length);
       return AppRoutePath.savedTable(slug);
     }
     return AppRoutePath.home();
@@ -77,13 +169,34 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
 
   @override
   RouteInformation restoreRouteInformation(AppRoutePath configuration) {
-    if (configuration.isLogin) return const RouteInformation(location: '/login');
+  // When the app is on the login route, use '/login'
+  if (configuration.isLogin) return const RouteInformation(location: '/login');
     if (configuration.isPayments) return const RouteInformation(location: '/payments');
-    if (configuration.isSignals) return const RouteInformation(location: '/signals');
+  if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
+  if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
+  if (configuration.isSignals) return const RouteInformation(location: '/signals');
+  if (configuration.isScreensList) return const RouteInformation(location: '/screens');
+    if (configuration.isCompany && configuration.companyTicker != null) return RouteInformation(location: '/company/${configuration.companyTicker}');
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
     return const RouteInformation(location: '/home');
+  }
+}
+
+/// Page subclass that disables transitions by returning a zero-duration route.
+class NoTransitionPage<T> extends Page<T> {
+  final Widget child;
+  NoTransitionPage({required LocalKey key, required this.child}) : super(key: key);
+
+  @override
+  Route<T> createRoute(BuildContext context) {
+    return PageRouteBuilder<T>(
+      settings: this,
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+    );
   }
 }
 
@@ -93,14 +206,37 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   final AuthProviderSignIn auth;
-  bool _booting = true;
+  // Do not gate UI behind a router-level splash; HTML splash covers pre-frame.
+  // Start the router on the public home route by default.
   AppRoutePath _config = AppRoutePath.home();
 
   // NEW: remember where to go after login
   String? _returnSlug;
 
   RootRouterDelegate(this.auth) {
-    auth.addListener(notifyListeners);
+    // Listen to auth changes and update route accordingly so the browser URL
+    // stays in sync when the user signs in or out.
+    auth.addListener(_onAuthChanged);
+  }
+
+  void _onAuthChanged() {
+    final loggedIn = (auth.idToken ?? '').isNotEmpty;
+    // If the user signed out, stay on the current public route unless it's a
+    // protected page. Keep Payments and Signals visible with frosted popups;
+    // protect only Order History and Legal & Support.
+    if (!loggedIn) {
+      final isProtected = _config.isOrderHistory || _config.isLegalSupport;
+      if (isProtected) {
+        _config = AppRoutePath.login();
+        notifyListeners();
+      }
+      return;
+    }
+    // If the user signed in and we're on the login screen, move to home.
+    if (_config.isLogin) {
+      _config = AppRoutePath.home();
+      notifyListeners();
+    }
   }
 
   // ---------- tiny navigation helpers ----------
@@ -113,6 +249,29 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   void goToSaved(String slug) {
     _config = AppRoutePath.savedTable(slug);
     notifyListeners();
+  }
+
+  void goToScreens() {
+    _config = AppRoutePath.screensList();
+    notifyListeners();
+  }
+
+  /// Navigate to the screens list and clear any extra navigator entries that
+  /// may have been pushed directly (fallback Navigator.push flows). This
+  /// helps keep the router as the single source of truth for navigation and
+  /// avoids cases where the user must click a tab twice because of leftover
+  /// stacked routes.
+  void goToScreensAndClearStack() {
+    _config = AppRoutePath.screensList();
+    notifyListeners();
+    // Clear any non-router pushes that might still be on the native
+    // Navigator stack (run after the current frame so the Router has applied
+    // its new pages).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      } catch (_) {}
+    });
   }
 
   void goHome() {
@@ -132,22 +291,19 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     notifyListeners();
   }
   // ---------------------------------------------
-
-  void finishBoot() {
-    if (!_booting) return;
-    _booting = false;
-    notifyListeners();
-  }
+  // No router-level finishBoot; we render immediately.
 
   @override
   void dispose() {
-    auth.removeListener(notifyListeners);
+    auth.removeListener(_onAuthChanged);
     super.dispose();
   }
 
   @override
   Future<void> setNewRoutePath(AppRoutePath configuration) async {
     _config = configuration;
+    // Make sure the router rebuilds when the OS/browser requests a path change
+    notifyListeners();
   }
 
   @override
@@ -155,37 +311,63 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   @override
   Widget build(BuildContext context) {
-    if (_booting) {
-      return Navigator(
-        key: navigatorKey,
-        pages: const [MaterialPage(child: SplashScreen())],
-        onPopPage: (route, result) => route.didPop(result),
-      );
-    }
+    // Render pages right away; HTML splash covers pre-first-frame only.
 
     final loggedIn = (auth.idToken ?? '').isNotEmpty;
     final pages = <Page>[];
 
+    // Small helper to produce a stable key for the current route so the
+    // Navigator can tell when the intended page changes (important when
+    // switching tabs via URL without pushing new routes).
+    String canonicalKeyFor(AppRoutePath c) {
+      if (c.isLogin) return '/login';
+      if (c.isPayments) return '/payments';
+      if (c.isOrderHistory) return '/order-history';
+      if (c.isLegalSupport) return '/legal-support';
+      if (c.isSignals) return '/signals';
+      if (c.isScreensList) return '/screens';
+      if (c.isCompany && c.companyTicker != null) return '/company/${c.companyTicker}';
+      if (c.slug != null) return '/screens/${c.slug}';
+      return '/home';
+    }
+
     if (_config.isLogin) {
-      pages.add(const MaterialPage(child: GoogleSignInScreen()));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const GoogleSignInScreen()));
     } else if (_config.isPayments) {
+      // Always show Payments tab; the screen itself handles login gating
+      // with a frosted overlay if needed.
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
+    } else if (_config.isOrderHistory) {
       if (!loggedIn) {
-        pages.add(const MaterialPage(child: GoogleSignInScreen()));
+        pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
       } else {
-        pages.add(const MaterialPage(child: PaymentsScreen()));
+        // Standalone page (no top nav tabs)
+        pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
       }
+    } else if (_config.isLegalSupport) {
+      if (!loggedIn) {
+        pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
+      } else {
+        // Standalone page (no top nav tabs)
+        pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const LegalSupportScreen()));
+      }
+    } else if (_config.isScreensList) {
+      // Show the main page focused on Saved / Screens; allow anonymous access.
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
     } else if (_config.isSignals) {
-      if (!loggedIn) {
-        pages.add(const MaterialPage(child: GoogleSignInScreen()));
-      } else {
-        pages.add(const MaterialPage(child: SignalsScreen()));
-      }
+      // Always show Signals tab; the screen itself shows frosted login overlay
+      // when the user is not authenticated.
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
-      pages.add(MaterialPage(child: SavedTableDetailScreen(slug: _config.slug!)));
-    } else if (_config.isHome && loggedIn) {
-      pages.add(const MaterialPage(child: MainPage()));
+      pages.add(NoTransitionPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
+    } else if (_config.isCompany && _config.companyTicker != null) {
+      pages.add(NoTransitionPage(key: ValueKey('/company/${_config.companyTicker}'), child: CompanyDetailScreen(ticker: _config.companyTicker!)));
+    } else if (_config.isHome) {
+      // Home is public; Chat remains gated at the widget level.
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage()));
     } else {
-      pages.add(const MaterialPage(child: GoogleSignInScreen()));
+      // Fallback to home for any unknown state
+      pages.add(NoTransitionPage(key: const ValueKey('/home'), child: const MainPage()));
     }
 
     return Navigator(
@@ -209,54 +391,29 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     _config = AppRoutePath.signals();
     notifyListeners();
   }
-}
 
-
-/// ---------- SPLASH ----------
-class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF181818),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo, not rotating
-            Image.asset('assets/Logo.png', width: 120, height: 120),
-            const SizedBox(height: 36),
-            const Text(
-              'Notabear: Your wealth-hunting bear',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w400,
-                fontFamily: 'Georgia', 
-                letterSpacing: 0.2,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 48),
-            SizedBox(
-              width: 30,
-              height: 30,
-              child: CircularProgressIndicator(
-                strokeWidth: 6,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)), // blue accent
-                backgroundColor: Colors.white24,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  void goOrderHistory() {
+    _config = AppRoutePath.orderHistory();
+    notifyListeners();
   }
+
+  void goLegalSupport() {
+    _config = AppRoutePath.legalSupport();
+    notifyListeners();
+  }
+
+  // no per-signal navigation helper (signals is list-only)
 }
+
+
+// No in-app splash; the HTML splash in index.html covers initial blank.
 
 /// ---------- ENTRY ----------
 void main() {
-  setUrlStrategy(const HashUrlStrategy());
+  // Use path-based URLs (e.g. /screens) instead of hash-based URLs (#/screens).
+  // Note: when deploying to a web server you must configure it to serve
+  // index.html for all app routes so deep links work (typical rewrite rule).
+  setUrlStrategy(PathUrlStrategy());
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const AppRoot());
 }
@@ -273,6 +430,8 @@ class _AppRootState extends State<AppRoot> {
   late final AuthProviderSignIn _auth;
   late final AppRouteInformationParser _parser;
   late final RootRouterDelegate _delegate;
+  // Whether initial bootstrap (Firebase init + token refresh) has completed.
+  final ValueNotifier<bool> _bootstrapped = ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -341,8 +500,12 @@ class _AppRootState extends State<AppRoot> {
       // ignore bootstrap errors
     }
 
-    // 3) Switch router from Splash to real pages
-    _delegate.finishBoot();
+    // Bootstrap complete — signal and hide the HTML splash (web only).
+    _bootstrapped.value = true;
+    try {
+      // Use the conditional splash handoff (no-op on non-web platforms).
+      hideSplash();
+    } catch (_) {}
   }
 
   @override
@@ -355,6 +518,8 @@ class _AppRootState extends State<AppRoot> {
         debugShowCheckedModeBanner: false,
         routeInformationParser: _parser,
         routerDelegate: _delegate,
+        // No in-Flutter overlay: index.html splash is used and Flutter will
+        // call hideSplash() when bootstrap completes.
       ),
     );
   }

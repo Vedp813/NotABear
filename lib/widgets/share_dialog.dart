@@ -60,7 +60,7 @@ class ShareDialog extends StatelessWidget {
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: shareUrl));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Link copied!')),
+                              SnackBar(content: const Text('Link copied!')),
                             );
                           },
                         ),
@@ -162,9 +162,9 @@ class ShareDialog extends StatelessWidget {
       default:
         // Fallback - just copy to clipboard
         Clipboard.setData(ClipboardData(text: url));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Link copied to clipboard')),
-        );
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: const Text('Link copied to clipboard')),
+          );
         return;
     }
     

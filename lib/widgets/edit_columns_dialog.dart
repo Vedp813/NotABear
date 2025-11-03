@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:provider/provider.dart';
 import 'package:screener/config.dart';
 import '../provider/auth_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/header_meta.dart';
 
 // Top-level constant for all backend columns
 const List<String> kAllColumns = [
@@ -71,12 +73,19 @@ class EditColumnsDialog extends StatefulWidget {
   final List<String> allColumns;
   final List<String> selectedColumns;
   final void Function(List<String> newSelected) onApply;
+  /// When true, the dialog will save the selected columns as preferred
+  /// columns on Apply by calling the backend. Set to false when the dialog
+  /// is used for temporary selections (for example the Add Filter dialog).
+  final bool saveOnApply;
+  final String? title;
 
   const EditColumnsDialog({
     super.key,
     required this.allColumns,
     required this.selectedColumns,
     required this.onApply,
+    this.saveOnApply = true,
+    this.title,
   });
 
   @override
@@ -110,22 +119,40 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
 
   void _onReorder(int oldIndex, int newIndex) {
     setState(() {
-      int selectedCount = tempSelected.length;
-      if (oldIndex < selectedCount && newIndex <= selectedCount) {
-        if (newIndex > oldIndex) newIndex--;
-        final item = selected.removeAt(oldIndex);
-        selected.insert(newIndex, item);
-        dialogColumns = [
-          ...selected,
-          ...widget.allColumns.where((c) => !selected.contains(c)),
-        ];
+      // Reorder needs to map visible filtered indexes back to dialogColumns
+      final visible = dialogColumns.where((col) => col.toLowerCase().contains(_searchText.toLowerCase())).toList();
+      if (oldIndex < 0 || oldIndex >= visible.length) return;
+      if (newIndex < 0) newIndex = 0;
+      if (newIndex > visible.length) newIndex = visible.length;
+      final moved = visible[oldIndex];
+      // compute absolute indexes in dialogColumns
+      final oldAbs = dialogColumns.indexOf(moved);
+      // adjust newIndex to absolute position
+      int newAbs;
+      if (newIndex == visible.length) {
+        // moving to end of visible list: place after the last visible item
+        final lastVisible = visible.isNotEmpty ? visible.last : null;
+        newAbs = lastVisible != null ? dialogColumns.indexOf(lastVisible) + 1 : dialogColumns.length;
+      } else {
+        final target = visible[newIndex];
+        newAbs = dialogColumns.indexOf(target);
       }
+      if (oldAbs < 0) return;
+      // perform movement in dialogColumns
+      final item = dialogColumns.removeAt(oldAbs);
+      if (newAbs > oldAbs) newAbs--; // account for removal shifting
+      dialogColumns.insert(newAbs, item);
+      // regenerate selected order from dialogColumns keeping only selected items first
+      selected = dialogColumns.where((c) => tempSelected.contains(c)).toList();
+      dialogColumns = [
+        ...selected,
+        ...widget.allColumns.where((c) => !selected.contains(c)),
+      ];
     });
   }
 
   void _onCheck(String column, bool checked) {
     setState(() {
-      int selectedCount = tempSelected.length;
       if (checked) {
         tempSelected.add(column);
         if (!selected.contains(column)) selected.add(column);
@@ -145,7 +172,15 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
       final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
       String? token = authProvider.idToken;
       if (token == null || token.isEmpty) {
-        throw Exception('Authentication token not found');
+        // Anonymous user: persist locally so they can customize columns.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList('preferred_columns_anonymous', columns);
+        // Also update provider so other parts of the app can read it immediately.
+        authProvider.setPreferredColumns(columns);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: const Text('Columns saved for this device')),
+        );
+        return;
       }
       final headers = <String, String>{
         'Content-Type': 'application/json',
@@ -158,8 +193,12 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         body: jsonEncode({'preferred_columns': columns}),
       );
       if (response.statusCode == 200) {
+        // Mirror backend-saved preference locally as well.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList('preferred_columns_anonymous', columns);
+        authProvider.setPreferredColumns(columns);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Preferred columns saved!')),
+          SnackBar(content: const Text('Preferred columns saved!')),
         );
       } else {
         throw Exception('Failed to save preferred columns');
@@ -173,15 +212,18 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final filteredColumns = dialogColumns
-        .where((col) => col.toLowerCase().contains(_searchText.toLowerCase()))
-        .toList();
+    final q = _searchText.toLowerCase();
+    final filteredColumns = dialogColumns.where((col) {
+      final label = headerMeta[col]?['label'] ?? '';
+      final hover = headerMeta[col]?['hover'] ?? '';
+      return col.toLowerCase().contains(q) || label.toLowerCase().contains(q) || hover.toLowerCase().contains(q);
+    }).toList();
     return AlertDialog(
       title: Row(
-        children: const [
-          Icon(Icons.view_column, color: Colors.blueGrey),
-          SizedBox(width: 8),
-          Text('Edit Table Columns'),
+        children: [
+          const Icon(Icons.view_column, color: Colors.blueGrey),
+          const SizedBox(width: 8),
+          Text(widget.title ?? 'Edit Table Columns'),
         ],
       ),
       content: SizedBox(
@@ -216,9 +258,7 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                       horizontal: 8,
                     ),
                     elevation: isSelected ? 3 : 0,
-                    color: isSelected
-                        ? const Color(0xFFE0E0E0)
-                        : Colors.transparent,
+                    color: isSelected ? const Color(0xFFE0E0E0) : Colors.transparent,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -226,11 +266,9 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                       children: [
                         if (isSelected && column != 'name')
                           ReorderableDragStartListener(
-                            index: dialogColumns.indexOf(column),
+                            index: i,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
                               child: Icon(
                                 Icons.drag_handle,
                                 color: Colors.grey[700],
@@ -240,23 +278,16 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
                         Expanded(
                           child: CheckboxListTile(
                             title: Text(
-                              column,
+                              _displayLabel(column),
                               style: TextStyle(
-                                color: isSelected
-                                    ? Colors.black87
-                                    : Colors.grey[400],
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.normal,
+                                color: isSelected ? Colors.black87 : Colors.grey[400],
+                                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
                               ),
                             ),
                             value: isSelected,
                             activeColor: Theme.of(context).colorScheme.primary,
                             checkColor: Colors.white,
-                            onChanged: column == 'name'
-                                ? null
-                                : (checked) =>
-                                      _onCheck(column, checked ?? false),
+                            onChanged: column == 'name' ? null : (checked) => _onCheck(column, checked ?? false),
                           ),
                         ),
                       ],
@@ -275,14 +306,24 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
         ),
         ElevatedButton(
           onPressed: () async {
-            await savePreferredColumns(List<String>.from(selected));
+            // Only persist preferred columns when explicitly requested.
+            if (widget.saveOnApply) {
+              await savePreferredColumns(List<String>.from(selected));
+            }
             widget.onApply(List<String>.from(selected));
-            Navigator.pop(context);
           },
           child: const Text('Apply'),
         ),
       ],
     );
+  }
+
+  String _displayLabel(String key) {
+    final meta = headerMeta[key];
+    final label = meta?['label'] ?? key;
+    final unit = meta?['unit'] ?? '';
+    if (unit.isNotEmpty) return '$label ($unit)';
+    return label;
   }
 }
 

@@ -4,6 +4,56 @@
 <head>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="https://apis.google.com/js/api.js"></script>
+  <script>
+    // Ensure gapi.client is available for pages that call gapi.client.setToken
+    // The Google Identity Services token client will attempt to pass the token
+    // to gapi.client if it's loaded. Load the gapi client library proactively.
+    (function loadGapiClient() {
+      function tryLoad() {
+        if (window.gapi && typeof window.gapi.load === 'function') {
+          try {
+            window.gapi.load('client', function() {
+              // Initialize gapi.client with an API key and at least one discovery doc
+              // so that token clients can pass tokens to gapi.client.
+              try {
+                window.gapi.client.init({
+                  apiKey: firebaseConfig.apiKey,
+                  discoveryDocs: [
+                    'https://www.googleapis.com/discovery/v1/apis/people/v1/rest'
+                  ]
+                }).then(function() {
+                  console.info('gapi.client initialized');
+                }, function(err) {
+                  console.warn('gapi.client.init failed', err);
+                });
+              } catch (e) {
+                console.warn('gapi.client init error', e);
+              }
+            });
+          } catch (e) {
+            console.warn('gapi.client load error', e);
+          }
+        } else {
+          // Retry a few times while gapi becomes available
+          setTimeout(tryLoad, 150);
+        }
+      }
+      tryLoad();
+    })();
+  </script>
+    <script>
+      // Expose a minimal firebase config on window so other inline scripts can access it
+      // (the module script below also defines a local `firebaseConfig` const).
+      window.firebaseConfig = {
+        apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+        authDomain: "screener-backend-298af.firebaseapp.com",
+        projectId: "screener-backend-298af",
+        storageBucket: "screener-backend-298af.firebasestorage.app",
+        messagingSenderId: "523529661038",
+        appId: "1:523529661038:web:07a68e74615a7e526f147f",
+        measurementId: "G-48TXE0BF7S"
+      };
+    </script>
   <!--
     If you are serving your web app in a path other than the root, change the
     href value below to reflect the base path you are serving from.
@@ -59,7 +109,7 @@
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/Logo.png" />
+  <link rel="icon" type="image/png" href="assets/assets/Logo.png" />
 
   <title>Notabear: Your wealth-hunting bear.</title>
   <script>
@@ -81,33 +131,36 @@
       });
   </script>
   <link rel="manifest" href="manifest.json?v=20250908">
-</head>
+  <style>
+    /* Hide Flutter web loader progress bar if injected by bootstrap */
+    .flutter-loader, .flutter-loader__progress { display: none !important; }
+    @keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
+  </style>
+  </head>
 
-<body style="background:#181818;">
+  <body style="background:#0f0f0f;">
+  <!-- Lightweight HTML splash to cover pre-first-frame blank time -->
   <div id="splash"
-    style="position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:#181818;">
-    <img src="assets/Logo.png" width="80" alt="Logo" style="margin-bottom:24px;" />
-    <p style="color:#fff;font-size:18px;font-weight:500;letter-spacing:0.2px;">Notabear: Your wealth-hunting bear</p>
-    <div
-      style="margin-top:24px;width:32px;height:32px;border:4px solid #fff;border-top:4px solid #3399cc;border-radius:50%;animation:spin 1s linear infinite;">
-    </div>
-    <style>
-      @keyframes spin {
-        0% {
-          transform: rotate(0deg);
-        }
-
-        100% {
-          transform: rotate(360deg);
-        }
-      }
-    </style>
+    style="position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:#0f0f0f;">
+    <img src="assets/assets/Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
+    <p style="color:#fff;font-size:22px;font-weight:400;letter-spacing:0.2px;font-family:Georgia, serif;">Notabear: Your wealth-hunting bear</p>
+    <div style="margin-top:48px;width:30px;height:30px;border:6px solid rgba(255,255,255,0.24);border-top:6px solid #2196F3;border-radius:50%;animation:spin 1s linear infinite;"></div>
   </div>
   <script>
-    window.addEventListener('flutter-first-frame', function () {
-      var splash = document.getElementById('splash');
-      if (splash) splash.style.display = 'none';
-    });
+    // Provide a global handoff function so Flutter can hide the static HTML
+    // splash exactly when it's ready (for example, after auth/bootstrap).
+    // Also provide a long fallback timeout so the splash won't be stuck.
+    window.hideSplash = function () {
+      try {
+        var splash = document.getElementById('splash');
+        if (splash) splash.style.display = 'none';
+      } catch (e) {}
+    };
+    // Fallback: ensure the splash is removed eventually (30s) to avoid
+    // permanently blocking the app if something goes wrong.
+    setTimeout(function () {
+      try { var s = document.getElementById('splash'); if (s) s.style.display = 'none'; } catch (_) {}
+    }, 30000);
   </script>
   <script src="flutter_bootstrap.js?v=20250908" async></script>
 

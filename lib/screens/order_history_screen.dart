@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'dart:convert';
-import 'dart:html';
 import '../constants/app_theme.dart';
-import '../provider/auth_provider.dart';
-import '../config.dart';
+import '../services/payments_service.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -27,53 +23,39 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
   }
 
   Future<void> _fetchOrderHistory({int page = 1}) async {
-    setState(() {
-      isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
+    }
 
     try {
-      final authProvider = Provider.of<AuthProviderSignIn>(
-        context,
-        listen: false,
+      final svc = const PaymentsService();
+      final data = await svc.fetchPaymentHistory(
+        context: context,
+        page: page,
+        limit: 10,
       );
-      String? token = authProvider.idToken;
-
-      if (token == null || token.isEmpty) {
-        throw Exception('Authentication token not found');
-      }
-
-      final headers = <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
-
-      final response = await HttpRequest.request(
-        '$baseUrl/api/v1/payments/payment-history',
-        method: 'POST',
-        requestHeaders: headers,
-        sendData: jsonEncode({'page': page, 'limit': 10}),
-      );
-
-      if (response.status == 200) {
-        final data = jsonDecode(response.responseText!);
-        setState(() {
-          orders = List<Map<String, dynamic>>.from(data['orders']);
-          currentPage = data['page'];
-          totalOrders = data['total'];
-          final limit = data['limit'] ?? 10;
-          totalPages = (totalOrders / limit).ceil();
-        });
-      } else {
-        throw Exception('Failed to fetch order history');
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error fetching order history: $e')),
-      );
-    } finally {
+      if (!mounted) return;
       setState(() {
-        isLoading = false;
+        orders = List<Map<String, dynamic>>.from(data['orders'] ?? []);
+        currentPage = data['page'] ?? page;
+        totalOrders = data['total'] ?? orders.length;
+        final limit = data['limit'] ?? 10;
+        totalPages = (totalOrders / limit).ceil().clamp(1, 1 << 31);
       });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error fetching order history: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -232,7 +214,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.blackBackground,
+        backgroundColor: AppColors.cardBackground,
         title: Text('Order History', style: AppTextStyles.heading2),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),

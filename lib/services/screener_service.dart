@@ -10,12 +10,11 @@ class ScreenerService {
     required int limit,
   }) async {
     final url = Uri.parse(screenerUrl);
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
     final response = await http.post(
       url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
+      headers: headers,
       body: jsonEncode({'query': query, 'page': page, 'limit': limit}),
     );
     if (response.statusCode == 200) {
@@ -52,12 +51,11 @@ class ScreenerService {
       'uid': uid,
       'timestamp': timestamp,
     };
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
     final response = await http.post(
       url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
+      headers: headers,
       body: jsonEncode(payload),
     );
     if (response.statusCode != 200) {
@@ -79,13 +77,11 @@ class ScreenerService {
     required String query,
   }) async {
     final url = Uri.parse(screenerUrl);
-
+    final headers = <String, String>{'Content-Type': 'application/json'};
+    if (token.isNotEmpty) headers['Authorization'] = 'Bearer $token';
     final response = await http.post(
       url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
+      headers: headers,
       body: jsonEncode({'query': query}),
     );
 

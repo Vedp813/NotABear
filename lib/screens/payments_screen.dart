@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:ui' as ui;
 import 'package:screener/config.dart';
 import '../constants/app_theme.dart';
-import 'dart:convert';
 import '../provider/auth_provider.dart';
 import 'dart:html';
 import 'dart:js' as js;
 import 'package:js/js.dart';
+import '../services/payments_service.dart';
+import '../main.dart';
 
 class PaymentsScreen extends StatefulWidget {
   const PaymentsScreen({super.key});
@@ -48,21 +50,13 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       context,
       listen: false,
     );
-    String? token = authProvider.idToken;
-    final headers = <String, String>{'Content-Type': 'application/json'};
-    if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
-    }
-    final response = await HttpRequest.request(
-      '$baseUrl/api/v1/payments/create-order',
-      method: 'POST',
-      sendData: jsonEncode({
-        'amount': amount,
-        'receipt': 'test_receipt_${DateTime.now().millisecondsSinceEpoch}',
-      }),
-      requestHeaders: headers,
+
+    final svc = const PaymentsService();
+    final data = await svc.createOrder(
+      context: context,
+      amount: amount,
+      receipt: 'receipt_${DateTime.now().millisecondsSinceEpoch}',
     );
-    final data = jsonDecode(response.responseText!);
 
     // Use the key from backend or fallback to your test key
     final keyToUse = data['key'] ?? razorpayKey;
@@ -105,79 +99,46 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
-              )
-            : SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    Text(
-                      'Choose Your Plan',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 32),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isMobile = constraints.maxWidth < 800;
+      body: Stack(
+        children: [
+          SafeArea(
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 16),
+                        Text(
+                          'Choose Your Plan',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 32),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isMobile = constraints.maxWidth < 800;
 
-                        if (isMobile) {
-                          // Mobile layout: Stack cards vertically
-                          final planFeatures = [
-                            'Unlimited queries',
-                            'Analyse stocks',
-                            'Screen stocks',
-                            'Lock in today — new amazing features could raise the price soon ;)',
-                          ];
-                          return Column(
-                            children: [
-                              _buildPlanCard(
-                                context,
-                                title: 'Monthly Unlimited',
-                                price: '₹ 99',
-                                period: '/mo',
-                                features: planFeatures,
-                                amount: 99,
-                              ),
-                              const SizedBox(height: 16),
-                              _buildPlanCard(
-                                context,
-                                title: 'Yearly Unlimited',
-                                price: '₹ 999',
-                                period: '/yr',
-                                features: planFeatures,
-                                amount: 999,
-                              ),
-                            ],
-                          );
-                        } else {
-                          // Desktop layout: Horizontal row
-                          final planFeatures = [
-                            'Unlimited queries',
-                            'Analyse stocks',
-                            'Screen stocks',
-                            'Lock in today — new amazing features could raise the price soon ;)',
-                          ];
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 48.0,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: _buildPlanCard(
+                            if (isMobile) {
+                              // Mobile layout: Stack cards vertically
+                              final planFeatures = [
+                                'Unlimited queries',
+                                'Analyse stocks',
+                                'Screen stocks',
+                                'Lock in today — new amazing features could raise the price soon ;)',
+                              ];
+                              return Column(
+                                children: [
+                                  _buildPlanCard(
                                     context,
                                     title: 'Monthly Unlimited',
                                     price: '₹ 99',
@@ -185,10 +146,8 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                     features: planFeatures,
                                     amount: 99,
                                   ),
-                                ),
-                                const SizedBox(width: 32),
-                                Expanded(
-                                  child: _buildPlanCard(
+                                  const SizedBox(height: 16),
+                                  _buildPlanCard(
                                     context,
                                     title: 'Yearly Unlimited',
                                     price: '₹ 999',
@@ -196,17 +155,105 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                                     features: planFeatures,
                                     amount: 999,
                                   ),
+                                ],
+                              );
+                            } else {
+                              // Desktop layout: Horizontal row
+                              final planFeatures = [
+                                'Unlimited queries',
+                                'Analyse stocks',
+                                'Screen stocks',
+                                'Lock in today — new amazing features could raise the price soon ;)',
+                              ];
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 48.0,
                                 ),
-                              ],
-                            ),
-                          );
-                        }
-                      },
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: _buildPlanCard(
+                                        context,
+                                        title: 'Monthly Unlimited',
+                                        price: '₹ 99',
+                                        period: '/mo',
+                                        features: planFeatures,
+                                        amount: 99,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 32),
+                                    Expanded(
+                                      child: _buildPlanCard(
+                                        context,
+                                        title: 'Yearly Unlimited',
+                                        price: '₹ 999',
+                                        period: '/yr',
+                                        features: planFeatures,
+                                        amount: 999,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 32),
+                      ],
                     ),
-                    const SizedBox(height: 32),
-                  ],
+                  ),
+          ),
+
+          if (!isLoggedIn)
+            Positioned.fill(
+              child: ClipRRect(
+                borderRadius: BorderRadius.zero,
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    color: Colors.black.withOpacity(0.35),
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 420,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.55),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white24, width: 1),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20)],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_outline, size: 44, color: Colors.white),
+                          const SizedBox(height: 12),
+                          const Text('Login required', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 8),
+                          const Text('Please login to purchase a plan', style: TextStyle(color: Colors.white70)),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final rd = Router.of(context).routerDelegate;
+                              // Use router-based navigation if available
+                              if (rd is RootRouterDelegate) {
+                                rd.goLogin();
+                              } else {
+                                Navigator.of(context).pushNamed('/login');
+                              }
+                            },
+                            icon: const Icon(Icons.login),
+                            label: const Text('Login to Continue'),
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
+            ),
+        ],
       ),
     );
   }

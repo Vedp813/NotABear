@@ -114,6 +114,17 @@ ThemeData createAppTheme() {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.darkBackground,
+    // Remove page transition animations app-wide (no slide transitions)
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _NoTransitionsBuilder(),
+        TargetPlatform.iOS: _NoTransitionsBuilder(),
+        TargetPlatform.macOS: _NoTransitionsBuilder(),
+        TargetPlatform.linux: _NoTransitionsBuilder(),
+        TargetPlatform.windows: _NoTransitionsBuilder(),
+        TargetPlatform.fuchsia: _NoTransitionsBuilder(),
+      },
+    ),
     colorScheme: const ColorScheme.dark(
       primary: AppColors.accent,
       onPrimary: AppColors.darkBackground,
@@ -202,7 +213,8 @@ ThemeData createAppTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.surfaceColor,
-      contentTextStyle: AppTextStyles.bodyMedium,
+      // Make all SnackBar / toast text bold across the app
+      contentTextStyle: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w700),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppBorderRadius.md),
@@ -219,4 +231,20 @@ ThemeData createAppTheme() {
       ),
     ),
   );
+}
+
+/// A PageTransitionsBuilder that disables animations by returning the child
+/// directly. Used to remove the default left-right page transitions.
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+      PageRoute<T> route,
+      BuildContext context,
+      Animation<double> animation,
+      Animation<double> secondaryAnimation,
+      Widget child) {
+    return child;
+  }
 }
