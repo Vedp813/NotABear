@@ -5,11 +5,11 @@
 // Ved's ngrok
 // const String baseUrl = 'https://7ff4a9386939.ngrok-free.app';
 // Hosted URL
-//  const String baseUrl ='https://screener-backend-production-c7e2.up.railway.app';
+  const String baseUrl ='https://screener-backend-production-c7e2.up.railway.app';
 // Testing Backend URL
- const String baseUrl = 'https://screener-backend-testing.up.railway.app';
+//  const String baseUrl = 'https://screener-backend-testing.up.railway.app';
 
 // Razorpay Live Keys
-// const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
+ const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
 // Razorpay Test Keys
- const String razorpayKey = 'rzp_test_XidzC4i83Alevs';
+//  const String razorpayKey = 'rzp_test_XidzC4i83Alevs';
