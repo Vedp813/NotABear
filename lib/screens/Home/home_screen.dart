@@ -454,6 +454,22 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // ---------- small helpers ----------
   void _genThread() => threadId = UniqueKey().toString();
   
+  // Ensure there is always at least one visible/default filter when filters are
+  // cleared, so the user understands why results are shown. Uses API min if
+  // available, otherwise falls back to 0.0.
+  void _ensureDefaultFilterIfEmpty({bool bumpVersion = true}) {
+    if (_activeFilters.isEmpty) {
+      final apiMin = _effectiveAvailableRanges['market_capitalization']?['min'];
+      _activeFilters = {
+        'market_capitalization': {
+          'min': (apiMin ?? 0.0),
+          'max': null,
+        },
+      };
+      if (bumpVersion) _filtersVersion++;
+    }
+  }
+  
   // Router-aware navigation to the login screen. If the custom router is
   // present we call its goLogin() helper so the browser URL becomes '/'.
   // Otherwise we fall back to Navigator pushes.
@@ -1201,6 +1217,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         onFiltersChanged: (filters) {
           setState(() {
             _activeFilters = filters;
+            // If user removed all filters via chip delete, add default one.
+            _ensureDefaultFilterIfEmpty(bumpVersion: true);
           });
           _scheduleFilterLoad();
           _persistFiltersSafely();
@@ -1208,9 +1226,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         onFiltersClear: () async {
           setState(() {
             _activeFilters.clear();
-            _filtersVersion++;
+            _ensureDefaultFilterIfEmpty(bumpVersion: true);
           });
-          await _loadPage(1, _filterBaseQuery);
+          await _loadPage(1, _effectiveQueryForFetch());
           await _persistFiltersSafely();
         },
         onAddFilter: () async {
@@ -1244,9 +1262,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         onResetAll: () async {
           setState(() {
             _activeFilters.clear();
-            _filtersVersion++;
+            _ensureDefaultFilterIfEmpty(bumpVersion: true);
           });
-          await _loadPage(1, _filterBaseQuery);
+          await _loadPage(1, _effectiveQueryForFetch());
           await _persistFiltersSafely();
         },
       );
@@ -1606,6 +1624,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                 onChanged: (filters) {
                                                   setState(() {
                                                     _activeFilters = filters;
+                                                    _ensureDefaultFilterIfEmpty(bumpVersion: true);
                                                   });
                                                   _scheduleFilterLoad();
                                                   _persistFiltersSafely();
@@ -1613,7 +1632,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                                 onClear: () async {
                                                   setState(() {
                                                     _activeFilters.clear();
-                                                    _filtersVersion++;
+                                                    _ensureDefaultFilterIfEmpty(bumpVersion: true);
                                                   });
                                                   await _loadPage(1, _effectiveQueryForFetch());
                                                   await _persistFiltersSafely();
