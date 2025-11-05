@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../constants/header_meta.dart';
@@ -39,9 +38,8 @@ class _FilterPanelState extends State<FilterPanel> {
   final Map<String, bool> _expanded = {};
   final Map<String, TextEditingController> _minControllers = {};
   final Map<String, TextEditingController> _maxControllers = {};
-  // Persisted slider domains per filter key so bounds don't shrink when
-  // new results arrive. Initialized from availableRanges on first use and
-  // only expanded if the user enters values outside the initial domain.
+  // Persisted slider domains per filter key; set from API-provided
+  // availableRanges and DO NOT expand beyond those bounds.
   final Map<String, Map<String, double>> _domains = {};
   // (no defaults here; parent controls which filters are active initially)
 
@@ -71,15 +69,15 @@ class _FilterPanelState extends State<FilterPanel> {
       final cur = entry.value;
       final rng = widget.availableRanges[k];
       final min = (rng != null ? (rng['min'] ?? 0.0) : 0.0).toDouble();
-      final max = (rng != null ? (rng['max'] ?? min) : min).toDouble();
-      // Initialize persisted domain for this key if missing. Once set, it
-      // remains stable (except for expansion) regardless of subsequent
-      // availableRanges updates.
-      _domains.putIfAbsent(k, () => {'min': min, 'max': max});
-      // Use stored filter values if present (do not coerce) so users can
-      // explicitly set bounds outside the currently available range.
-      final curMin = (cur['min'] ?? min).toDouble();
-      final curMax = (cur['max'] ?? max).toDouble();
+      var max = (rng != null ? (rng['max'] ?? min) : min).toDouble();
+      if (max == min) max = min + 1.0;
+      // Initialize persisted domain for this key if missing. Always mirror
+      // API-provided bounds (no expansion beyond API range).
+      _domains[k] = {'min': min, 'max': max};
+      // Clamp stored values to API bounds so inputs never go out-of-range.
+      double clamp(double v) => v.clamp(min, max).toDouble();
+      final curMin = clamp((cur['min'] ?? min).toDouble());
+      final curMax = clamp((cur['max'] ?? max).toDouble());
       _minControllers.putIfAbsent(k, () => TextEditingController(text: curMin.toStringAsFixed(2)));
       _maxControllers.putIfAbsent(k, () => TextEditingController(text: curMax.toStringAsFixed(2)));
     }
@@ -124,13 +122,17 @@ class _FilterPanelState extends State<FilterPanel> {
       // ensure controllers exist for new/remaining keys and update texts
       _ensureControllersForKeys();
       for (var k in _activeFilters.keys) {
-        // Show stored values if present; otherwise show available ranges.
+        // Show stored values clamped to API bounds
+        final rng = widget.availableRanges[k];
+        final domainMin = (rng?['min'] ?? 0.0).toDouble();
+        var domainMax = (rng?['max'] ?? domainMin).toDouble();
+        if (domainMax == domainMin) domainMax = domainMin + 1.0;
+        _domains[k] = {'min': domainMin, 'max': domainMax};
+        double clamp(double v) => v.clamp(domainMin, domainMax).toDouble();
         final storedMin = _activeFilters[k]!['min'];
         final storedMax = _activeFilters[k]!['max'];
-        final domainMin = (_domains[k]?['min'] ?? widget.availableRanges[k]?['min'] ?? 0.0).toDouble();
-        final domainMax = (_domains[k]?['max'] ?? widget.availableRanges[k]?['max'] ?? domainMin).toDouble();
-        final showMin = (storedMin ?? domainMin).toDouble();
-        final showMax = (storedMax ?? domainMax).toDouble();
+        final showMin = clamp((storedMin ?? domainMin).toDouble());
+        final showMax = clamp((storedMax ?? domainMax).toDouble());
         _minControllers[k]?.text = showMin.toStringAsFixed(2);
         _maxControllers[k]?.text = showMax.toStringAsFixed(2);
       }
@@ -224,38 +226,23 @@ class _FilterPanelState extends State<FilterPanel> {
                           print('Expansion toggle for $k: $prev -> ${_expanded[k]} (index $i)');
                         }
                       }),
-                      children: keys.map((k) {
-                          final rng = widget.availableRanges[k];
-                          final cur = _activeFilters[k]!;
-                            // Use persisted domain if available; otherwise fall
-                            // back to the availableRanges values. If both are
-                            // missing (no data) use sensible numeric defaults so
-                            // the RangeSlider remains functional.
-                            final baseMin = (_domains[k]?['min'] ?? rng?['min'] ?? 0.0).toDouble();
-                            var baseMax = (_domains[k]?['max'] ?? rng?['max'] ?? baseMin + 1.0).toDouble();
-                            if (baseMax == baseMin) baseMax = baseMin + 1.0;
-                            final min = baseMin;
-                            final max = baseMax;
-                        // Use stored values (if present) without coercing to the
-                        // currently available range. This preserves user-entered
-                        // extremes (e.g. 27.22) even when availableRanges change after
-                        // a page fetch. The slider domain will expand to include the
-                        // stored values so RangeSlider assertions remain valid.
-                        final storedMin = cur['min'];
-                        final storedMax = cur['max'];
-                        final curMin = (storedMin ?? min).toDouble();
-                        final curMax = (storedMax ?? max).toDouble();
-                        // Allow the slider domain to include the user's current values
-                        // so switching pages does not force the user's chosen min/max
-                        // to be clamped away.
-                        // Use persisted domain and expand if user values are outside.
-                        final sliderMin = math.min(min, curMin);
-                        var sliderMax = math.max(max, curMax);
-                        // Ensure slider domain is valid (min < max)
-                        if (sliderMax == sliderMin) sliderMax = sliderMin + 1.0;
-                        // Persist potential expansion so subsequent rebuilds
-                        // keep the enlarged domain and never shrink.
-                        _domains[k] = {'min': sliderMin, 'max': sliderMax};
+            children: keys.map((k) {
+              final rng = widget.availableRanges[k];
+              final cur = _activeFilters[k]!;
+              // API-provided domain (constant)
+              final baseMin = (_domains[k]?['min'] ?? rng?['min'] ?? 0.0).toDouble();
+              var baseMax = (_domains[k]?['max'] ?? rng?['max'] ?? baseMin + 1.0).toDouble();
+              if (baseMax == baseMin) baseMax = baseMin + 1.0;
+              final min = baseMin;
+              final max = baseMax;
+              double clamp(double v) => v.clamp(min, max).toDouble();
+              final storedMin = cur['min'];
+              final storedMax = cur['max'];
+              var curMin = clamp((storedMin ?? min).toDouble());
+              var curMax = clamp((storedMax ?? max).toDouble());
+              if (curMin > curMax) curMin = curMax; // ensure order
+              final sliderMin = min;
+              final sliderMax = max;
                         return ExpansionPanel(
                           canTapOnHeader: true,
                           headerBuilder: (context, isOpen) => ListTile(
@@ -292,12 +279,17 @@ class _FilterPanelState extends State<FilterPanel> {
                                         decoration: const InputDecoration(hintText: 'Min'),
                                         onSubmitted: (s) {
                                           final v = double.tryParse(s);
-                                          // Accept user-entered value even if it's outside the
-                                          // current availableRanges. The slider domain will
-                                          // include it so the user can navigate back.
-                                          _activeFilters[k]!['min'] = v;
-                                          final newMin = (_activeFilters[k]!['min'] ?? min).toDouble();
-                                          _minControllers[k]?.text = newMin.toStringAsFixed(2);
+                                          final clamped = v == null ? null : v.clamp(min, max).toDouble();
+                                          // Ensure min <= max
+                                          final currentMax = _activeFilters[k]!['max'];
+                                          if (clamped != null && currentMax != null && clamped > currentMax) {
+                                            _activeFilters[k]!['min'] = currentMax;
+                                            _minControllers[k]?.text = (currentMax).toStringAsFixed(2);
+                                          } else {
+                                            _activeFilters[k]!['min'] = clamped;
+                                            final newMin = (_activeFilters[k]!['min'] ?? min).toDouble();
+                                            _minControllers[k]?.text = newMin.toStringAsFixed(2);
+                                          }
                                           setState(() {});
                                         },
                                       ),
@@ -310,9 +302,16 @@ class _FilterPanelState extends State<FilterPanel> {
                                         decoration: const InputDecoration(hintText: 'Max'),
                                         onSubmitted: (s) {
                                           final v = double.tryParse(s);
-                                          _activeFilters[k]!['max'] = v;
-                                          final newMax = (_activeFilters[k]!['max'] ?? max).toDouble();
-                                          _maxControllers[k]?.text = newMax.toStringAsFixed(2);
+                                          final clamped = v == null ? null : v.clamp(min, max).toDouble();
+                                          final currentMin = _activeFilters[k]!['min'];
+                                          if (clamped != null && currentMin != null && clamped < currentMin) {
+                                            _activeFilters[k]!['max'] = currentMin;
+                                            _maxControllers[k]?.text = (currentMin).toStringAsFixed(2);
+                                          } else {
+                                            _activeFilters[k]!['max'] = clamped;
+                                            final newMax = (_activeFilters[k]!['max'] ?? max).toDouble();
+                                            _maxControllers[k]?.text = newMax.toStringAsFixed(2);
+                                          }
                                           setState(() {});
                                         },
                                       ),
@@ -358,15 +357,20 @@ class _FilterPanelState extends State<FilterPanel> {
                         final maxText = _maxControllers[k]?.text ?? '';
                         final parsedMin = double.tryParse(minText);
                         final parsedMax = double.tryParse(maxText);
-                        _activeFilters[k]!['min'] = parsedMin;
-                        _activeFilters[k]!['max'] = parsedMax;
                         final rng = widget.availableRanges[k];
                         final baseMin = (rng?['min'] ?? 0.0).toDouble();
-                        final baseMax = (rng?['max'] ?? baseMin).toDouble();
-                        final d = _domains[k] ?? {'min': baseMin, 'max': baseMax};
-                        final newDomMin = math.min(d['min'] ?? baseMin, (parsedMin ?? baseMin).toDouble());
-                        final newDomMax = math.max(d['max'] ?? baseMax, (parsedMax ?? baseMax).toDouble());
-                        _domains[k] = {'min': newDomMin, 'max': newDomMax};
+                        var baseMax = (rng?['max'] ?? baseMin).toDouble();
+                        if (baseMax == baseMin) baseMax = baseMin + 1.0;
+                        double? minVal = parsedMin == null ? null : parsedMin.clamp(baseMin, baseMax).toDouble();
+                        double? maxVal = parsedMax == null ? null : parsedMax.clamp(baseMin, baseMax).toDouble();
+                        // Enforce ordering
+                        if (minVal != null && maxVal != null && minVal > maxVal) {
+                          // snap max to min to maintain a valid interval
+                          maxVal = minVal;
+                        }
+                        _activeFilters[k]!['min'] = minVal;
+                        _activeFilters[k]!['max'] = maxVal;
+                        _domains[k] = {'min': baseMin, 'max': baseMax};
                       }
                     });
                     _notify();

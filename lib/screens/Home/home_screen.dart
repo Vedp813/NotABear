@@ -10,6 +10,7 @@ import '../../models/chat_message.dart';
 import '../../provider/auth_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/screener_service.dart';
+import '../../services/filter_service.dart';
 import '../SignIn/google_signin_screen.dart';
 import '../../main.dart' show RootRouterDelegate;
 import '../../widgets/main_layout.dart';
@@ -135,6 +136,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   Map<String, Map<String, double>> _baselineRanges = {};
   String? _baselineQueryKey;
+  // Prefer API-provided ranges when available so slider bounds remain stable across reloads.
+  Map<String, Map<String, double>> _apiRanges = {};
 
  
   Map<String, Map<String, double>> _computeRanges(List<Map<String, dynamic>> rows) {
@@ -174,7 +177,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // Prefer baseline ranges when available; otherwise fall back to ranges
   // computed from the current (possibly filtered) page data.
   Map<String, Map<String, double>> get _effectiveAvailableRanges =>
-      _baselineRanges.isNotEmpty ? _baselineRanges : _availableRanges;
+    _apiRanges.isNotEmpty
+      ? _apiRanges
+      : (_baselineRanges.isNotEmpty ? _baselineRanges : _availableRanges);
 
   // ---------- lifecycle ----------
   @override
@@ -228,6 +233,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     final mode = rightPanelNotifier.value;
     try {
       if (mode == RightPanelMode.filter) {
+        // Trigger fetching of fixed filter ranges when the Filters tab opens.
+        unawaited(_fetchFilterRangesOnce());
         // Compose the filter-based query and run it if it differs from the
         // currently shown query.
         final filterQuery = _effectiveQueryForFetch();
@@ -435,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     // Seed a friendly starting message in Chat
     _messages.add(ChatMessage(text: kStartingMessage, isUser: false));
 
-    // fetch first page if we have any query
+  // fetch first page if we have any query
     final q = widget.initialQuery ?? lastScreenQuery;
     if ((q ?? '').isNotEmpty) {
       await _loadPage(1, _effectiveQueryForFetch());
@@ -579,6 +586,23 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       _snack('Error fetching stock data: $e', color: Colors.red);
     } finally {
       if (mounted) setState(() => _isLoadingStocks = false);
+    }
+  }
+
+  // Fetch fixed min/max ranges for all filter fields from the backend once.
+  Future<void> _fetchFilterRangesOnce() async {
+    if (_apiRanges.isNotEmpty) return;
+    try {
+      final svc = FilterService(baseUrl: baseUrl);
+      final ranges = await svc.fetchFilterRanges();
+      if (!mounted) return;
+      if (ranges.isNotEmpty) {
+        setState(() {
+          _apiRanges = ranges;
+        });
+      }
+    } catch (_) {
+      // Soft-fail: if API is unavailable, fall back to baseline/computed ranges
     }
   }
 
