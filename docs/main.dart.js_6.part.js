@@ -48,7 +48,7 @@ return B.r(A.pN.Fs(d,k,"receipt_"+Date.now()),$async$DI)
 case 2:t=g
 k=J.a5(t)
 s=k.h(t,"key")
-if(s==null)s="rzp_test_XidzC4i83Alevs"
+if(s==null)s="rzp_live_RGK2oJTZJjfC6e"
 r=k.h(t,"amount")
 q=k.h(t,"currency")
 if(q==null)q="INR"
@@ -105,7 +105,7 @@ var $async$$1=B.w(function(e,f){if(e===1)return B.x(f,w)
 while(true)switch(x){case 0:u=v.a
 if(u.c!=null)u.K(new C.aMz(u))
 x=2
-return B.r(v.b.pd("https://screener-backend-testing.up.railway.app"),$async$$1)
+return B.r(v.b.pd("https://screener-backend-production-c7e2.up.railway.app"),$async$$1)
 case 2:if(u.c!=null)u.K(new C.aMA(u))
 u=window
 u.toString
@@ -152,4 +152,4 @@ D.a89=new B.q(!0,null,null,null,null,null,17,A.a8,null,null,null,null,null,null,
 D.a8N=new B.aF("-19%",null,A.Ep,null,null,null,null,null,null,null,null)
 D.a9F=new B.aF("Get This Plan",null,null,null,null,null,null,null,null,null,null)
 D.aa3=new B.aF("Please login to purchase a plan",null,A.bs,null,null,null,null,null,null,null,null)})()};
-(a=>{a["DfRuxYRHu+zbhIYSyNMJecH3I+w="]=a.current})($__dart_deferred_initializers__);
+(a=>{a["+TzJNBWgaz15mHXEtK8yebNvx3g="]=a.current})($__dart_deferred_initializers__);
