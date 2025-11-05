@@ -532,6 +532,34 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 
+  void _showDescriptionDialog() {
+    final text = widget.description ?? '';
+    if (text.isEmpty) return;
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        title: Row(
+          children: const [
+            Icon(Icons.info_outline, color: Colors.white70),
+            SizedBox(width: 8),
+            Expanded(child: Text('Description', style: TextStyle(color: Colors.white))),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 420, minWidth: 360),
+          child: SingleChildScrollView(
+            child: SelectableText(text, style: const TextStyle(color: Colors.white70)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _refreshCredits() async {
     await context.read<AuthProviderSignIn>().fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
     if (mounted) setState(() {});
@@ -1202,13 +1230,45 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           // Do NOT persist chat input on mobile send either.
           setState(() { _messages.add(ChatMessage(text: text, isUser: true)); _isStreaming = true; });
           try {
-            // Decoupled from query/filters; send only user's message
-            await _sendToLLM(text);
+            // Include the currently shown screen query as context for the AI
+            // so responses can reference the visible screen.
+            final shown = (lastScreenQuery ?? '').trim();
+            final prompt = shown.isNotEmpty
+                ? 'Screen query context:\n$shown\n\nUser: $text'
+                : text;
+            await _sendToLLM(prompt);
           } finally {
             if (mounted) setState(() => _isStreaming = false);
           }
         },
         lastScreenQuery: lastScreenQuery,
+        onMobilePanelSwitch: (mode) async {
+          try {
+            if (mode == RightPanelMode.filter) {
+              // Ensure ranges are fetched and apply filter-based query
+              unawaited(_fetchFilterRangesOnce());
+              final filterQuery = _effectiveQueryForFetch();
+              final normalized = filterQuery.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ');
+              final current = (lastScreenQuery ?? '').toLowerCase().trim();
+              if (normalized.isNotEmpty && normalized != current) {
+                lastScreenQuery = normalized;
+                _filterPanelQuery = normalized;
+                await _loadPage(1, normalized);
+              }
+            } else if (mode == RightPanelMode.query) {
+              // Use the saved/visible Query panel string and run if changed
+              final q = _queryController.text.trim().isNotEmpty
+                  ? _queryController.text
+                  : _queryPanelQuery;
+              final normalized = q.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+              final current = (lastScreenQuery ?? '').toLowerCase().trim();
+              if (normalized.isNotEmpty && normalized != current) {
+                _queryController.text = q; // prefill for user
+                await _sendQuery();
+              }
+            }
+          } catch (_) {}
+        },
   onRequireLogin: widget.onRequireLogin,
   // mobile filter props
   availableRanges: _effectiveAvailableRanges,
@@ -1312,6 +1372,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 ],
               ),
               actions: [
+                if ((widget.description ?? '').isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.info_outline, color: Colors.white70),
+                    tooltip: 'Description',
+                    onPressed: _showDescriptionDialog,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.share, color: Colors.white),
                   tooltip: 'Share',
