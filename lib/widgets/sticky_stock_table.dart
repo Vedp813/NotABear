@@ -212,8 +212,10 @@ class _StickyStockTableState extends State<StickyStockTable> {
     final double vOffset = -t.y;
 
     bool nameShouldStick = false;
-    if (hasSrno && hasName) {
-      nameShouldStick = hOffset >= (cumLeft[nameIdx] - colWidths[srnoIdx]);
+    if (hasName) {
+      // Make only the Name column sticky once it would scroll off the left
+      // edge. Sr.No remains non-sticky and scrolls away.
+      nameShouldStick = hOffset >= cumLeft[nameIdx];
     }
 
     // ---- builders ----
@@ -477,9 +479,7 @@ class _StickyStockTableState extends State<StickyStockTable> {
                         height: headerHeight,
                         child: Row(
                           children: List.generate(colCount, (c) {
-                            final block =
-                                (hasSrno && c == srnoIdx) ||
-                                (hasName && c == nameIdx && nameShouldStick);
+                            final block = (hasName && c == nameIdx && nameShouldStick);
                             if (block) {
                               return SizedBox(
                                 width: colWidths[c],
@@ -497,18 +497,9 @@ class _StickyStockTableState extends State<StickyStockTable> {
                     ),
                   ),
                 ),
-                if (hasSrno)
+                if (hasName && nameShouldStick)
                   Positioned(
                     left: 0,
-                    child: headerCell(
-                      columns[srnoIdx],
-                      colWidths[srnoIdx],
-                      columns[srnoIdx],
-                    ),
-                  ),
-                if (hasSrno && hasName && nameShouldStick)
-                  Positioned(
-                    left: colWidths[srnoIdx],
                     child: headerCell(
                       columns[nameIdx],
                       colWidths[nameIdx],
@@ -522,65 +513,16 @@ class _StickyStockTableState extends State<StickyStockTable> {
       );
     }
 
-    // Sticky Sr.No overlay (OverflowBox to suppress bottom overflow)
-    Widget _buildStickySrnoOverlay(double viewportH) {
-      if (!hasSrno) return const SizedBox.shrink();
-      final bodyH = math.max(0.0, viewportH - headerHeight);
-      final rowsHeight = rows.length * rowHeight;
-
-      return Positioned(
-        top: headerHeight,
-        left: 0,
-        height: bodyH,
-        child: ClipRect(
-          child: IgnorePointer(
-            ignoring: true,
-            child: SizedBox(
-              width: colWidths[srnoIdx],
-              height: bodyH,
-              child: OverflowBox(
-                alignment: Alignment.topLeft,
-                minWidth: colWidths[srnoIdx],
-                maxWidth: colWidths[srnoIdx],
-                minHeight: 0,
-                maxHeight: double.infinity,
-                child: Transform.translate(
-                  offset: Offset(0, -vOffset),
-                  child: SizedBox(
-                    width: colWidths[srnoIdx],
-                    height: rowsHeight,
-                    child: Column(
-                      children: List.generate(rows.length, (r) {
-                        final v =
-                            ((widget.stocksPerPage * (widget.currentPage - 1)) +
-                                    r +
-                                    1)
-                                .toString();
-                        return Container(
-                          color: AppColors.cardBackground,
-                          child: dataCell(v, colWidths[srnoIdx], r, srnoIdx),
-                        );
-                      }),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     // Sticky Name overlay (OverflowBox to suppress bottom overflow)
     Widget _buildStickyNameOverlay(double viewportH) {
-      if (!(hasSrno && hasName && nameShouldStick))
+      if (!(hasName && nameShouldStick))
         return const SizedBox.shrink();
       final bodyH = math.max(0.0, viewportH - headerHeight);
       final rowsHeight = rows.length * rowHeight;
 
       return Positioned(
         top: headerHeight,
-        left: colWidths[srnoIdx],
+        left: 0,
         height: bodyH,
         child: ClipRect(
           child: IgnorePointer(
@@ -657,8 +599,7 @@ class _StickyStockTableState extends State<StickyStockTable> {
                       ),
                     ),
                   ),
-                  _buildStickyHeaderOverlay(), // <-- OverflowBox added here
-                  _buildStickySrnoOverlay(viewportH),
+                  _buildStickyHeaderOverlay(), // <-- Header with Name sticky only
                   _buildStickyNameOverlay(viewportH),
                 ],
               ),
