@@ -152,8 +152,4 @@ D.a89=new B.q(!0,null,null,null,null,null,17,A.a8,null,null,null,null,null,null,
 D.a8N=new B.aF("-19%",null,A.Ep,null,null,null,null,null,null,null,null)
 D.a9F=new B.aF("Get This Plan",null,null,null,null,null,null,null,null,null,null)
 D.aa3=new B.aF("Please login to purchase a plan",null,A.bs,null,null,null,null,null,null,null,null)})()};
-<<<<<<< HEAD
-(a=>{a["+TzJNBWgaz15mHXEtK8yebNvx3g="]=a.current})($__dart_deferred_initializers__);
-=======
-(a=>{a["jJVdk6LQclJglG+B3TY6loo0gcY="]=a.current})($__dart_deferred_initializers__);
->>>>>>> testing
+(a=>{a["Ji/vm+mfcMSldHNzqlGpADSyoNM="]=a.current})($__dart_deferred_initializers__);
