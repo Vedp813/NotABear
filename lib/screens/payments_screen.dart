@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:ui' as ui;
 import 'package:screener/config.dart';
 import '../constants/app_theme.dart';
 import '../provider/auth_provider.dart';
@@ -69,18 +68,29 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       'description': planName,
       'order_id': data['order_id'],
       // 'image' removed as per user request
-      'handler': allowInterop((response) async {
-        if (mounted) setState(() => _isLoading = true);
-        // Wait for the backend to update and fetch the new expiry date
-        await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
-        // Optionally, you can add a small delay to ensure backend propagation
-        // await Future.delayed(const Duration(seconds: 1));
-        if (mounted) setState(() => _isLoading = false);
-        // Optionally, show a success message after loading
-        window.alert(
-          'Payment successful! Payment ID: ' + response.razorpay_payment_id,
-        );
-        print('Full response: ' + response.toString());
+      'handler': allowInterop((rawResp) async {
+        try {
+          if (mounted) setState(() => _isLoading = true);
+          // Wait for the backend to update and fetch the new expiry date
+          await authProvider.fetchUserInfoAndPreferredColumns(baseUrl: baseUrl);
+          if (mounted) setState(() => _isLoading = false);
+
+          // Safely extract only the fields we need to avoid dumping opaque JS objects
+          String paymentId = 'unknown';
+          try {
+            final jsObj = js.JsObject.fromBrowserObject(rawResp);
+            final v = jsObj['razorpay_payment_id'];
+            if (v != null) paymentId = v.toString();
+          } catch (_) {}
+
+          window.alert('Payment successful! Payment ID: ' + paymentId);
+          // Keep console clean: log only minimal info
+          // ignore: avoid_print
+          print('Payment success id=' + paymentId);
+        } catch (e, st) {
+          // ignore: avoid_print
+          print('Razorpay handler error: ' + e.toString() + '\n' + st.toString());
+        }
       }),
       'prefill': {
         'name': authProvider.displayName ?? 'User',
@@ -99,7 +109,6 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLoggedIn = (context.watch<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
     return Scaffold(
       backgroundColor: AppColors.blackBackground,
       body: Stack(
@@ -205,56 +214,54 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                     ),
                   ),
           ),
-
-          if (!isLoggedIn)
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.zero,
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    color: Colors.black.withOpacity(0.35),
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: 420,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.55),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white24, width: 1),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20)],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.lock_outline, size: 44, color: Colors.white),
-                          const SizedBox(height: 12),
-                          const Text('Login required', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 8),
-                          const Text('Please login to purchase a plan', style: TextStyle(color: Colors.white70)),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              final rd = Router.of(context).routerDelegate;
-                              // Use router-based navigation if available
-                              if (rd is RootRouterDelegate) {
-                                rd.goLogin();
-                              } else {
-                                Navigator.of(context).pushNamed('/login');
-                              }
-                            },
-                            icon: const Icon(Icons.login),
-                            label: const Text('Login to Continue'),
-                          )
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
+    );
+  }
+
+  void _showLoginPopup() {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.black.withOpacity(0.55),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            width: 420,
+            decoration: BoxDecoration(
+              color: Colors.black.withOpacity(0.55),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white24, width: 1),
+              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 20)],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, size: 44, color: Colors.white),
+                const SizedBox(height: 12),
+                const Text('Login required', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('Please login to purchase a plan', style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    final rd = Router.of(context).routerDelegate;
+                    if (rd is RootRouterDelegate) {
+                      rd.goLogin();
+                    } else {
+                      Navigator.of(context).pushNamed('/login');
+                    }
+                  },
+                  icon: const Icon(Icons.login),
+                  label: const Text('Login to Continue'),
+                )
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -377,7 +384,14 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
                 fontSize: 17,
               ),
             ),
-            onPressed: () => _openCheckoutWeb(amount, title),
+            onPressed: () {
+              final isLoggedIn = (context.read<AuthProviderSignIn>().idToken?.isNotEmpty ?? false);
+              if (!isLoggedIn) {
+                _showLoginPopup();
+              } else {
+                _openCheckoutWeb(amount, title);
+              }
+            },
             child: const Text('Get This Plan'),
           ),
         ],

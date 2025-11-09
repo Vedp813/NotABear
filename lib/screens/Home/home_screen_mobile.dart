@@ -9,8 +9,7 @@ import '../../widgets/right_panel_controller.dart';
 import 'widgets/filter_panel.dart';
 import 'widgets/query_panel.dart';
 import '../../models/chat_message.dart';
-import '../SignIn/google_signin_screen.dart';
-import '../../main.dart' show RootRouterDelegate;
+// removed unused login navigation imports; login popup handled by parent
 
 class HomeScreenMobile extends StatefulWidget {
   final bool isLoggedIn;
@@ -111,36 +110,9 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
   late TextEditingController _queryController;
   _MobileContextMode _contextMode = _MobileContextMode.query;
 
-  void _navigateToLogin() {
-    final rd = Router.of(context).routerDelegate;
-    if (rd is RootRouterDelegate) {
-      rd.goLogin();
-    } else {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
-    }
-  }
+  // Navigation helper no longer needed here; parent onSendMessage shows login popup.
 
-  Widget _lockedWidget({required String text}) => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
-        const SizedBox(height: 16),
-        Text(text, style: const TextStyle(fontSize: 18, color: Colors.white70)),
-        const SizedBox(height: 16),
-        ElevatedButton(
-          onPressed: () {
-            if (widget.onRequireLogin != null) {
-              widget.onRequireLogin!();
-            } else {
-              _navigateToLogin();
-            }
-          },
-          child: const Text('Login'),
-        ),
-      ],
-    ),
-  );
+  // No longer used: we always show the chat UI and gate the send action.
 
   @override
   void initState() {
@@ -319,9 +291,8 @@ class _HomeScreenMobileState extends State<HomeScreenMobile>
         physics: NeverScrollableScrollPhysics(),
         children: [
           _buildStocksTab(),
-          widget.isLoggedIn
-              ? _buildChatTab()
-              : _lockedWidget(text: 'Login required to use chat.'),
+          // Always show Chat UI (with tips) even when logged out; gate send.
+          _buildChatTab(),
           // Query is available without login
           _buildQueryTab(),
           // Filters are available without login
