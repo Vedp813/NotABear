@@ -98,18 +98,33 @@
   <!-- Open Graph meta tags for social sharing -->
   <meta property="og:title" content="Notabear" />
   <meta property="og:description" content="Notabear: Your wealth-hunting bear." />
-  <meta property="og:image" content="assets/Logo.png" />
+  <!-- Prefer absolute URL for crawlers -->
+  <meta property="og:image" content="https://www.notabear.com/assets/Logo.png" />
   <meta property="og:url" content="https://www.notabear.com/" />
   <meta name="google-signin-client_id" content="523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com" />
+
+  <!-- JSON-LD Organization to help crawlers and knowledge panels identify brand/logo -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Notabear",
+    "url": "https://www.notabear.com/",
+    "logo": "https://www.notabear.com/assets/Logo.png"
+  }
+  </script>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Notabear">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/Logo.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="assets/assets/Logo.png" />
+  <!-- Primary favicon: prefer a root-level /favicon.ico for search engines -->
+  <link rel="icon" href="/favicon.ico" />
+  <!-- Fallback PNG icon (keep relative path into built assets) -->
+  <link rel="icon" type="image/png" href="/assets/Logo.png" />
 
   <title>Notabear: Your wealth-hunting bear.</title>
   <script>
@@ -142,7 +157,7 @@
   <!-- Lightweight HTML splash to cover pre-first-frame blank time -->
   <div id="splash"
     style="position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:#0f0f0f;">
-    <img src="assets/assets/Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
+  <img src="assets/Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
     <p style="color:#fff;font-size:22px;font-weight:400;letter-spacing:0.2px;font-family:Georgia, serif;">Notabear: Your wealth-hunting bear</p>
     <div style="margin-top:48px;width:30px;height:30px;border:6px solid rgba(255,255,255,0.24);border-top:6px solid #2196F3;border-radius:50%;animation:spin 1s linear infinite;"></div>
   </div>
