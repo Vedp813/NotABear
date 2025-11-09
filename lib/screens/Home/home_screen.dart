@@ -490,24 +490,100 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void _showLoginPopup() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Login Required'),
-        content: const Text('Please login to use this feature.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              if (widget.onRequireLogin != null) {
-                widget.onRequireLogin!();
-              } else {
-                _navigateToLogin();
-              }
-            },
-            child: const Text('Go to Login'),
+      barrierDismissible: true,
+      builder: (_) {
+        final w = MediaQuery.of(context).size.width;
+        final isNarrow = w < 520;
+        return Dialog(
+          backgroundColor: Colors.black.withOpacity(0.6),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: isNarrow ? w * 0.9 : 480),
+            child: Container(
+              padding: EdgeInsets.fromLTRB(24, isNarrow ? 24 : 28, 24, isNarrow ? 20 : 24),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.55),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white24, width: 1),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 28)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Icon(Icons.lock_outline, size: 48, color: Colors.white),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'Login to unlock smart screening',
+                    style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                    textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: isNarrow ? 16 : 20),
+                  if (isNarrow) ...[
+                    // Vertical layout for narrow/mobile screens to avoid overflow
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          if (widget.onRequireLogin != null) {
+                            widget.onRequireLogin!();
+                          } else {
+                            _navigateToLogin();
+                          }
+                        },
+                        icon: const Icon(Icons.login),
+                        label: const Text('Login to Continue'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Maybe Later'),
+                    ),
+                  ] else ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Maybe Later'),
+                        ),
+                        const SizedBox(width: 12),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            if (widget.onRequireLogin != null) {
+                              widget.onRequireLogin!();
+                            } else {
+                              _navigateToLogin();
+                            }
+                          },
+                          icon: const Icon(Icons.login),
+                          label: const Text('Login to Continue'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -620,6 +696,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _baselineQueryKey = baseKey;
         }
       }
+
       // Do not derive filters from the query anymore; panels are independent.
       // NOTE: Do not auto-populate default filters here. Previously we
       // injected a few sensible defaults when the table first loaded which
@@ -1038,6 +1115,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   Future<void> _sendMessage() async {
     final userMsg = _chatController.text.trim();
     if (userMsg.isEmpty) return;
+
+    // Desktop gating: show popup instead of immediate navigation
+    if (!_isLoggedIn) {
+      _showLoginPopup();
+      return;
+    }
 
   // Chat is fully decoupled from query/filters per UX: send only the user's message.
   final ctx = userMsg;
@@ -1664,15 +1747,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                                         builder: (context, mode, _) {
                                           switch (mode) {
                                             case RightPanelMode.chat:
-                                              return _isLoggedIn
-                                                  ? ChatPanel(
-                                                      messages: _messages,
-                                                      isStreaming: _isStreaming,
-                                                      controller: _chatController,
-                                                      scrollController: _chatScrollController,
-                                                      onSend: (_) => _sendMessage(),
-                                                    )
-                                                  : _lockedChat();
+                                              // Always show full chat UI; login gating is handled on send.
+                                              return ChatPanel(
+                                                messages: _messages,
+                                                isStreaming: _isStreaming,
+                                                controller: _chatController,
+                                                scrollController: _chatScrollController,
+                                                onSend: (_) => _sendMessage(),
+                                              );
                                             case RightPanelMode.query:
                                               // Query is available without login
                                               return QueryPanel(
@@ -1776,26 +1858,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     );
   }
 
-  Widget _lockedChat() => Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(height: 32),
-          const Icon(Icons.lock_outline, size: 48, color: Colors.grey),
-          const SizedBox(height: 16),
-          const Text('Login required to use AI.', style: TextStyle(fontSize: 18, color: Colors.white70)),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              if (widget.onRequireLogin != null) {
-                widget.onRequireLogin!();
-              } else {
-                _navigateToLogin();
-              }
-            },
-            child: const Text('Login to Continue'),
-          ),
-        ],
-      );
+  // _lockedChat removed: chat UI always visible; send action shows login popup if needed.
 
   // Removed lockedQuery/lockedFilter: Query and Filters are accessible without login
 }

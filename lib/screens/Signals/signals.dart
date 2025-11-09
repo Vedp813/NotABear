@@ -226,6 +226,22 @@ class _SignalsScreenState extends State<SignalsScreen>
         _fetchInactive();
       }
     });
+    // Listen for auth changes so we can trigger fetch when a token becomes
+    // available after login/refresh (avoids race where the page loads before
+    // AuthProvider has set idToken).
+    final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+    auth.addListener(_onAuthChanged);
+  }
+
+  void _onAuthChanged() {
+    if (!mounted) return;
+    final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+    final loggedIn = (auth.idToken ?? '').isNotEmpty;
+    if (loggedIn) {
+      // Only fetch if we don't already have items (avoid duplicate reloads)
+      if (_active.isEmpty) _fetchActive();
+      if (_inactive.isEmpty) _fetchInactive();
+    }
   }
   
   Future<void> _fetchActive() async {
@@ -354,6 +370,8 @@ class _SignalsScreenState extends State<SignalsScreen>
 
   @override
   void dispose() {
+    final auth = Provider.of<AuthProviderSignIn>(context, listen: false);
+    try { auth.removeListener(_onAuthChanged); } catch (_) {}
     _tab.dispose();
     _pageController.dispose();
     super.dispose();
@@ -424,23 +442,45 @@ class _SignalsScreenState extends State<SignalsScreen>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.lock_outline, size: 44, color: Colors.white),
+                          const Icon(Icons.insights_outlined, size: 48, color: Colors.white),
                           const SizedBox(height: 12),
-                          const Text('Login required', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Want smarter trading signals?',
+                            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                          ),
                           const SizedBox(height: 8),
-                          const Text('Please login to view Signals', style: TextStyle(color: Colors.white70)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Text(
+                              'Login to view the full trade: chart, theory, and live commentary, plus the AI conviction score and a step-by-step rationale.',
+                              style: const TextStyle(color: Colors.white70),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
                           const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () {
-                              final rd = Router.of(context).routerDelegate;
-                              if (rd is RootRouterDelegate) {
-                                rd.goLogin();
-                              } else {
-                                Navigator.of(context).pushNamed('/login');
-                              }
-                            },
-                            icon: const Icon(Icons.login),
-                            label: const Text('Login to Continue'),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  final rd = Router.of(context).routerDelegate;
+                                  if (rd is RootRouterDelegate) {
+                                    rd.goLogin();
+                                  } else {
+                                    Navigator.of(context).pushNamed('/login');
+                                  }
+                                },
+                                icon: const Icon(Icons.login),
+                                label: const Text('Login to Learnings'),
+                                style: ElevatedButton.styleFrom(backgroundColor: AppColors.accent),
+                              ),
+                              const SizedBox(width: 12),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('Maybe later'),
+                              ),
+                            ],
                           ),
                         ],
                       ),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
@@ -409,13 +410,70 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 // No in-app splash; the HTML splash in index.html covers initial blank.
 
 /// ---------- ENTRY ----------
+// Small helper to filter noisy web inspector errors that stem from JS interop
+// objects being inspected as DiagnosticsNode. We only swallow these specific
+// messages and let all other framework errors pass through normally.
+bool _isNoisyLegacyJsDiagnostics(String s) {
+  final t = s.toLowerCase();
+  return t.contains('legacyjavascriptobject') ||
+      t.contains('diagnosticsnode') ||
+      t.contains('widget_inspector.dart') ||
+      t.contains('debugtransformdebugcreator');
+}
+
 void main() {
   // Use path-based URLs (e.g. /screens) instead of hash-based URLs (#/screens).
   // Note: when deploying to a web server you must configure it to serve
   // index.html for all app routes so deep links work (typical rewrite rule).
   setUrlStrategy(PathUrlStrategy());
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const AppRoot());
+
+  // Filter repeated noisy console spam on web while preserving real errors.
+  final originalOnError = FlutterError.onError;
+  final originalPresentError = FlutterError.presentError;
+  FlutterError.onError = (FlutterErrorDetails details) {
+    final s = details.exceptionAsString();
+    if (_isNoisyLegacyJsDiagnostics(s)) {
+      // Swallow only this known noisy pattern
+      return;
+    }
+    if (originalOnError != null) {
+      originalOnError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
+
+  // Some errors are printed via presentError directly; intercept and filter.
+  FlutterError.presentError = (FlutterErrorDetails details) {
+    try {
+      final s = details.exceptionAsString();
+      if (_isNoisyLegacyJsDiagnostics(s)) return; // mute spam
+    } catch (_) {}
+    // originalPresentError is non-null in current SDKs
+    originalPresentError(details);
+  };
+
+  // Also guard engine-dispatched errors (including async/zone ones).
+  WidgetsBinding.instance.platformDispatcher.onError = (Object error, StackTrace stack) {
+    final s = error.toString();
+    if (_isNoisyLegacyJsDiagnostics(s)) {
+      return true; // handled (mute)
+    }
+    return false; // not handled -> let framework print as usual
+  };
+
+  runZonedGuarded(() {
+    runApp(const AppRoot());
+  }, (error, stack) {
+    final s = error.toString();
+    if (_isNoisyLegacyJsDiagnostics(s)) {
+      // swallow only the inspector spam
+      return;
+    }
+    // Fallback minimal logging for unexpected errors
+    debugPrint('Unhandled error: $error\n$stack');
+  });
 }
 
 /// Provider + Router are created on frame 1. We bootstrap asynchronously,
