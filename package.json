@@ -2,7 +2,8 @@
     "name": "screener-frontend",
     "version": "1.0.1",
     "scripts": {
-        "start": "npx serve -s docs -l $PORT"
+        "start": "npx serve -s docs -l $PORT",
+        "postbuild": "bash scripts/copy-snapshots.sh"
     },
     "dependencies": {
         "serve": "^14.0.1"
