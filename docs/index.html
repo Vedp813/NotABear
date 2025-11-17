@@ -129,10 +129,12 @@
 
   <!-- Favicon -->
   <!-- Primary favicon: a root-level icon for search engines and browsers -->
-  <link rel="icon" href="/favicon.ico" />
-  <!-- PNG fallback favicons -->
-  <link rel="icon" type="image/png" href="/favicon.png" />
+  <!-- Prefer an explicit PNG icon (company logo) so browsers pick it immediately -->
+  <link rel="icon" type="image/png" sizes="32x32" href="/Logo.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/Logo.png" />
   <link rel="shortcut icon" href="/Logo.png" />
+  <!-- Legacy fallback: keep favicon.ico if present, but after the explicit PNG links above -->
+  <link rel="icon" href="/favicon.ico" />
 
   <title>Notabear: Your wealth-hunting bear.</title>
   <script>
