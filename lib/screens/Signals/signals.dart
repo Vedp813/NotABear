@@ -152,7 +152,7 @@ class _SignalsScreenState extends State<SignalsScreen>
     final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
     if (mainLayout?.onTabSelected != null) {
       // Direct navigation to the payments tab (index 3)
-      mainLayout!.onTabSelected!(3);
+      mainLayout!.onTabSelected!(4);
       
       // Refresh user info after a delay to check if premium status changed
       Future.delayed(const Duration(milliseconds: 500), () {

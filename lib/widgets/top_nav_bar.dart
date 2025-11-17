@@ -97,11 +97,20 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Payments',
+                  label: 'Backtesting',
                   selected: selectedIndex == 3,
                   onTap: () {
                     if (selectedIndex != 3 && onTabSelected != null) {
                       onTabSelected!(3);
+                    }
+                  },
+                ),
+                _NavTabUnderline(
+                  label: 'Payments',
+                  selected: selectedIndex == 4,
+                  onTap: () {
+                    if (selectedIndex != 4 && onTabSelected != null) {
+                      onTabSelected!(4);
                     }
                   },
                 ),
@@ -167,15 +176,29 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                               ListTile(
                                 leading: const Icon(
+                                  Icons.build_circle_outlined,
+                                  color: Colors.white,
+                                ),
+                                title: const Text('Backtesting'),
+                                onTap: () {
+                                  Navigator.pop(context);
+                                  if (selectedIndex != 3 &&
+                                      onTabSelected != null) {
+                                    onTabSelected!(3);
+                                  }
+                                },
+                              ),
+                              ListTile(
+                                leading: const Icon(
                                   Icons.payment,
                                   color: Colors.white,
                                 ),
                                 title: const Text('Payments'),
                                 onTap: () {
                                   Navigator.pop(context);
-                                  if (selectedIndex != 3 &&
+                                  if (selectedIndex != 4 &&
                                       onTabSelected != null) {
-                                    onTabSelected!(3);
+                                    onTabSelected!(4);
                                   }
                                 },
                               ),

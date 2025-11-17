@@ -644,7 +644,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   void _goPaymentsTab() {
     final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
     if (mainLayout?.onTabSelected != null) {
-      mainLayout!.onTabSelected!(3);
+      mainLayout!.onTabSelected!(4);
       Future.delayed(const Duration(milliseconds: 500), _refreshCredits);
     }
   }

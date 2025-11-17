@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:provider/provider.dart';
+import 'package:seo/seo.dart';
+import 'src/seo_util.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -34,6 +36,7 @@ class AppRoutePath {
   final bool isLegalSupport;
   final bool isScreensList;
   final bool isCompany;
+  final bool isBacktesting;
   // no per-signal id routing; signals is a list page only
 
   AppRoutePath.home()
@@ -46,7 +49,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
     isScreensList = false,
-    isCompany = false;
+    isCompany = false,
+    isBacktesting = false;
   AppRoutePath.screensList()
       : slug = null,
         companyTicker = null,
@@ -57,7 +61,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
   isScreensList = true,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   // removed signalDetail route (no id in URL)
   AppRoutePath.login()
       : slug = null,
@@ -69,7 +74,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.savedTable(this.slug)
       : isLogin = false,
     companyTicker = null,
@@ -79,7 +85,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.payments()
       : slug = null,
     companyTicker = null,
@@ -90,7 +97,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.signals()
       : slug = null,
     companyTicker = null,
@@ -101,7 +109,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.orderHistory()
       : slug = null,
     companyTicker = null,
@@ -112,7 +121,8 @@ class AppRoutePath {
         isOrderHistory = true,
         isLegalSupport = false,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.legalSupport()
       : slug = null,
     companyTicker = null,
@@ -123,7 +133,8 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = true,
   isScreensList = false,
-  isCompany = false;
+  isCompany = false,
+  isBacktesting = false;
   AppRoutePath.company(this.companyTicker)
       : slug = null,
         isLogin = false,
@@ -133,7 +144,20 @@ class AppRoutePath {
         isOrderHistory = false,
         isLegalSupport = false,
         isScreensList = false,
-        isCompany = true;
+        isCompany = true,
+        isBacktesting = false;
+  AppRoutePath.backtesting()
+      : slug = null,
+        companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+        isScreensList = false,
+        isCompany = false,
+        isBacktesting = true;
 }
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
@@ -151,6 +175,7 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   // Treat '/' and '/home' as the public home page. '/login' is the explicit login route.
   if (path == '/' || path == '/home') return AppRoutePath.home();
   if (path == '/login') return AppRoutePath.login();
+  if (path == '/backtesting') return AppRoutePath.backtesting();
     if (path == '/payments') return AppRoutePath.payments();
     if (path == '/order-history') return AppRoutePath.orderHistory();
     if (path == '/legal-support') return AppRoutePath.legalSupport();
@@ -175,6 +200,7 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
     if (configuration.isPayments) return const RouteInformation(location: '/payments');
   if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
   if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
+  if (configuration.isBacktesting) return const RouteInformation(location: '/backtesting');
   if (configuration.isSignals) return const RouteInformation(location: '/signals');
   if (configuration.isScreensList) return const RouteInformation(location: '/screens');
     if (configuration.isCompany && configuration.companyTicker != null) return RouteInformation(location: '/company/${configuration.companyTicker}');
@@ -303,6 +329,10 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   @override
   Future<void> setNewRoutePath(AppRoutePath configuration) async {
     _config = configuration;
+    // Update SEO metadata for the new route (best-effort; no-op on non-web)
+    try {
+      updateSeoForRoute(configuration);
+    } catch (_) {}
     // Make sure the router rebuilds when the OS/browser requests a path change
     notifyListeners();
   }
@@ -326,6 +356,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       if (c.isOrderHistory) return '/order-history';
       if (c.isLegalSupport) return '/legal-support';
       if (c.isSignals) return '/signals';
+      if (c.isBacktesting) return '/backtesting';
       if (c.isScreensList) return '/screens';
       if (c.isCompany && c.companyTicker != null) return '/company/${c.companyTicker}';
       if (c.slug != null) return '/screens/${c.slug}';
@@ -337,7 +368,7 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     } else if (_config.isPayments) {
       // Always show Payments tab; the screen itself handles login gating
       // with a frosted overlay if needed.
-      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 4)));
     } else if (_config.isOrderHistory) {
       if (!loggedIn) {
         pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
@@ -355,6 +386,8 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     } else if (_config.isScreensList) {
       // Show the main page focused on Saved / Screens; allow anonymous access.
       pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
+    } else if (_config.isBacktesting) {
+      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
     } else if (_config.isSignals) {
       // Always show Signals tab; the screen itself shows frosted login overlay
       // when the user is not authenticated.
@@ -400,6 +433,11 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
   void goLegalSupport() {
     _config = AppRoutePath.legalSupport();
+    notifyListeners();
+  }
+
+  void goBacktesting() {
+    _config = AppRoutePath.backtesting();
     notifyListeners();
   }
 
@@ -570,7 +608,10 @@ class _AppRootState extends State<AppRoot> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AuthProviderSignIn>.value(
       value: _auth,
-      child: MaterialApp.router(
+      child: SeoController(
+        enabled: true,
+        tree: WidgetTree(context: context),
+        child: MaterialApp.router(
         title: 'Notabear',
         theme: createAppTheme(),
         debugShowCheckedModeBanner: false,
@@ -578,6 +619,7 @@ class _AppRootState extends State<AppRoot> {
         routerDelegate: _delegate,
         // No in-Flutter overlay: index.html splash is used and Flutter will
         // call hideSplash() when bootstrap completes.
+        ),
       ),
     );
   }

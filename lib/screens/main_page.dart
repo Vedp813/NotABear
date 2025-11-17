@@ -8,6 +8,7 @@ import 'payments_screen.dart' deferred as payments;
 import 'Signals/signals.dart' deferred as signals;
 import 'order_history_screen.dart' deferred as order_history;
 import 'legal_support_screen.dart' deferred as legal_support;
+import 'backtesting_screen.dart';
 
 class MainPage extends StatefulWidget {
   final int initialIndex;
@@ -40,18 +41,21 @@ class _MainPageState extends State<MainPage> {
         }
         break;
       case 3:
+        // Backtesting placeholder - no deferred loading required.
+        break;
+      case 4:
         if (!_paymentsLoaded) {
           await payments.loadLibrary();
           if (mounted) setState(() => _paymentsLoaded = true);
         }
         break;
-      case 4:
+      case 5:
         if (!_orderLoaded) {
           await order_history.loadLibrary();
           if (mounted) setState(() => _orderLoaded = true);
         }
         break;
-      case 5:
+      case 6:
         if (!_legalLoaded) {
           await legal_support.loadLibrary();
           if (mounted) setState(() => _legalLoaded = true);
@@ -71,14 +75,16 @@ class _MainPageState extends State<MainPage> {
   if (_signalsLoaded) return signals.SignalsScreen();
         return _DeferredPlaceholder(onInit: () => _maybeLoadFor(2));
       case 3:
-  if (_paymentsLoaded) return payments.PaymentsScreen();
-        return _DeferredPlaceholder(onInit: () => _maybeLoadFor(3));
+        return const BacktestingScreen();
       case 4:
-  if (_orderLoaded) return order_history.OrderHistoryScreen();
+  if (_paymentsLoaded) return payments.PaymentsScreen();
         return _DeferredPlaceholder(onInit: () => _maybeLoadFor(4));
       case 5:
-  if (_legalLoaded) return legal_support.LegalSupportScreen();
+  if (_orderLoaded) return order_history.OrderHistoryScreen();
         return _DeferredPlaceholder(onInit: () => _maybeLoadFor(5));
+      case 6:
+  if (_legalLoaded) return legal_support.LegalSupportScreen();
+        return _DeferredPlaceholder(onInit: () => _maybeLoadFor(6));
       default:
         return const HomeScreen();
     }
@@ -121,12 +127,15 @@ class _MainPageState extends State<MainPage> {
               rd.goSignals();
               break;
             case 3:
-              rd.goPayments();
+              rd.goBacktesting();
               break;
             case 4:
-              rd.goOrderHistory();
+              rd.goPayments();
               break;
             case 5:
+              rd.goOrderHistory();
+              break;
+            case 6:
               rd.goLegalSupport();
               break;
             default:
