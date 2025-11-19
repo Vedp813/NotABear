@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../provider/auth_provider.dart';
 import '../../widgets/main_layout.dart';
 import '../../main.dart';
+import '../../src/analytics.dart';
 
 class SignalsScreen extends StatefulWidget {
   const SignalsScreen({super.key});
@@ -225,6 +226,10 @@ class _SignalsScreenState extends State<SignalsScreen>
         _fetchActive();
         _fetchInactive();
       }
+      // Analytics: signals page visited
+      try {
+        AppAnalytics.logSignalsPageVisited();
+      } catch (_) {}
     });
     // Listen for auth changes so we can trigger fetch when a token becomes
     // available after login/refresh (avoids race where the page loads before
@@ -539,13 +544,20 @@ class _SignalsScreenState extends State<SignalsScreen>
             mainAxisSpacing: 12,
           ),
           itemCount: trades.length,
-          itemBuilder: (context, i) {
+              itemBuilder: (context, i) {
             final t = trades[i];
             return _TradeCard(
               trade: t,
               isPremiumExpired: isPremiumExpired,
               onPremiumRequired: isPremiumExpired ? () => _showRechargeDialog(context) : null,
               onTap: () {
+                // Analytics: signal viewed
+                try {
+                  final id = t["_id"]?.toString() ?? '';
+                  final ticker = t["stock_ticker"]?.toString() ?? '';
+                  final name = t["stock_name"]?.toString() ?? '';
+                  if (id.isNotEmpty) AppAnalytics.logSignalViewed(id, ticker: ticker, name: name);
+                } catch (_) {}
                 // Always navigate with Navigator to the details screen (no per-signal route IDs).
                 Navigator.of(context).push(
                   MaterialPageRoute(

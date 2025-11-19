@@ -13,6 +13,7 @@ import '../../services/screener_service.dart';
 import '../../services/filter_service.dart';
 import '../SignIn/google_signin_screen.dart';
 import '../../main.dart' show RootRouterDelegate;
+import '../../src/analytics.dart';
 import '../../widgets/main_layout.dart';
 import '../../widgets/edit_columns_dialog.dart';
 import '../../widgets/share_dialog.dart';
@@ -483,6 +484,15 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       } else {
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoogleSignInScreen()));
       }
+    }
+  }
+  
+  void _goHome() {
+    final rd = Router.of(context).routerDelegate;
+    if (rd is RootRouterDelegate) {
+      rd.goHome();
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
   bool get _isLoggedIn => (context.read<AuthProviderSignIn>().idToken ?? '').isNotEmpty;
@@ -1002,6 +1012,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                   );
                   msg = ok ? 'Table saved!' : 'Failed to save table.';
                   color = ok ? Colors.green : Colors.red;
+                      if (ok) {
+                        // Analytics: table saved
+                        try {
+                          AppAnalytics.logTableSaved(t, currentTable.length);
+                        } catch (_) {}
+                      }
                 }
               } catch (e) {
                 msg = 'Error saving table: $e';
@@ -1094,6 +1110,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           _sortAscending = true;
         });
         await _loadPage(1, q);
+        // Analytics: user applied a chat-driven screen
+        try {
+          AppAnalytics.logChatApplied('screen_stock', query: q);
+        } catch (_) {}
       }
     } catch (e) {
       _snack('Error fetching stock data: $e', color: Colors.red);
@@ -1245,6 +1265,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           await prefs.setString(_kPrefQueryPanelKey, normalized);
           _queryPanelQuery = normalized;
         } catch (_) {}
+        // Analytics: successful query run
+        try {
+          AppAnalytics.logQueryRun(normalized, resultCount: currentTable.length, success: true);
+        } catch (_) {}
       }
     } catch (e) {
       // On any error, prompt user to enter correct query
@@ -1364,6 +1388,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             _ensureDefaultFilterIfEmpty(bumpVersion: true);
           });
           _scheduleFilterLoad();
+          // Analytics: filters applied (best-effort)
+          try {
+            AppAnalytics.logFiltersApplied(filters.length);
+          } catch (_) {}
           _persistFiltersSafely();
         },
         onFiltersClear: () async {
@@ -1423,22 +1451,34 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
               title: Row(
                 children: [
                   if (!_isLoggedIn) ...[
-                    // Notabear logo and name on the left
-                    Image.asset(
-                      'assets/Logo.png',
-                      width: isMobile ? 44 : 56,
-                      height: isMobile ? 44 : 56,
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: _goHome,
+                        behavior: HitTestBehavior.opaque,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'assets/Logo.png',
+                              width: isMobile ? 44 : 56,
+                              height: isMobile ? 44 : 56,
+                            ),
+                            SizedBox(width: isMobile ? 8 : AppSpacing.sm),
+                            Text(
+                              'Notabear',
+                              style: isMobile
+                                  ? AppTextStyles.heading3.copyWith(
+                                      fontSize: 16,
+                                      color: AppColors.accent,
+                                    )
+                                  : AppTextStyles.heading2.copyWith(color: AppColors.accent),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    SizedBox(width: isMobile ? 8 : AppSpacing.sm),
-                    Text(
-                      'Notabear',
-                      style: isMobile
-                          ? AppTextStyles.heading3.copyWith(
-                              fontSize: 16,
-                              color: AppColors.accent,
-                            )
-                          : AppTextStyles.heading2.copyWith(color: AppColors.accent),
-                    ),
+                    SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         widget.title!,
@@ -1493,9 +1533,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                       ValueListenableBuilder<RightPanelMode>(
                         valueListenable: rightPanelNotifier,
                         builder: (context, mode, _) {
-                          // Show only the relevant info per panel:
-                          // - Filter panel: show only filter chips (no Screen: ...)
-                          // - Chat/Query panels: show only Screen: ... (no filter chips)
                           if (mode == RightPanelMode.filter) {
                             if (_activeFilters.isEmpty) return const SizedBox.shrink();
                             return Container(
@@ -1514,12 +1551,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                             // otherwise show the stored panel query or lastScreenQuery as fallback.
                             String displayQuery = '';
                             if (mode == RightPanelMode.query) {
-                              // Show only successful/persisted queries in the
-                              // banner. Do NOT reflect the live typed text here
-                              // (this prevents a mere focus/click from changing
-                              // the banner). If a run just failed, prefer the
-                              // backed-up last successful query until the user
-                              // edits the input.
                               if (_queryRunFailedAttempt) {
                                 displayQuery = _queryBannerBackup.isNotEmpty ? _queryBannerBackup : _queryPanelQuery;
                               } else {
@@ -1528,7 +1559,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                             } else if (mode == RightPanelMode.chat) {
                               displayQuery = _chatPanelQuery;
                             } else {
-                              // Fallback: prefer filter panel query if available, otherwise lastScreenQuery
                               displayQuery = _filterPanelQuery.isNotEmpty ? _filterPanelQuery : (lastScreenQuery ?? '');
                             }
                             if (displayQuery.isEmpty) return const SizedBox.shrink();
@@ -1563,8 +1593,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                         },
                       ),
                       Expanded(
-              child: StockTableArea(
-                currentTable: _displayTable,
+                        child: StockTableArea(
+                          currentTable: _displayTable,
                           selectedColumns: selectedColumns,
                           allColumns: kAllColumns,
                           isLoadingStocks: _isLoadingStocks,
