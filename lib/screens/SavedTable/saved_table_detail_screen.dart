@@ -237,6 +237,7 @@ void _goHome() {
         initialColumns: columns,
         title: table?['title'],
         description: table?['description'],
+        showDescriptionBlock: false,
         onDelete: isOwner ? _deleteTable : null,
         onBack: isOwner || isLoggedIn ? _handleBack : null,
         onEdit: isOwner ? () => editTableDialog(table!) : null,

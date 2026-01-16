@@ -34,6 +34,7 @@ class HomeScreen extends StatefulWidget {
   final List<String>? initialColumns;
   final String? title;
   final String? description;
+  final bool showDescriptionBlock;
   final VoidCallback? onDelete;
   final VoidCallback? onBack;
   final VoidCallback? onEdit;
@@ -46,6 +47,7 @@ class HomeScreen extends StatefulWidget {
     this.initialColumns,
     this.title,
     this.description,
+    this.showDescriptionBlock = true,
     this.onDelete,
     this.onBack,
     this.onEdit,
@@ -1638,8 +1640,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Description card (if available)
-                            if (widget.description != null && widget.description!.isNotEmpty)
+                            // Description card (if available and enabled)
+                            if (widget.showDescriptionBlock && widget.description != null && widget.description!.isNotEmpty)
                               Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),

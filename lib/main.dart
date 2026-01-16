@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+// Use a tiny JS interop call to invoke the global `hideSplash` defined in
+// `web/index.html` so we can remove the separate splash handoff files.
+// `dart:js` is only used at runtime on the web; guard calls with `kIsWeb`.
+import 'dart:js' as _js;
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:provider/provider.dart';
@@ -14,7 +18,6 @@ import 'package:http/http.dart' as http;
 import 'constants/app_theme.dart';
 import 'config.dart';
 import 'provider/auth_provider.dart';
-import 'src/splash_handoff.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
@@ -596,12 +599,16 @@ class _AppRootState extends State<AppRoot> {
       // ignore bootstrap errors
     }
 
-    // Bootstrap complete — signal and hide the HTML splash (web only).
+    // Bootstrap complete — signal. The static HTML splash is handled by
+    // `web/index.html` (it provides `window.hideSplash` and a 30s fallback).
+    // Invoke the global `hideSplash()` directly on web to remove the splash
+    // immediately without extra files.
     _bootstrapped.value = true;
-    try {
-      // Use the conditional splash handoff (no-op on non-web platforms).
-      hideSplash();
-    } catch (_) {}
+    if (kIsWeb) {
+      try {
+        _js.context.callMethod('hideSplash');
+      } catch (_) {}
+    }
   }
 
   @override
