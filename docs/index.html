@@ -107,6 +107,89 @@
   <meta name="twitter:image" content="https://www.notabear.com/Logo.png" />
   <meta name="twitter:image:alt" content="Notabear logo" />
   <meta property="og:url" content="https://www.notabear.com/" />
+  <script>
+    // Client-side best-effort meta updater for article pages (works for clients that execute JS).
+    // NOTE: Social scrapers (Facebook/Twitter) usually ignore JS — for guaranteed social cards,
+    // generate per-article static HTML with proper meta tags on the server or at build time.
+    (function() {
+      function setMeta(selector, attr, value) {
+        try {
+          var el = document.querySelector(selector);
+          if (el) {
+            el.setAttribute(attr, value);
+            return el;
+          }
+          // create meta tag
+          var m = document.createElement('meta');
+          if (selector.indexOf('[property') !== -1) m.setAttribute('property', selector.match(/\[property="([^"]+)"\]/)[1]);
+          else if (selector.indexOf('[name') !== -1) m.setAttribute('name', selector.match(/\[name="([^"]+)"\]/)[1]);
+          m.setAttribute(attr, value);
+          document.getElementsByTagName('head')[0].appendChild(m);
+          return m;
+        } catch (e) { return null; }
+      }
+
+      function updateMetaFromArticle(article) {
+        if (!article) return;
+        var title = article.title || document.title || '';
+        var desc = (article.excerpt || article.summary || article.description || '').replace(/\s+/g, ' ').trim();
+        var image = article.image_url || article.image || article.thumbnail || '/Logo.png';
+        var url = window.location.href;
+
+        document.title = title || document.title;
+        // Open Graph
+        setMeta('meta[property="og:title"]','content', title);
+        setMeta('meta[property="og:description"]','content', desc);
+        setMeta('meta[property="og:image"]','content', image);
+        setMeta('meta[property="og:url"]','content', url);
+        // Twitter
+        setMeta('meta[name="twitter:image"]','content', image);
+        setMeta('meta[name="twitter:card"]','content', 'summary_large_image');
+        // Optional image_src for older clients
+        try {
+          var link = document.querySelector('link[rel="image_src"]');
+          if (!link) {
+            link = document.createElement('link');
+            link.setAttribute('rel','image_src');
+            document.getElementsByTagName('head')[0].appendChild(link);
+          }
+          link.setAttribute('href', image);
+        } catch (e) {}
+      }
+
+      function tryFetchArticle(slug) {
+        if (!slug) return;
+        // Try common backend endpoints used by the app. Adjust as needed for your API.
+        var tries = [
+          '/api/v1/news/' + encodeURIComponent(slug),
+        ];
+
+        (function next(i) {
+          if (i >= tries.length) return;
+          fetch(tries[i], { credentials: 'include' }).then(function(r) {
+            if (!r.ok) throw new Error('bad');
+            return r.json();
+          }).then(function(json) {
+            // if API returns an object or {data: {...}} try to normalize
+            var article = json;
+            if (Array.isArray(json) && json.length) article = json[0];
+            if (json && json.data && typeof json.data === 'object') article = json.data;
+            updateMetaFromArticle(article);
+          }).catch(function() { next(i+1); });
+        })(0);
+      }
+
+      try {
+        var path = window.location.pathname || '';
+        // Match /news/<slug>
+        var m = path.match(/^\/news\/(.+)/);
+        if (m) {
+          var slug = decodeURIComponent(m[1].split(/[?#]/)[0]);
+          tryFetchArticle(slug);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="google-signin-client_id" content="523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com" />
 
   <!-- JSON-LD Organization to help crawlers and knowledge panels identify brand/logo -->

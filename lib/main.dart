@@ -24,12 +24,15 @@ import 'screens/SavedTable/saved_table_detail_screen.dart';
 import 'screens/order_history_screen.dart';
 import 'screens/legal_support_screen.dart';
 import 'screens/company/company_detail_screen.dart';
+import 'screens/News/News_screen.dart';
+import 'screens/News/news_detail.dart';
 // payments and signals are now shown inside MainPage so the direct imports
 // here are no longer needed.
 
 /// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
+  final String? newsSlug;
   final String? companyTicker;
   final bool isLogin;
   final bool isHome;
@@ -40,10 +43,12 @@ class AppRoutePath {
   final bool isScreensList;
   final bool isCompany;
   final bool isBacktesting;
+  final bool isNews;
   // no per-signal id routing; signals is a list page only
 
   AppRoutePath.home()
       : slug = null,
+        newsSlug = null,
         companyTicker = null,
         isLogin = false,
         isHome = true,
@@ -53,9 +58,11 @@ class AppRoutePath {
         isLegalSupport = false,
     isScreensList = false,
     isCompany = false,
-    isBacktesting = false;
+    isBacktesting = false,
+    isNews = false;
   AppRoutePath.screensList()
       : slug = null,
+        newsSlug = null,
         companyTicker = null,
         isLogin = false,
         isHome = false,
@@ -65,10 +72,12 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = true,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   // removed signalDetail route (no id in URL)
   AppRoutePath.login()
       : slug = null,
+    newsSlug = null,
     companyTicker = null,
         isLogin = true,
         isHome = false,
@@ -78,9 +87,11 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.savedTable(this.slug)
       : isLogin = false,
+    newsSlug = null,
     companyTicker = null,
         isHome = false,
         isPayments = false,
@@ -89,9 +100,11 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.payments()
       : slug = null,
+    newsSlug = null,
     companyTicker = null,
         isLogin = false,
         isHome = false,
@@ -101,9 +114,11 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.signals()
       : slug = null,
+    newsSlug = null,
     companyTicker = null,
         isLogin = false,
         isHome = false,
@@ -113,9 +128,11 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.orderHistory()
       : slug = null,
+    newsSlug = null,
     companyTicker = null,
         isLogin = false,
         isHome = false,
@@ -125,9 +142,11 @@ class AppRoutePath {
         isLegalSupport = false,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.legalSupport()
       : slug = null,
+    newsSlug = null,
     companyTicker = null,
         isLogin = false,
         isHome = false,
@@ -137,9 +156,11 @@ class AppRoutePath {
         isLegalSupport = true,
   isScreensList = false,
   isCompany = false,
-  isBacktesting = false;
+  isBacktesting = false,
+  isNews = false;
   AppRoutePath.company(this.companyTicker)
       : slug = null,
+        newsSlug = null,
         isLogin = false,
         isHome = false,
         isPayments = false,
@@ -148,8 +169,39 @@ class AppRoutePath {
         isLegalSupport = false,
         isScreensList = false,
         isCompany = true,
-        isBacktesting = false;
+        isBacktesting = false,
+        isNews = false;
   AppRoutePath.backtesting()
+      : slug = null,
+        newsSlug = null,
+        companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+        isScreensList = false,
+        isCompany = false,
+        isBacktesting = true,
+        isNews = false;
+
+  AppRoutePath.news()
+      : slug = null,
+        newsSlug = null,
+        companyTicker = null,
+        isLogin = false,
+        isHome = false,
+        isPayments = false,
+        isSignals = false,
+        isOrderHistory = false,
+        isLegalSupport = false,
+        isScreensList = false,
+        isCompany = false,
+        isBacktesting = false,
+        isNews = true;
+
+  AppRoutePath.newsDetail(this.newsSlug)
       : slug = null,
         companyTicker = null,
         isLogin = false,
@@ -160,25 +212,27 @@ class AppRoutePath {
         isLegalSupport = false,
         isScreensList = false,
         isCompany = false,
-        isBacktesting = true;
+        isBacktesting = false,
+        isNews = true;
 }
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
-  @override
-  Future<AppRoutePath> parseRouteInformation(
+    @override
+    Future<AppRoutePath> parseRouteInformation(
       RouteInformation routeInformation) async {
-  final rawLoc = routeInformation.location;
-  // routeInformation.location can be either a path ('/screens') or an
-  // absolute URL ('http://localhost:9000/screens/...') depending on the
-  // platform and provider. Parse as a URI and use its path component so
-  // route matching works reliably.
-  final uri = Uri.parse(rawLoc);
-  final path = uri.path.isEmpty ? '/' : uri.path;
+    // `routeInformation.location` can be null on some platforms; default to '/'.
+    final rawLoc = routeInformation.location ?? '/';
+    // routeInformation.location can be either a path ('/screens') or an
+    // absolute URL ('http://localhost:9000/screens/...') depending on the
+    // platform and provider. Parse as a URI and use its path component so
+    // route matching works reliably.
+    final uri = Uri.parse(rawLoc);
+    final path = uri.path.isEmpty ? '/' : uri.path;
 
   // Treat '/' and '/home' as the public home page. '/login' is the explicit login route.
   if (path == '/' || path == '/home') return AppRoutePath.home();
   if (path == '/login') return AppRoutePath.login();
-  if (path == '/backtesting') return AppRoutePath.backtesting();
+    if (path == '/news') return AppRoutePath.news();
     if (path == '/payments') return AppRoutePath.payments();
     if (path == '/order-history') return AppRoutePath.orderHistory();
     if (path == '/legal-support') return AppRoutePath.legalSupport();
@@ -188,6 +242,10 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
     if (path.startsWith('/company/')) {
       final ticker = path.substring('/company/'.length);
       return AppRoutePath.company(ticker);
+    }
+    if (path.startsWith('/news/')) {
+      final slug = path.substring('/news/'.length);
+      return AppRoutePath.newsDetail(slug);
     }
     if (path.startsWith('/screens/')) {
       final slug = path.substring('/screens/'.length);
@@ -203,10 +261,16 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
     if (configuration.isPayments) return const RouteInformation(location: '/payments');
   if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
   if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
-  if (configuration.isBacktesting) return const RouteInformation(location: '/backtesting');
+  if (configuration.newsSlug != null) {
+      return RouteInformation(location: '/news/${configuration.newsSlug}');
+    }
+  if (configuration.isNews) return const RouteInformation(location: '/news');
   if (configuration.isSignals) return const RouteInformation(location: '/signals');
   if (configuration.isScreensList) return const RouteInformation(location: '/screens');
     if (configuration.isCompany && configuration.companyTicker != null) return RouteInformation(location: '/company/${configuration.companyTicker}');
+    if (configuration.newsSlug != null) {
+      return RouteInformation(location: '/news/${configuration.newsSlug}');
+    }
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
@@ -359,7 +423,9 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
       if (c.isOrderHistory) return '/order-history';
       if (c.isLegalSupport) return '/legal-support';
       if (c.isSignals) return '/signals';
-      if (c.isBacktesting) return '/backtesting';
+      if (c.newsSlug != null) return '/news/${c.newsSlug}';
+      if (c.isNews) return '/news';
+      // backtesting removed; use /news instead when needed
       if (c.isScreensList) return '/screens';
       if (c.isCompany && c.companyTicker != null) return '/company/${c.companyTicker}';
       if (c.slug != null) return '/screens/${c.slug}';
@@ -389,7 +455,9 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     } else if (_config.isScreensList) {
       // Show the main page focused on Saved / Screens; allow anonymous access.
       pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
-    } else if (_config.isBacktesting) {
+    } else if (_config.newsSlug != null && _config.newsSlug!.isNotEmpty) {
+      pages.add(NoTransitionPage(key: ValueKey('/news/${_config.newsSlug}'), child: NewsDetailScreen(slug: _config.newsSlug!)));
+    } else if (_config.isNews) {
       pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
     } else if (_config.isSignals) {
       // Always show Signals tab; the screen itself shows frosted login overlay
@@ -440,7 +508,16 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   }
 
   void goBacktesting() {
-    _config = AppRoutePath.backtesting();
+    // removed - use goNews() instead
+  }
+
+  void goNews() {
+    _config = AppRoutePath.news();
+    notifyListeners();
+  }
+
+  void goToNews(String slug) {
+    _config = AppRoutePath.newsDetail(slug);
     notifyListeners();
   }
 

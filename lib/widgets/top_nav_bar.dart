@@ -97,7 +97,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   },
                 ),
                 _NavTabUnderline(
-                  label: 'Backtesting',
+                  label: 'News',
                   selected: selectedIndex == 3,
                   onTap: () {
                     if (selectedIndex != 3 && onTabSelected != null) {
@@ -176,10 +176,10 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               ),
                               ListTile(
                                 leading: const Icon(
-                                  Icons.build_circle_outlined,
+                                  Icons.article,
                                   color: Colors.white,
                                 ),
-                                title: const Text('Backtesting'),
+                                title: const Text('News'),
                                 onTap: () {
                                   Navigator.pop(context);
                                   if (selectedIndex != 3 &&

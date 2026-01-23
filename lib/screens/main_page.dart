@@ -8,7 +8,7 @@ import 'payments_screen.dart' deferred as payments;
 import 'Signals/signals.dart' deferred as signals;
 import 'order_history_screen.dart' deferred as order_history;
 import 'legal_support_screen.dart' deferred as legal_support;
-import 'backtesting_screen.dart';
+import 'News/News_screen.dart';
 
 class MainPage extends StatefulWidget {
   final int initialIndex;
@@ -75,7 +75,7 @@ class _MainPageState extends State<MainPage> {
   if (_signalsLoaded) return signals.SignalsScreen();
         return _DeferredPlaceholder(onInit: () => _maybeLoadFor(2));
       case 3:
-        return const BacktestingScreen();
+        return const NewsScreen();
       case 4:
   if (_paymentsLoaded) return payments.PaymentsScreen();
         return _DeferredPlaceholder(onInit: () => _maybeLoadFor(4));
@@ -116,7 +116,7 @@ class _MainPageState extends State<MainPage> {
         // browser URL is updated and navigation is centralized.
         final rd = Router.of(context).routerDelegate;
         if (rd is RootRouterDelegate) {
-          switch (index) {
+            switch (index) {
             case 0:
               rd.goHome();
               break;
@@ -127,7 +127,7 @@ class _MainPageState extends State<MainPage> {
               rd.goSignals();
               break;
             case 3:
-              rd.goBacktesting();
+              rd.goNews();
               break;
             case 4:
               rd.goPayments();
