@@ -1,39 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Generated sitemap for popular screener slugs -->
-  <url>
-    <loc>https://www.notabear.com/screens/promoter-stake-increase-in-fundamentally-strong-companies</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.92</priority>
-  </url>
-  <url>
-    <loc>https://www.notabear.com/screens/oversold-stocks-as-per-rsi</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://www.notabear.com/screens/peter-lynch58-growth-at-reasonable-price-40garp41</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.80</priority>
-  </url>
-  <url>
-    <loc>https://www.notabear.com/screens/the-benjamin-graham-value-screener</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.82</priority>
-  </url>
-  <url>
-    <loc>https://www.notabear.com/screens/cigar-butt-by-warren-buffet</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.78</priority>
-  </url>
-  <url>
-    <loc>https://www.notabear.com/screens/carl-icahn58-activist-value</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-</urlset>
-<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.notabear.com/</loc>
     <changefreq>daily</changefreq>
