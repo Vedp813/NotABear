@@ -41,8 +41,8 @@ Future<void> main(List<String> args) async {
 
   final generated = <String>[];
   for (var i = 0; i < chunks.length; i++) {
-    final fileName = 'sitemap_screens_${i + 1}.xml';
-    final file = File('${webDir.path}/$fileName');
+    final fileName = i == 0 ? 'sitemap-screens.xml' : 'sitemap-screens.xml?p=${i + 1}';
+    final file = File('${webDir.path}/sitemap-screens${i == 0 ? '' : '-p${i + 1}'}.xml');
     final content = _buildUrlset(chunks[i]);
     file.writeAsStringSync(content);
     generated.add(fileName);
@@ -57,8 +57,8 @@ Future<void> main(List<String> args) async {
       newsChunks.add(news.sublist(i, (i + 1000).clamp(0, news.length)));
     }
     for (var i = 0; i < newsChunks.length; i++) {
-      final fileName = 'sitemap_news_${i + 1}.xml';
-      final file = File('${webDir.path}/$fileName');
+      final fileName = i == 0 ? 'sitemap-posts.xml' : 'sitemap-posts.xml?p=${i + 1}';
+      final file = File('${webDir.path}/sitemap-posts${i == 0 ? '' : '-p${i + 1}'}.xml');
       final content = _buildNewsUrlset(newsChunks[i]);
       file.writeAsStringSync(content);
       generated.add(fileName);
@@ -66,14 +66,45 @@ Future<void> main(List<String> args) async {
     }
   }
 
-  // write root sitemap (includes homepage) as sitemap_index.xml referencing all generated
-  final indexFile = File('${webDir.path}/sitemap_index.xml');
-  indexFile.writeAsStringSync(_buildSitemapIndex(generated));
-  stdout.writeln('Wrote ${indexFile.path}');
+  // Fetch signals from dedicated service (host/base can be overridden via env)
+  try {
+    final signalsHost = Platform.environment['SIGNALS_HOST'] ?? 'https://tradeideaservice-production.up.railway.app';
+    final signalsBase = Platform.environment['SIGNALS_BASE'] ?? '/api/v1/trade';
+    final signals = await _fetchSignalsList(signalsHost, signalsBase);
+    if (signals.isNotEmpty) {
+      final sigChunks = <List<Map<String, dynamic>>>[];
+      for (var i = 0; i < signals.length; i += chunkSize) {
+        sigChunks.add(signals.sublist(i, (i + chunkSize).clamp(0, signals.length)));
+      }
+      for (var i = 0; i < sigChunks.length; i++) {
+        final fileName = i == 0 ? 'sitemap-signals.xml' : 'sitemap-signals.xml?p=${i + 1}';
+        final file = File('${webDir.path}/sitemap-signals${i == 0 ? '' : '-p${i + 1}'}.xml');
+        final content = _buildSignalsUrlsetFromItems(sigChunks[i]);
+        file.writeAsStringSync(content);
+        generated.add(fileName);
+        stdout.writeln('Wrote ${file.path} (${sigChunks[i].length} signals)');
+      }
+    } else {
+      // fallback: include the signals list page so crawlers find it
+      final signalsFileName = 'sitemap-signals.xml';
+      final signalsFile = File('${webDir.path}/$signalsFileName');
+      signalsFile.writeAsStringSync(_buildSignalsIndex());
+      generated.add(signalsFileName);
+      stdout.writeln('Wrote ${signalsFile.path} (signals index fallback)');
+    }
+  } catch (e) {
+    stderr.writeln('Failed to write signals sitemap: $e');
+  }
 
-  // Also write a simple primary sitemap.xml that lists homepage and points to index
+  // Add static homepage sitemap
+  final staticFile = File('${webDir.path}/sitemap-static.xml');
+  staticFile.writeAsStringSync(_buildStaticSitemap());
+  generated.add('sitemap-static.xml');
+  stdout.writeln('Wrote ${staticFile.path}');
+
+  // Write main sitemap.xml as sitemapindex referencing all generated (matches screener.in structure)
   final primary = File('${webDir.path}/sitemap.xml');
-  primary.writeAsStringSync(_buildPrimarySitemap());
+  primary.writeAsStringSync(_buildSitemapIndex(generated));
   stdout.writeln('Wrote ${primary.path}');
 
   // Prerender static pages for popular screens to improve SEO (OG/twitter/meta + JSON-LD)
@@ -128,7 +159,7 @@ Future<List<Map<String, dynamic>>> _fetchThemeScreens(String baseUrl) async {
 String _buildUrlset(List<Map<String, dynamic>> items) {
   final buffer = StringBuffer();
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
-  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
   for (final it in items) {
     final slug = (it['slug'] ?? it['url'] ?? '').toString();
     if (slug.isEmpty) continue;
@@ -137,20 +168,89 @@ String _buildUrlset(List<Map<String, dynamic>> items) {
     buffer.writeln('    <loc>$loc</loc>');
     final date = (it['updated_at'] ?? it['created_at'] ?? '').toString();
     if (date.isNotEmpty) {
-      // try to format to ISO 8601 date only
+      // try to format to ISO 8601 date only (YYYY-MM-DD format like screener.in)
       try {
         final dt = DateTime.parse(date);
-        buffer.writeln('    <lastmod>${dt.toIso8601String()}</lastmod>');
+        buffer.writeln('    <lastmod>${dt.toIso8601String().split('T')[0]}</lastmod>');
       } catch (_) {
         // ignore
       }
     }
-    buffer.writeln('    <changefreq>weekly</changefreq>');
-    buffer.writeln('    <priority>0.8</priority>');
+    buffer.writeln('    <changefreq>daily</changefreq>');
+    buffer.writeln('    <priority>0.5</priority>');
     buffer.writeln('  </url>');
   }
   buffer.writeln('</urlset>');
   return buffer.toString();
+}
+
+String _buildSignalsIndex() {
+  final buffer = StringBuffer();
+  final now = DateTime.now();
+  buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
+  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
+  buffer.writeln('  <url>');
+  buffer.writeln('    <loc>https://www.notabear.com/signals</loc>');
+  buffer.writeln('    <lastmod>${now.toIso8601String().split('T')[0]}</lastmod>');
+  buffer.writeln('    <changefreq>daily</changefreq>');
+  buffer.writeln('    <priority>0.5</priority>');
+  buffer.writeln('  </url>');
+  buffer.writeln('</urlset>');
+  return buffer.toString();
+}
+
+String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
+  final buffer = StringBuffer();
+  buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
+  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
+  for (final it in items) {
+    String slug = (it['slug'] ?? it['url'] ?? it['path'] ?? it['id'] ?? '').toString();
+    if (slug.isEmpty) continue;
+    String loc;
+    if (slug.startsWith('http')) {
+      loc = slug;
+    } else if (slug.startsWith('/')) {
+      loc = 'https://www.notabear.com' + slug;
+    } else {
+      // prefer /signals/<slug> if slug looks like id or slug
+      loc = slug.startsWith('signals/') ? 'https://www.notabear.com/' + slug : 'https://www.notabear.com/signals/' + slug;
+    }
+    buffer.writeln('  <url>');
+    buffer.writeln('    <loc>$loc</loc>');
+    final date = (it['updated_at'] ?? it['created_at'] ?? '').toString();
+    if (date.isNotEmpty) {
+      try {
+        final dt = DateTime.parse(date);
+        buffer.writeln('    <lastmod>${dt.toIso8601String().split('T')[0]}</lastmod>');
+      } catch (_) {}
+    }
+    buffer.writeln('    <changefreq>daily</changefreq>');
+    buffer.writeln('    <priority>0.5</priority>');
+    buffer.writeln('  </url>');
+  }
+  buffer.writeln('</urlset>');
+  return buffer.toString();
+}
+
+Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base) async {
+  try {
+    final uri = Uri.parse('${host.replaceAll(RegExp(r"/+"), "")}${base}/signals?page=1&limit=100');
+    final client = HttpClient();
+    final req = await client.getUrl(uri);
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 200) {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded.containsKey('data')) {
+        final list = decoded['data'] as List<dynamic>;
+        return List<Map<String, dynamic>>.from(list.map((e) => Map<String, dynamic>.from(e as Map)));
+      }
+      if (decoded is List) return List<Map<String, dynamic>>.from(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
+    }
+  } catch (e) {
+    stderr.writeln('Signals fetch error: $e');
+  }
+  return [];
 }
 
 String _makeAbsolute(String slug) {
@@ -163,6 +263,23 @@ String _makeAbsolute(String slug) {
   // if slug looks like news (starts with news-), route under /news/<slug>
   if (slug.startsWith('news/') || slug.startsWith('news-')) return 'https://www.notabear.com/news/' + slug.split('/').last;
   return 'https://www.notabear.com/screens/' + slug;
+}
+
+String _makeImageUrl(String image, String baseUrl) {
+  if (image == null) return '';
+  final img = image.toString();
+  if (img.isEmpty) return '';
+  // Absolute URL already
+  if (img.startsWith('http')) return img;
+  // If looks like an image key (no slash or contains hyphens), use backend image API
+  if (!img.contains('/') || img.contains('-')) {
+    final cleanBase = baseUrl.replaceAll(RegExp(r'/+\$'), '');
+    return cleanBase.replaceAll(RegExp(r'/+\$'), '') + '/api/v1/news/image/' + img;
+  }
+  // If path starting with '/', resolve to site
+  if (img.startsWith('/')) return 'https://www.notabear.com' + img;
+  // Fallback: treat as relative path on site
+  return 'https://www.notabear.com/' + img;
 }
 
 Future<List<String>> _readPopularSlugs(String path) async {
@@ -180,8 +297,8 @@ Future<List<String>> _readPopularSlugs(String path) async {
 
 Future<List<Map<String, dynamic>>> _fetchNewsList(String baseUrl) async {
   try {
-    // try common list endpoints
-    final uri = Uri.parse('$baseUrl/api/v1/news?page=1&limit=10000');
+    // Use limit=100 as the API validates max limit
+    final uri = Uri.parse('$baseUrl/api/v1/news?page=1&limit=100');
     final client = HttpClient();
     final req = await client.getUrl(uri);
     final res = await req.close();
@@ -233,7 +350,8 @@ Future<void> _prerenderPopularScreens(String baseUrl, List<String> popularSlugs,
       final data = await _fetchScreenBySlug(baseUrl, slug);
       final title = (data?['title'] ?? slug.replaceAll(RegExp(r'[-_]'), ' ')).toString();
       final description = (data?['description'] ?? data?['summary'] ?? '').toString();
-      final image = (data?['image_url'] ?? data?['image'] ?? '/Logo.png').toString();
+      final rawImage = (data?['image_url'] ?? data?['image'] ?? '/Logo.png').toString();
+      final image = _makeImageUrl(rawImage, baseUrl);
       final pageHtml = _buildPrerenderHtml(title, description, image, 'https://www.notabear.com/screens/$slug');
       final outDir = Directory('${screensDir.path}/$slug');
       if (!outDir.existsSync()) outDir.createSync(recursive: true);
@@ -293,7 +411,7 @@ String _buildSitemapIndex(List<String> files) {
   final buffer = StringBuffer();
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
   buffer.writeln('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
-  final now = DateTime.now().toIso8601String();
+  final now = DateTime.now().toIso8601String().split('T')[0]; // Date only format like screener.in
   for (final f in files) {
     buffer.writeln('  <sitemap>');
     buffer.writeln('    <loc>https://www.notabear.com/$f</loc>');
@@ -311,7 +429,15 @@ String _buildNewsUrlset(List<Map<String, dynamic>> items) {
   for (final it in items) {
     final slug = (it['slug'] ?? it['url'] ?? it['article_slug'] ?? '').toString();
     if (slug.isEmpty) continue;
-    final loc = _makeAbsolute(slug);
+    // Build news URL properly: /news/<slug>
+    String loc;
+    if (slug.startsWith('http')) {
+      loc = slug;
+    } else if (slug.startsWith('/')) {
+      loc = 'https://www.notabear.com' + slug;
+    } else {
+      loc = 'https://www.notabear.com/news/' + slug;
+    }
     final title = (it['title'] ?? it['headline'] ?? '').toString();
     final rawDate = (it['published_at'] ?? it['created_at'] ?? it['updated_at'] ?? '').toString();
     String pubDate = '';
@@ -352,15 +478,33 @@ String _escapeXml(String s) {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 }
 
-String _buildPrimarySitemap() {
-  final now = DateTime.now().toIso8601String();
+String _buildStaticSitemap() {
+  final now = DateTime.now().toIso8601String().split('T')[0];
   return '''<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://www.notabear.com/</loc>
+    <lastmod>$now</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/screens</loc>
     <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/signals</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/company</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
   </url>
 </urlset>
 ''';

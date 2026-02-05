@@ -645,6 +645,9 @@ class _AppRootState extends State<AppRoot> {
             "Content-Type": "application/json",
             "Authorization": "Bearer $freshToken",
           },
+        ).timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => throw TimeoutException('Backend login timed out'),
         );
         if (resp.statusCode == 200) {
           final Map<String, dynamic> userInfo =
@@ -673,7 +676,7 @@ class _AppRootState extends State<AppRoot> {
         }
       }
     } catch (_) {
-      // ignore bootstrap errors
+      // ignore bootstrap errors (including timeouts)
     }
 
     // Bootstrap complete — signal. The static HTML splash is handled by

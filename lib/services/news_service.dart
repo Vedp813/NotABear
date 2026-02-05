@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:http/http.dart' as http;
 import '../config.dart';
 
@@ -9,7 +9,10 @@ class NewsService {
 	/// Fetches a paginated list of news items.
 	Future<List<Map<String, dynamic>>> getNewsList({int page = 1, int limit = 20}) async {
 		final uri = Uri.parse('$baseUrl/api/v1/news?page=$page&limit=$limit');
-		final resp = await http.get(uri, headers: {'Content-Type': 'application/json'});
+		final resp = await http.get(uri, headers: {'Content-Type': 'application/json'}).timeout(
+			const Duration(seconds: 10),
+			onTimeout: () => throw TimeoutException('Failed to fetch news list'),
+		);
 		if (resp.statusCode != 200) {
 			throw Exception('Failed to fetch news: ${resp.statusCode}');
 		}
@@ -21,7 +24,10 @@ class NewsService {
 	/// Fetches a single news article by slug.
 	Future<Map<String, dynamic>> getNewsBySlug(String slug) async {
 		final uri = Uri.parse('$baseUrl/api/v1/news/$slug');
-		final resp = await http.get(uri, headers: {'Content-Type': 'application/json'});
+		final resp = await http.get(uri, headers: {'Content-Type': 'application/json'}).timeout(
+			const Duration(seconds: 10),
+			onTimeout: () => throw TimeoutException('Failed to fetch article'),
+		);
 		if (resp.statusCode != 200) {
 			throw Exception('Failed to fetch article: ${resp.statusCode}');
 		}

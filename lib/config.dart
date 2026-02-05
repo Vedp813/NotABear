@@ -1,15 +1,16 @@
+// Hosted URL (production)
+const String baseUrl = 'https://screener-backend-production-c7e2.up.railway.app';
+
 // Ved's System
-//  const String baseUrl = 'http://127.0.0.1:8000';
+// const String baseUrl = 'http://127.0.0.1:8000';
 // Amish System
 // const String baseUrl = 'https://apparent-merely-flea.ngrok-free.app';
 // Ved's ngrok
 // const String baseUrl = 'https://7ff4a9386939.ngrok-free.app';
-// Hosted URL
-  const String baseUrl ='https://screener-backend-production-c7e2.up.railway.app';
 // Testing Backend URL
-//  const String baseUrl = 'https://screener-backend-testing.up.railway.app';
+// const String baseUrl = 'https://screener-backend-testing.up.railway.app';
 
 // Razorpay Live Keys
- const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
+const String razorpayKey = 'rzp_live_RGK2oJTZJjfC6e';
 // Razorpay Test Keys
 //  const String razorpayKey = 'rzp_test_XidzC4i83Alevs';

@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../constants/app_theme.dart';
 import '../../services/news_service.dart';
 import '../../main.dart' show RootRouterDelegate;
+import '../../config.dart';
 import 'news_detail.dart';
 
 /// The main widget shown in the nav slot previously called "Backtesting".
@@ -67,7 +68,15 @@ class _NewsScreenState extends State<NewsScreen> {
 
   Widget _buildCard(Map<String, dynamic> item) {
     final title = item['title'] ?? '';
-    final img = item['image_url'] ?? '';
+    // Debug: Print all keys to see what fields are available
+    print('News item keys: ${item.keys.toList()}');
+    print('image_key value: ${item['image_key']}');
+    print('imageKey value: ${item['imageKey']}');
+    print('image_url value: ${item['image_url']}');
+    
+    final imageKey = (item['image_key'] ?? item['imageKey'] ?? '').toString();
+    final img = _resolveNewsImage(imageKey);
+    print('Final image URL: $img');
     final slug = item['slug'] ?? '';
     return GestureDetector(
       onTap: () => _openNews(item),
@@ -120,6 +129,14 @@ class _NewsScreenState extends State<NewsScreen> {
         child: Icon(Icons.article, size: 40, color: Colors.white24),
       ),
     );
+  }
+
+  String _resolveNewsImage(String imageKey) {
+    if (imageKey.isEmpty) return '';
+    // If it's already a full URL, return as-is
+    if (imageKey.startsWith('http')) return imageKey;
+    // Otherwise, treat it as an image_key and construct the API URL
+    return '$baseUrl/api/v1/news/image/$imageKey';
   }
 
 

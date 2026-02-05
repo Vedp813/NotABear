@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import '../../constants/app_theme.dart';
+import '../../config.dart';
 import '../../services/news_service.dart';
 
 class NewsDetailScreen extends StatefulWidget {
@@ -60,12 +61,12 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
             Navigator.of(context).pop();
           },
         ),
-        title: Text(_article?['title']?.toString() ?? 'News', style: AppTextStyles.heading2.copyWith(fontSize: 18)),
+        title: SelectableText(_article?['title']?.toString() ?? 'News', style: AppTextStyles.heading2.copyWith(fontSize: 18), toolbarOptions: const ToolbarOptions(copy: true, selectAll: true)),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _article == null
-              ? Center(child: Text('Failed to load article', style: AppTextStyles.bodyLarge))
+              ? Center(child: SelectableText('Failed to load article', style: AppTextStyles.bodyLarge, toolbarOptions: const ToolbarOptions(copy: true, selectAll: true)))
               : LayoutBuilder(builder: (context, constraints) {
                   final media = MediaQuery.of(context);
                   final double availableHeight = media.size.height -
@@ -79,7 +80,10 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildHeader(),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: AspectRatio(aspectRatio: 16 / 9, child: _buildHeader()),
+                          ),
                           const SizedBox(height: 8),
                           _buildDateBlock(),
                           const SizedBox(height: 8),
@@ -141,12 +145,13 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
   Widget _buildTitleBlock() {
     final title = _article?['title'] ?? '';
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title.toString(), style: AppTextStyles.heading1.copyWith(fontSize: 22)),
+        SelectableText(title.toString(), style: AppTextStyles.heading1.copyWith(fontSize: 22), toolbarOptions: const ToolbarOptions(copy: true, selectAll: true)),
       ]);
   }
 
   Widget _buildHeader() {
-    final img = (_article?['image_url'] ?? '').toString();
+    final imageKey = (_article?['image_key'] ?? '').toString();
+    final img = _resolveNewsImage(imageKey);
     if (img.isEmpty) {
       return Container(
         color: Colors.grey[850],
@@ -165,12 +170,20 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
     );
   }
 
+  String _resolveNewsImage(String imageKey) {
+    if (imageKey.isEmpty) return '';
+    // If it's already a full URL, return as-is
+    if (imageKey.startsWith('http')) return imageKey;
+    // Otherwise, treat it as an image_key and construct the API URL
+    return '$baseUrl/api/v1/news/image/$imageKey';
+  }
+
     Widget _buildDateBlock() {
         final created = _article?['created_at'] ?? '';
         final display = _formatDate(created.toString());
         return Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
-          child: Text(display, style: AppTextStyles.bodySmall),
+          child: SelectableText(display, style: AppTextStyles.bodySmall, toolbarOptions: const ToolbarOptions(copy: true, selectAll: true)),
         );
     }
 
@@ -204,7 +217,7 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
       final excerpt = text.length > 400 ? '${text.substring(0, 400)}...' : text;
       return Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: Text(excerpt, style: AppTextStyles.bodyMedium),
+        child: SelectableText(excerpt, style: AppTextStyles.bodyMedium, toolbarOptions: const ToolbarOptions(copy: true, selectAll: true)),
       );
     }
 
@@ -215,6 +228,7 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
       decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(AppBorderRadius.md), border: Border.all(color: AppColors.borderColor)),
       child: MarkdownBody(
         data: raw.toString(),
+        selectable: true,
         styleSheet: MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(p: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
       ),
     );
