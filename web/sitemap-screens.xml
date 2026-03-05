@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://www.notabear.com/screens/cigar-butt-by-warren-buffet</loc>
     <changefreq>daily</changefreq>
@@ -34,48 +34,30 @@
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-promoter-stake-increase-in-fundamentally-strong-companies-1767437375</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>This screen identifies fundamentally strong companies where promoters have increased their equity stake, a signal often interpreted as management’s confidence in the business’s long-term prospects. The filter focuses on companies with a market capitalization greater than 500, ensuring a baseline level of scale and stability while excluding very small or illiquid stocks.
-
-To assess operational efficiency and capital allocation quality, the screen applies a Return on Capital Employed (ROCE) threshold greater than 20%, highlighting businesses that generate strong operating profits relative to the capital invested in them. In addition, it requires an average Return on Equity (ROE) above 20% over both the last 3 years and the last 5 years, ensuring that profitability is not only high but also consistent across market cycles.
-
-The key behavioral signal in this screen is a positive change in promoter holding, indicating that promoters have increased their ownership in the company. Such increases are often viewed as a sign of conviction, alignment with minority shareholders, and belief in future growth, as promoters are committing additional capital to their own businesses.
-
-By combining promoter stake increases with high and sustained profitability metrics, this screen helps investors identify quality companies where strong financial performance is reinforced by insider confidence. It is particularly useful for long-term investors seeking fundamentally sound businesses with aligned ownership and a demonstrated ability to compound capital efficiently over time.</description>
-    <keywords>Capital, Businesses, Companies, Promoters, Fundamentally, Profitability, Screen, Confidence, Increased, Strong</keywords>
   </url>
   <url>
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-oversold-stocks-as-per-rsi-1767435715</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>This screen identifies stocks with a Relative Strength Index (RSI) between 0 and 30, a widely used technical indicator that signals oversold market conditions. An RSI in this range typically suggests that selling pressure may have been excessive and that the stock could be nearing a potential reversal or short-term price stabilization. Traders and investors often use this criterion to spot momentum exhaustion, evaluate mean-reversion opportunities, and identify stocks that may be undervalued in the near term. This screen is particularly useful for swing traders and short-term investors looking to time entries after sharp pullbacks, while also serving as a starting point for deeper fundamental or technical analysis.</description>
-    <keywords>Technical, Investors, Traders, Stabilization, Opportunities, Screen, Stocks, Term, Particularly, Identifies</keywords>
   </url>
   <url>
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-carl-icahn58-activist-value-1759306437</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>Icahn targets undervalued companies where he can influence management to unlock</description>
-    <keywords>Undervalued, Management, Companies, Influence, Targets, Unlock, Icahn</keywords>
   </url>
   <url>
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-peter-lynch58-growth-at-reasonable-price-40garp41-1759306119</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>Lynch focused on fast-growing companies with reasonable valuations, emphasizing the PEG ratio and strong balance sheets.</description>
-    <keywords>Emphasizing, Reasonable, Valuations, Companies, Focused, Growing, Balance, Strong, Lynch, Sheets</keywords>
   </url>
   <url>
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-the-benjamin-graham-value-screener-1759254497</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>Benjamin Graham, widely regarded as the founder of value investing, taught Warren Buffett the principle of acquiring stocks that sell well under their intrinsic worth.</description>
-    <keywords>Investing, Benjamin, Principle, Acquiring, Regarded, Intrinsic, Founder, Buffett, Graham, Widely</keywords>
   </url>
   <url>
     <loc>https://www.notabear.com/screens/N5nSRhK2NCUL9umUjvBYrylYbZu1-cigar-butt-by-warren-buffet-1759254450</loc>
     <changefreq>daily</changefreq>
     <priority>0.5</priority>
-    <description>In his early days, Warren Buffett focused on companies priced below their net working capital and carrying minimal debt.</description>
-    <keywords>Companies, Carrying, Buffett, Focused, Working, Capital, Minimal, Warren, Priced, Early</keywords>
   </url>
 </urlset>

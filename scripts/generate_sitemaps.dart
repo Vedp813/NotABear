@@ -70,14 +70,7 @@ Future<void> main(List<String> args) async {
   try {
     final signalsHost = Platform.environment['SIGNALS_HOST'] ?? 'https://tradeideaservice-production.up.railway.app';
     final signalsBase = Platform.environment['SIGNALS_BASE'] ?? '/api/v1/trade';
-    
-    // Fetch both active and inactive signals
-    final activeSignals = await _fetchSignalsList(signalsHost, signalsBase, active: true);
-    final inactiveSignals = await _fetchSignalsList(signalsHost, signalsBase, active: false);
-    
-    // Combine all signals
-    final signals = [...activeSignals, ...inactiveSignals];
-    
+    final signals = await _fetchSignalsList(signalsHost, signalsBase);
     if (signals.isNotEmpty) {
       final sigChunks = <List<Map<String, dynamic>>>[];
       for (var i = 0; i < signals.length; i += chunkSize) {
@@ -166,20 +159,13 @@ Future<List<Map<String, dynamic>>> _fetchThemeScreens(String baseUrl) async {
 String _buildUrlset(List<Map<String, dynamic>> items) {
   final buffer = StringBuffer();
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
-  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">');
+  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
   for (final it in items) {
     final slug = (it['slug'] ?? it['url'] ?? '').toString();
     if (slug.isEmpty) continue;
     final loc = _makeAbsolute(slug);
-    
-    // Extract metadata for screens
-    final title = (it['title'] ?? '').toString();
-    final description = (it['description'] ?? it['summary'] ?? '').toString();
-    final content = (it['content'] ?? it['criteria'] ?? description).toString();
-    
     buffer.writeln('  <url>');
     buffer.writeln('    <loc>$loc</loc>');
-    
     final date = (it['updated_at'] ?? it['created_at'] ?? '').toString();
     if (date.isNotEmpty) {
       // try to format to ISO 8601 date only (YYYY-MM-DD format like screener.in)
@@ -192,21 +178,6 @@ String _buildUrlset(List<Map<String, dynamic>> items) {
     }
     buffer.writeln('    <changefreq>daily</changefreq>');
     buffer.writeln('    <priority>0.5</priority>');
-    
-    // Add description if available
-    if (description.isNotEmpty) {
-      buffer.writeln('    <description>${_escapeXml(description)}</description>');
-    }
-    
-    // Add keywords extracted from content or description
-    if (content.isNotEmpty || title.isNotEmpty) {
-      final textForKeywords = content.isNotEmpty ? content : title;
-      final keywords = _extractKeywords(textForKeywords);
-      if (keywords.isNotEmpty) {
-        buffer.writeln('    <keywords>${_escapeXml(keywords)}</keywords>');
-      }
-    }
-    
     buffer.writeln('  </url>');
   }
   buffer.writeln('</urlset>');
@@ -244,12 +215,6 @@ String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
       // prefer /signals/<slug> if slug looks like id or slug
       loc = slug.startsWith('signals/') ? 'https://www.notabear.com/' + slug : 'https://www.notabear.com/signals/' + slug;
     }
-    
-    // Extract metadata for signals
-    final stockName = (it['stock_name'] ?? it['name'] ?? '').toString();
-    final stockTicker = (it['stock_ticker'] ?? it['ticker'] ?? '').toString();
-    final theory = (it['theory'] ?? '').toString();
-    
     buffer.writeln('  <url>');
     buffer.writeln('    <loc>$loc</loc>');
     final date = (it['updated_at'] ?? it['created_at'] ?? '').toString();
@@ -261,68 +226,29 @@ String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
     }
     buffer.writeln('    <changefreq>daily</changefreq>');
     buffer.writeln('    <priority>0.5</priority>');
-    
-    // Add keywords extracted from theory + include stock name and ticker
-    if (theory.isNotEmpty || stockName.isNotEmpty) {
-      final keywordsFromTheory = theory.isNotEmpty ? _extractKeywords(theory) : '';
-      final stockKeywords = <String>[];
-      if (stockName.isNotEmpty) stockKeywords.add(stockName);
-      if (stockTicker.isNotEmpty) stockKeywords.add(stockTicker);
-      
-      // Combine stock info with theory keywords
-      final allKeywords = stockKeywords.isNotEmpty 
-          ? '${stockKeywords.join(', ')}${keywordsFromTheory.isNotEmpty ? ', $keywordsFromTheory' : ''}'
-          : keywordsFromTheory;
-          
-      if (allKeywords.isNotEmpty) {
-        buffer.writeln('    <keywords>${_escapeXml(allKeywords)}</keywords>');
-      }
-    }
-    
     buffer.writeln('  </url>');
   }
   buffer.writeln('</urlset>');
   return buffer.toString();
 }
 
-Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base, {required bool active}) async {
+Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base) async {
   try {
-    final cleanHost = host.replaceAll(RegExp(r'/+$'), '');
-    final cleanBase = base.startsWith('/') ? base : '/$base';
-    // Use get-trades endpoint with active parameter
-    final uri = Uri.parse('$cleanHost$cleanBase/get-trades?active=$active&page=1&limit=100');
-    stdout.writeln('Fetching signals (active=$active) from: $uri');
+    final uri = Uri.parse('${host.replaceAll(RegExp(r"/+"), "")}${base}/signals?page=1&limit=100');
     final client = HttpClient();
     final req = await client.getUrl(uri);
-    
-    // Add Authorization header if SIGNALS_TOKEN is provided
-    final token = Platform.environment['SIGNALS_TOKEN'];
-    if (token != null && token.isNotEmpty) {
-      req.headers.set('Authorization', 'Bearer $token');
-      stdout.writeln('Using authentication token from SIGNALS_TOKEN env var');
-    }
-    
     final res = await req.close();
     final body = await res.transform(utf8.decoder).join();
-    stdout.writeln('Signals (active=$active) response status: ${res.statusCode}');
     if (res.statusCode == 200) {
       final decoded = jsonDecode(body);
-      stdout.writeln('Signals response keys: ${decoded is Map ? decoded.keys.toList() : "not a map"}');
       if (decoded is Map && decoded.containsKey('data')) {
         final list = decoded['data'] as List<dynamic>;
-        stdout.writeln('Found ${list.length} signals (active=$active)');
         return List<Map<String, dynamic>>.from(list.map((e) => Map<String, dynamic>.from(e as Map)));
       }
-      if (decoded is List) {
-        stdout.writeln('Found ${decoded.length} signals (active=$active, direct list)');
-        return List<Map<String, dynamic>>.from(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
-      }
-    } else {
-      stderr.writeln('Signals (active=$active) fetch failed with status ${res.statusCode}');
-      stderr.writeln('Response body: ${body.substring(0, body.length.clamp(0, 500))}');
+      if (decoded is List) return List<Map<String, dynamic>>.from(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
     }
   } catch (e) {
-    stderr.writeln('Signals (active=$active) fetch error: $e');
+    stderr.writeln('Signals fetch error: $e');
   }
   return [];
 }
@@ -340,6 +266,7 @@ String _makeAbsolute(String slug) {
 }
 
 String _makeImageUrl(String image, String baseUrl) {
+  if (image == null) return '';
   final img = image.toString();
   if (img.isEmpty) return '';
   // Absolute URL already
@@ -512,7 +439,6 @@ String _buildNewsUrlset(List<Map<String, dynamic>> items) {
       loc = 'https://www.notabear.com/news/' + slug;
     }
     final title = (it['title'] ?? it['headline'] ?? '').toString();
-    final content = (it['article_content'] ?? '').toString();
     final rawDate = (it['published_at'] ?? it['created_at'] ?? it['updated_at'] ?? '').toString();
     String pubDate = '';
     if (rawDate.isNotEmpty) {
@@ -521,14 +447,14 @@ String _buildNewsUrlset(List<Map<String, dynamic>> items) {
         pubDate = dt.toIso8601String();
       } catch (_) {}
     }
-    // keywords: prefer explicit field, else derive from tags or content
+    // keywords: prefer explicit field, else derive from tags or title
     String keywords = '';
     if (it.containsKey('keywords')) keywords = (it['keywords'] ?? '').toString();
     if (keywords.isEmpty && it.containsKey('tags')) keywords = (it['tags'] ?? '').toString();
-    if (keywords.isEmpty) {
-      // Extract from content first (better keywords), fallback to title
-      final textForKeywords = content.isNotEmpty ? content : title;
-      keywords = _extractKeywords(textForKeywords);
+    if (keywords.isEmpty && title.isNotEmpty) {
+      // derive simple keywords from title (remove short words)
+      final words = title.replaceAll(RegExp(r"[^A-Za-z0-9\s]"), ' ').split(RegExp(r"\s+")).where((w) => w.length > 3).toList();
+      keywords = words.take(10).join(', ');
     }
 
     buffer.writeln('  <url>');
@@ -550,89 +476,6 @@ String _buildNewsUrlset(List<Map<String, dynamic>> items) {
 
 String _escapeXml(String s) {
   return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
-}
-
-/// Extract meaningful keywords from text using TF-IDF-like scoring with stopword filtering
-/// This implementation focuses on important terms by considering both frequency and word length
-String _extractKeywords(String text) {
-  if (text.isEmpty) return '';
-  
-  // Expanded stopwords list for better filtering
-  const stopwords = {
-    'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
-    'of', 'with', 'by', 'from', 'up', 'about', 'into', 'through', 'during',
-    'before', 'after', 'above', 'below', 'between', 'under', 'again', 'further',
-    'then', 'once', 'here', 'there', 'when', 'where', 'why', 'how', 'all', 'both',
-    'each', 'few', 'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not',
-    'only', 'own', 'same', 'so', 'than', 'too', 'very', 'can', 'will', 'just',
-    'should', 'now', 'is', 'are', 'was', 'were', 'been', 'being', 'have', 'has',
-    'had', 'do', 'does', 'did', 'that', 'this', 'these', 'those', 'over', 'as',
-    'it', 'its', 'their', 'them', 'they', 'be', 'am', 'who', 'which', 'what',
-    'would', 'could', 'may', 'might', 'must', 'shall', 'said', 'also', 'one',
-    'two', 'three', 'like', 'get', 'got', 'make', 'made', 'take', 'took', 'see',
-    'seen', 'look', 'come', 'came', 'go', 'went', 'know', 'new', 'year', 'years',
-    'day', 'days', 'time', 'times', 'way', 'ways', 'even', 'well', 'back', 'out',
-    'us', 'our', 'we', 'you', 'your', 'he', 'she', 'his', 'her', 'him',
-    'while', 'using', 'used', 'use', 'because', 'become', 'became', 'within',
-    'without', 'since', 'still', 'really', 'according', 'however', 'therefore',
-    'per', 'via', 'among', 'across', 'around', 'behind', 'upon', 'near', 'off',
-  };
-  
-  // Truncate very long text to first ~500 words for performance (keep important content)
-  final truncated = text.length > 3000 ? text.substring(0, 3000) : text;
-  
-  // Clean and split text into words
-  final cleanText = truncated
-      .replaceAll(RegExp(r'[^\w\s]'), ' ') // Remove punctuation
-      .replaceAll(RegExp(r'\s+'), ' ') // Normalize whitespace
-      .toLowerCase()
-      .trim();
-  
-  final words = cleanText.split(' ');
-  final totalWords = words.length;
-  
-  // Count word frequencies and calculate scores
-  final wordData = <String, Map<String, dynamic>>{};
-  for (final word in words) {
-    if (word.length > 3 && !stopwords.contains(word) && !RegExp(r'^\d+$').hasMatch(word)) {
-      if (!wordData.containsKey(word)) {
-        wordData[word] = {'count': 0, 'positions': <int>[]};
-      }
-      wordData[word]!['count'] = (wordData[word]!['count'] as int) + 1;
-      (wordData[word]!['positions'] as List<int>).add(wordData.length);
-    }
-  }
-  
-  // Calculate TF-IDF-like score: (frequency * word_length) / (1 + position_penalty)
-  final scoredWords = <String, double>{};
-  wordData.forEach((word, data) {
-    final count = data['count'] as int;
-    final positions = data['positions'] as List<int>;
-    
-    // Term frequency
-    final tf = count / totalWords;
-    
-    // Boost longer words (usually more specific/meaningful)
-    final lengthBoost = word.length / 10.0;
-    
-    // Boost words appearing early in text (likely more important)
-    final avgPosition = positions.reduce((a, b) => a + b) / positions.length;
-    final positionScore = 1.0 / (1.0 + avgPosition / totalWords);
-    
-    // Combined score
-    scoredWords[word] = tf * lengthBoost * (1.0 + positionScore);
-  });
-  
-  // Sort by score and take top keywords
-  final sortedWords = scoredWords.entries.toList()
-    ..sort((a, b) => b.value.compareTo(a.value));
-  
-  final keywords = sortedWords
-      .take(10)
-      .map((e) => e.key[0].toUpperCase() + e.key.substring(1))
-      .toList();
-  
-  return keywords.join(', ');
 }
 
 String _buildStaticSitemap() {
