@@ -2,7 +2,7 @@
     "name": "screener-frontend",
     "version": "1.0.1",
     "scripts": {
-        "start": "serve -s docs -l 0.0.0.0:$PORT",
+        "start": "serve docs -c $PWD/serve.json -l 0.0.0.0:$PORT",
         "postbuild": "bash scripts/copy-snapshots.sh"
     },
     "dependencies": {
