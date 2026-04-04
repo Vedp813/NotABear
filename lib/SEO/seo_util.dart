@@ -294,8 +294,13 @@ void _setJsonLd(Map<String, dynamic> data) {
 /// Set explicit metadata values (useful for dynamic content like company pages)
 void setCustomMeta({String? title, String? description, String? image, String? url}) {
   try {
-    if (title != null) html.document.title = title;
+    // Keep browser tab branding stable for users.
+    html.document.title = 'Notabear';
   } catch (_) {}
+  if (title != null) {
+    _setMetaName('twitter:title', title);
+    _setMetaProperty('og:title', title);
+  }
   if (description != null) _setMetaName('description', description);
   if (image != null) {
     _setMetaName('twitter:image', image);
