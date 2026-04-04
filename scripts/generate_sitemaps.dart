@@ -158,12 +158,15 @@ Future<List<Map<String, dynamic>>> _fetchThemeScreens(String baseUrl) async {
 
 String _buildUrlset(List<Map<String, dynamic>> items) {
   final buffer = StringBuffer();
+  final seenLoc = <String>{};
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
   buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">');
   for (final it in items) {
-    final slug = (it['slug'] ?? it['url'] ?? '').toString();
-    if (slug.isEmpty) continue;
+    final rawSlug = (it['slug'] ?? it['url'] ?? '').toString();
+    if (rawSlug.isEmpty) continue;
+    final slug = _normalizeScreenSlug(rawSlug);
     final loc = _makeAbsolute(slug);
+    if (!seenLoc.add(loc)) continue;
     buffer.writeln('  <url>');
     buffer.writeln('    <loc>$loc</loc>');
     final date = (it['updated_at'] ?? it['created_at'] ?? '').toString();
@@ -182,6 +185,20 @@ String _buildUrlset(List<Map<String, dynamic>> items) {
   }
   buffer.writeln('</urlset>');
   return buffer.toString();
+}
+
+String _normalizeScreenSlug(String slug) {
+  final raw = slug.trim();
+  if (raw.isEmpty) return raw;
+
+  // Common duplicate pattern from user-cloned screens:
+  // <userId>-<base-slug>-<timestamp>
+  final m = RegExp(r'^[A-Za-z0-9]{12,}-(.+)-\d{8,}$').firstMatch(raw);
+  if (m == null) return raw;
+
+  final candidate = (m.group(1) ?? '').trim();
+  if (candidate.isEmpty) return raw;
+  return candidate;
 }
 
 String _buildSignalsIndex() {
@@ -234,7 +251,9 @@ String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
 
 Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base) async {
   try {
-    final uri = Uri.parse('${host.replaceAll(RegExp(r"/+"), "")}${base}/signals?page=1&limit=100');
+    final cleanHost = host.replaceFirst(RegExp(r'/+$'), '');
+    final cleanBase = base.startsWith('/') ? base : '/$base';
+    final uri = Uri.parse('$cleanHost$cleanBase/signals?page=1&limit=100');
     final client = HttpClient();
     final req = await client.getUrl(uri);
     final res = await req.close();
@@ -266,7 +285,6 @@ String _makeAbsolute(String slug) {
 }
 
 String _makeImageUrl(String image, String baseUrl) {
-  if (image == null) return '';
   final img = image.toString();
   if (img.isEmpty) return '';
   // Absolute URL already
@@ -296,25 +314,129 @@ Future<List<String>> _readPopularSlugs(String path) async {
 }
 
 Future<List<Map<String, dynamic>>> _fetchNewsList(String baseUrl) async {
+  const pageSize = 100;
+  const maxPages = 50;
+  final all = <Map<String, dynamic>>[];
+  final seen = <String>{};
+
   try {
-    // Use limit=100 as the API validates max limit
-    final uri = Uri.parse('$baseUrl/api/v1/news?page=1&limit=100');
     final client = HttpClient();
-    final req = await client.getUrl(uri);
-    final res = await req.close();
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode == 200) {
-      final decoded = jsonDecode(body);
-      if (decoded is Map && decoded.containsKey('data')) {
-        final list = decoded['data'] as List<dynamic>;
-        return List<Map<String, dynamic>>.from(list.map((e) => Map<String, dynamic>.from(e as Map)));
+    for (var page = 1; page <= maxPages; page++) {
+      final uri = Uri.parse('$baseUrl/api/v1/news?page=$page&limit=$pageSize');
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+
+      if (res.statusCode != 200) {
+        stderr.writeln('News fetch failed on page $page: ${res.statusCode}');
+        break;
       }
-      if (decoded is List) return List<Map<String, dynamic>>.from(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
+
+      final decoded = jsonDecode(body);
+      final pageItems = _extractNewsItems(decoded);
+      if (pageItems.isEmpty) break;
+
+      for (final e in pageItems) {
+        final item = Map<String, dynamic>.from(e as Map);
+        final key = (item['id'] ?? item['_id'] ?? item['slug'] ?? item['article_slug'] ?? item['url'] ?? '').toString();
+        if (key.isEmpty || seen.add(key)) {
+          all.add(item);
+        }
+      }
+
+      final totalPages = _extractTotalPages(decoded);
+      if (totalPages != null && page >= totalPages) break;
+      if (pageItems.length < pageSize) break;
     }
+    client.close(force: true);
   } catch (e) {
     stderr.writeln('News fetch error: $e');
   }
-  return [];
+  return all;
+}
+
+List<dynamic> _extractNewsItems(dynamic decoded) {
+  if (decoded is List) return decoded;
+  if (decoded is Map) {
+    final direct = decoded['data'];
+    if (direct is List) return direct;
+    if (direct is Map) {
+      final nested = direct['data'] ?? direct['items'] ?? direct['results'];
+      if (nested is List) return nested;
+    }
+  }
+  return const [];
+}
+
+int? _extractTotalPages(dynamic decoded) {
+  int? asInt(dynamic v) {
+    if (v is int) return v;
+    if (v is String) return int.tryParse(v);
+    return null;
+  }
+
+  if (decoded is! Map) return null;
+
+  final direct = asInt(decoded['totalPages'] ?? decoded['total_pages']);
+  if (direct != null) return direct;
+
+  final data = decoded['data'];
+  if (data is Map) {
+    return asInt(data['totalPages'] ?? data['total_pages']);
+  }
+
+  return null;
+}
+
+String _buildFinanceKeywords(Map<String, dynamic> it, String title) {
+  final keywords = <String>[];
+  final seen = <String>{};
+
+  void addTerm(String term) {
+    final clean = term.trim().toLowerCase();
+    if (clean.isEmpty || clean.length < 3) return;
+    if (seen.add(clean)) keywords.add(term.trim());
+  }
+
+  void addFromField(dynamic value) {
+    if (value == null) return;
+    if (value is List) {
+      for (final v in value) {
+        addFromField(v);
+      }
+      return;
+    }
+    final text = value.toString();
+    if (text.isEmpty) return;
+    final parts = text.split(RegExp(r'[,|#]'));
+    for (final p in parts) {
+      addTerm(p);
+    }
+  }
+
+  addFromField(it['keywords']);
+  addFromField(it['tags']);
+  addFromField(it['category']);
+  addFromField(it['topic']);
+
+  if (title.isNotEmpty) {
+    final words = title
+        .replaceAll(RegExp(r"[^A-Za-z0-9\s]"), ' ')
+        .split(RegExp(r"\s+"))
+        .where((w) => w.length > 3)
+        .toList();
+    for (final w in words.take(12)) {
+      addTerm(w);
+    }
+  }
+
+  // Keep finance intent present without keyword stuffing.
+  const financeDefaults = ['finance', 'stock market', 'investing'];
+  for (final kw in financeDefaults) {
+    addTerm(kw);
+  }
+
+  return keywords.take(10).join(', ');
 }
 
 /// Fetch screen details from API by slug. Returns null if not found.
@@ -447,15 +569,7 @@ String _buildNewsUrlset(List<Map<String, dynamic>> items) {
         pubDate = dt.toIso8601String();
       } catch (_) {}
     }
-    // keywords: prefer explicit field, else derive from tags or title
-    String keywords = '';
-    if (it.containsKey('keywords')) keywords = (it['keywords'] ?? '').toString();
-    if (keywords.isEmpty && it.containsKey('tags')) keywords = (it['tags'] ?? '').toString();
-    if (keywords.isEmpty && title.isNotEmpty) {
-      // derive simple keywords from title (remove short words)
-      final words = title.replaceAll(RegExp(r"[^A-Za-z0-9\s]"), ' ').split(RegExp(r"\s+")).where((w) => w.length > 3).toList();
-      keywords = words.take(10).join(', ');
-    }
+    final keywords = _buildFinanceKeywords(it, title);
 
     buffer.writeln('  <url>');
     buffer.writeln('    <loc>$loc</loc>');
@@ -505,6 +619,18 @@ String _buildStaticSitemap() {
     <lastmod>$now</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/about</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/learn</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>
 ''';

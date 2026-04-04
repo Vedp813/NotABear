@@ -1,5 +1,12 @@
 {
   "cleanUrls": false,
+  "redirects": [
+    {
+      "source": "/home",
+      "destination": "/",
+      "type": 301
+    }
+  ],
   "rewrites": [
     {
       "source": "**",

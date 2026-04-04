@@ -3,6 +3,22 @@ import 'dart:convert';
 import '../main.dart';
 import 'SavedScreens/popular_screens.dart';
 
+String _normalizeScreenSlug(String slug) {
+  final raw = slug.trim();
+  if (raw.isEmpty) return raw;
+  if (popularScreens.containsKey(raw)) return raw;
+
+  // Common duplicate pattern: <userId>-<base-slug>-<timestamp>
+  final m = RegExp(r'^[A-Za-z0-9]{12,}-(.+)-\d{8,}$').firstMatch(raw);
+  if (m == null) return raw;
+
+  final candidate = (m.group(1) ?? '').trim();
+  if (candidate.isEmpty) return raw;
+  if (popularScreens.containsKey(candidate)) return candidate;
+
+  return candidate;
+}
+
 /// Update or create a `<meta name="...">` tag.
 void _setMetaName(String name, String content) {
   try {
@@ -47,7 +63,6 @@ void updateSeoForRoute(AppRoutePath route) {
   // Compute a simple title/description/url for common routes.
   final origin = html.window.location.origin;
   // Use the full URL so we can include query/page info when needed.
-  final locationPath = html.window.location.pathname ?? '';
   final locationSearch = html.window.location.search ?? '';
   String pageSuffix = '';
   try {
@@ -63,10 +78,11 @@ void updateSeoForRoute(AppRoutePath route) {
   String description = 'Notabear — powerful stock screener and market insights. Find trading screens, realtime signals, and tools to discover high-potential stocks.';
   String url = origin + '/';
   String image = 'https://www.notabear.com/Logo.png';
+  bool shouldNoIndex = false;
 
   if (route.isHome) {
-    title = 'Notabear';
-    description = 'Notabear stock screener: powerful, fast, and intelligent. Scan markets with advanced filters, save screens, and get realtime signals to discover trading opportunities.';
+    title = 'Stock Screener, Finance News & Market Signals - Notabear';
+    description = 'Notabear stock screener helps you find quality stocks using technical and fundamental filters, realtime market signals, and finance news insights.';
     url = origin + '/';
   } else if (route.isScreensList) {
     // Include a short query snippet when available so multiple query pages
@@ -75,7 +91,7 @@ void updateSeoForRoute(AppRoutePath route) {
     try {
       final params = Uri.splitQueryString(locationSearch.replaceFirst('?', ''));
       final q = params['q'] ?? params['query'] ?? '';
-      if (q != null && q.isNotEmpty) {
+      if (q.isNotEmpty) {
         // keep first 60 chars and clean whitespace
         qsnippet = ' — ${q.replaceAll(RegExp(r"\s+"), ' ').trim().substring(0, q.length.clamp(0, 60))}';
       }
@@ -87,21 +103,36 @@ void updateSeoForRoute(AppRoutePath route) {
     title = '${route.companyTicker} — Company Details & Screener Results — Notabear';
     description = '${route.companyTicker} company details, signals, and screener results. View fundamentals, charts, and related screens.';
     url = origin + '/company/${route.companyTicker}';
+  } else if (route.isAbout) {
+    title = 'About Notabear - Stock Screener and Finance Platform';
+    description = 'Learn about Notabear, our stock screener approach, finance research workflow, and how we connect screeners with actionable market news.';
+    url = origin + '/about';
+  } else if (route.isLearn) {
+    final topic = (route.learnTopic ?? '').replaceAll('-', ' ').trim();
+    final topicTitle = topic.isEmpty ? 'Stock Screener Guides' : topic;
+    title = '$topicTitle - Learn Stock Screening and Finance Research - Notabear';
+    description = 'Learn practical stock screening methods, finance analysis basics, and market research workflows with Notabear guides.';
+    url = topic.isEmpty ? origin + '/learn' : origin + '/learn/${route.learnTopic}';
   } else if (route.slug != null) {
+    final rawSlug = route.slug!;
+    final canonicalSlug = _normalizeScreenSlug(rawSlug);
+    final isDuplicateVariant = canonicalSlug != rawSlug;
+
     // Make slug human-friendly for the title (replace dashes, underscores)
-    String pretty = route.slug ?? '';
+    String pretty = canonicalSlug;
     try {
       pretty = Uri.decodeComponent(pretty);
     } catch (_) {}
     pretty = pretty.replaceAll(RegExp(r'[-_]+'), ' ').trim();
     if (pretty.length > 60) pretty = pretty.substring(0, 57) + '...';
-    title = '$pretty — Screener Results — Notabear$pageSuffix';
-    description = 'Screener results for $pretty — filter, sort, and analyze matched stocks. Export or save this screen for later.';
-    url = origin + '/screens/${route.slug}' + locationSearch;
+    title = '$pretty Stock Screener - Finance Insights - Notabear$pageSuffix';
+    description = 'Finance-focused stock screener results for $pretty. Analyze market trends, filter quality stocks, and discover investment opportunities.';
+    url = origin + '/screens/$canonicalSlug' + locationSearch;
+    shouldNoIndex = isDuplicateVariant;
     // If this slug is one of our popular screens, boost SEO metadata
     // using the curated title/description/keywords.
     try {
-      final p = popularScreens[route.slug];
+      final p = popularScreens[canonicalSlug];
       if (p != null) {
         // Override description/title hints for OG/meta/JSON-LD
         description = p['description'] ?? description;
@@ -109,7 +140,7 @@ void updateSeoForRoute(AppRoutePath route) {
         final ks = (p['keywords'] as List<dynamic>?)?.map((e) => e.toString()).join(', ');
         if (ks != null && ks.isNotEmpty) {
           try {
-            _setMetaName('keywords', ks);
+            _setMetaName('keywords', '$ks, stock screener, finance, investing, market analysis');
           } catch (_) {}
         }
         // Use the popular-screen title for OG/twitter but keep visible tab text as 'Notabear'.
@@ -184,16 +215,14 @@ void updateSeoForRoute(AppRoutePath route) {
 
   // Apply.
   try {
-    // Keep the visible document title simple: 'Notabear'.
-    // Use a separate meta/OG title that includes screener keywords for SEO.
     final metaTitle = title.length > 70 ? title.substring(0, 67) + '...' : title;
-    html.document.title = 'Notabear';
+    html.document.title = metaTitle;
     _setMetaName('twitter:title', metaTitle);
     _setMetaProperty('og:title', metaTitle);
   } catch (_) {}
   // Add keyword meta (best-effort) including 'screener' related phrases.
   try {
-    final keywords = 'stock screener, screener, market screener, trading screener, stock scanner, realtime signals, Notabear';
+    final keywords = 'stock screener, finance screener, market screener, trading screener, investing, stock analysis, realtime signals, Notabear';
     _setMetaName('keywords', keywords);
   } catch (_) {}
   _setMetaName('description', description);
@@ -238,9 +267,7 @@ void updateSeoForRoute(AppRoutePath route) {
     };
     _setJsonLd(websiteLd);
   } catch (_) {}
-  // Encourage indexing for canonical pages; if you need to block indexing
-  // for certain routes add logic here to set 'noindex'.
-  _setMetaName('robots', 'index,follow');
+  _setMetaName('robots', shouldNoIndex ? 'noindex,follow' : 'index,follow');
 }
 
 /// Inject or update a JSON-LD <script type="application/ld+json"> element.
@@ -249,7 +276,7 @@ void _setJsonLd(Map<String, dynamic> data) {
     final head = html.document.head;
     if (head == null) return;
     // Reuse existing script element if present
-    final existing = head?.querySelector('script[type="application/ld+json"][data-generated="notabear"]') as html.ScriptElement?;
+    final existing = head.querySelector('script[type="application/ld+json"][data-generated="notabear"]') as html.ScriptElement?;
     final json = const JsonEncoder.withIndent('  ').convert(data);
     if (existing != null) {
       existing.text = json;
