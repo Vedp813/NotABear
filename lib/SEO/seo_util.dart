@@ -101,7 +101,7 @@ void updateSeoForRoute(AppRoutePath route) {
     url = origin + '/screens' + locationSearch;
   } else if (route.isCompany && route.companyTicker != null) {
     title = '${route.companyTicker} — Company Details & Screener Results — Notabear';
-    description = '${route.companyTicker} company details, signals, and screener results. View fundamentals, charts, and related screens.';
+    description = '${route.companyTicker} company details with key indicators like CMP, P/E, P/B, ROE, ROCE, dividend yield, debt-to-equity, market cap, sales, and PAT. Explore finance signals and related screens.';
     url = origin + '/company/${route.companyTicker}';
   } else if (route.isAbout) {
     title = 'About Notabear - Stock Screener and Finance Platform';
@@ -216,7 +216,8 @@ void updateSeoForRoute(AppRoutePath route) {
   // Apply.
   try {
     final metaTitle = title.length > 70 ? title.substring(0, 67) + '...' : title;
-    html.document.title = metaTitle;
+    // Keep browser tab branding stable for users; SEO title stays in OG/Twitter tags.
+    html.document.title = 'Notabear';
     _setMetaName('twitter:title', metaTitle);
     _setMetaProperty('og:title', metaTitle);
   } catch (_) {}

@@ -49,6 +49,27 @@ Future<void> main(List<String> args) async {
     stdout.writeln('Wrote ${file.path} (${chunks[i].length} items)');
   }
 
+  // Discover public user-created screens and publish a dedicated sitemap.
+  try {
+    final userScreens = await _fetchPublicUserScreens(baseUrl);
+    if (userScreens.isNotEmpty) {
+      final userChunks = <List<Map<String, dynamic>>>[];
+      for (var i = 0; i < userScreens.length; i += chunkSize) {
+        userChunks.add(userScreens.sublist(i, (i + chunkSize).clamp(0, userScreens.length)));
+      }
+      for (var i = 0; i < userChunks.length; i++) {
+        final fileName = i == 0 ? 'sitemap-screens-users.xml' : 'sitemap-screens-users.xml?p=${i + 1}';
+        final file = File('${webDir.path}/sitemap-screens-users${i == 0 ? '' : '-p${i + 1}'}.xml');
+        final content = _buildUrlset(userChunks[i]);
+        file.writeAsStringSync(content);
+        generated.add(fileName);
+        stdout.writeln('Wrote ${file.path} (${userChunks[i].length} user screens)');
+      }
+    }
+  } catch (e) {
+    stderr.writeln('Failed to write user screens sitemap: $e');
+  }
+
   // Fetch news list and write news sitemaps
   final news = await _fetchNewsList(baseUrl);
   if (news.isNotEmpty) {
@@ -64,6 +85,19 @@ Future<void> main(List<String> args) async {
       generated.add(fileName);
       stdout.writeln('Wrote ${file.path} (${newsChunks[i].length} news items)');
     }
+  }
+
+  // Build company sitemap from discovered stock tickers.
+  try {
+    final companyTickers = await _fetchCompanyTickers(baseUrl);
+    if (companyTickers.isNotEmpty) {
+      final companyFile = File('${webDir.path}/sitemap-companies.xml');
+      companyFile.writeAsStringSync(_buildCompanyUrlset(companyTickers));
+      generated.add('sitemap-companies.xml');
+      stdout.writeln('Wrote ${companyFile.path} (${companyTickers.length} companies)');
+    }
+  } catch (e) {
+    stderr.writeln('Failed to write company sitemap: $e');
   }
 
   // Fetch signals from dedicated service (host/base can be overridden via env)
@@ -84,6 +118,9 @@ Future<void> main(List<String> args) async {
         generated.add(fileName);
         stdout.writeln('Wrote ${file.path} (${sigChunks[i].length} signals)');
       }
+
+      await _prerenderSignalPages(signals, webDir.path);
+      stdout.writeln('Prerendered signal sub-pages into web/signals/');
     } else {
       // fallback: include the signals list page so crawlers find it
       final signalsFileName = 'sitemap-signals.xml';
@@ -154,6 +191,117 @@ Future<List<Map<String, dynamic>>> _fetchThemeScreens(String baseUrl) async {
     stderr.writeln('Fetch error: $e');
   }
   return [];
+}
+
+Future<List<Map<String, dynamic>>> _fetchPublicUserScreens(String baseUrl) async {
+  // Query public search using broad seeds to discover user-published screens.
+  const seeds = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  final out = <Map<String, dynamic>>[];
+  final seen = <String>{};
+
+  try {
+    final client = HttpClient();
+    for (final ch in seeds.split('')) {
+      final uri = Uri.parse('$baseUrl/api/v1/screen/search?title=$ch');
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      if (res.statusCode != 200) continue;
+      final body = await res.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['data'] is! List) continue;
+
+      final list = List<dynamic>.from(decoded['data'] as List<dynamic>);
+      for (final item in list) {
+        if (item is! Map) continue;
+        final m = Map<String, dynamic>.from(item);
+        final slug = (m['slug'] ?? m['url'] ?? '').toString().trim();
+        if (slug.isEmpty) continue;
+        final canonical = _normalizeScreenSlug(slug);
+        if (canonical.isEmpty || !seen.add(canonical)) continue;
+        out.add(m);
+      }
+    }
+    client.close(force: true);
+  } catch (e) {
+    stderr.writeln('Public screens fetch error: $e');
+  }
+
+  return out;
+}
+
+Future<List<String>> _fetchCompanyTickers(String baseUrl) async {
+  const pageSize = 200;
+  const maxPages = 5;
+  final out = <String>[];
+  final seen = <String>{};
+
+  try {
+    final client = HttpClient();
+    for (var page = 1; page <= maxPages; page++) {
+      final uri = Uri.parse('$baseUrl/api/v1/stocks/screen');
+      final req = await client.postUrl(uri);
+      req.headers.set('content-type', 'application/json');
+      req.add(utf8.encode(jsonEncode({'query': '', 'page': page, 'limit': pageSize})));
+
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200) break;
+
+      final decoded = jsonDecode(body);
+      if (decoded is! Map || decoded['data'] is! List) break;
+      final rows = List<dynamic>.from(decoded['data'] as List<dynamic>);
+      if (rows.isEmpty) break;
+
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final m = Map<String, dynamic>.from(row);
+        final candidates = [
+          m['ticker'],
+          m['symbol'],
+          m['nse_code'],
+          m['bse_code'],
+          m['code'],
+          m['stock_code'],
+        ];
+
+        for (final c in candidates) {
+          final t = (c ?? '').toString().trim().toUpperCase();
+          if (t.isEmpty) continue;
+          // Prefer symbol-like tickers for /company/<ticker> pages.
+          if (!RegExp(r'^[A-Z][A-Z0-9._-]{0,20}$').hasMatch(t)) continue;
+          if (seen.add(t)) {
+            out.add(t);
+          }
+          break;
+        }
+      }
+
+      if (rows.length < pageSize) break;
+    }
+    client.close(force: true);
+  } catch (e) {
+    stderr.writeln('Company tickers fetch error: $e');
+  }
+
+  return out;
+}
+
+String _buildCompanyUrlset(List<String> tickers) {
+  final buffer = StringBuffer();
+  final now = DateTime.now().toIso8601String().split('T')[0];
+  buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
+  buffer.writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+  for (final t in tickers) {
+    final safe = Uri.encodeComponent(t);
+    buffer.writeln('  <url>');
+    buffer.writeln('    <loc>https://www.notabear.com/company/$safe</loc>');
+    buffer.writeln('    <lastmod>$now</lastmod>');
+    buffer.writeln('    <changefreq>weekly</changefreq>');
+    buffer.writeln('    <priority>0.6</priority>');
+    buffer.writeln('  </url>');
+  }
+  buffer.writeln('</urlset>');
+  return buffer.toString();
 }
 
 String _buildUrlset(List<Map<String, dynamic>> items) {
@@ -250,26 +398,129 @@ String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
 }
 
 Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base) async {
+  const pageSize = 100;
+  const maxPages = 30;
+  final out = <Map<String, dynamic>>[];
+  final seen = <String>{};
+
   try {
     final cleanHost = host.replaceFirst(RegExp(r'/+$'), '');
     final cleanBase = base.startsWith('/') ? base : '/$base';
-    final uri = Uri.parse('$cleanHost$cleanBase/signals?page=1&limit=100');
     final client = HttpClient();
-    final req = await client.getUrl(uri);
-    final res = await req.close();
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode == 200) {
+    for (var page = 1; page <= maxPages; page++) {
+      final uri = Uri.parse('$cleanHost$cleanBase/signals?page=$page&limit=$pageSize');
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode != 200) break;
+
       final decoded = jsonDecode(body);
-      if (decoded is Map && decoded.containsKey('data')) {
-        final list = decoded['data'] as List<dynamic>;
-        return List<Map<String, dynamic>>.from(list.map((e) => Map<String, dynamic>.from(e as Map)));
+      List<dynamic> list;
+      if (decoded is Map && decoded['data'] is List) {
+        list = decoded['data'] as List<dynamic>;
+      } else if (decoded is List) {
+        list = decoded;
+      } else {
+        break;
       }
-      if (decoded is List) return List<Map<String, dynamic>>.from(decoded.map((e) => Map<String, dynamic>.from(e as Map)));
+
+      if (list.isEmpty) break;
+      for (final e in list) {
+        if (e is! Map) continue;
+        final m = Map<String, dynamic>.from(e);
+        final key = (_extractSignalSlug(m) ?? m['id'] ?? '').toString();
+        if (key.isEmpty || seen.add(key)) out.add(m);
+      }
+
+      int? totalPages;
+      if (decoded is Map) {
+        final raw = decoded['totalPages'] ?? decoded['total_pages'];
+        if (raw is int) totalPages = raw;
+        if (raw is String) totalPages = int.tryParse(raw);
+      }
+      if (totalPages != null && page >= totalPages) break;
+      if (list.length < pageSize) break;
     }
+    client.close(force: true);
   } catch (e) {
     stderr.writeln('Signals fetch error: $e');
   }
-  return [];
+  return out;
+}
+
+String? _extractSignalSlug(Map<String, dynamic> it) {
+  final candidates = [it['slug'], it['path'], it['url'], it['signal_slug'], it['id']];
+  for (final c in candidates) {
+    final v = (c ?? '').toString().trim();
+    if (v.isEmpty) continue;
+    if (v.startsWith('/signals/')) return v.substring('/signals/'.length);
+    if (v.startsWith('signals/')) return v.substring('signals/'.length);
+    if (v.startsWith('http')) {
+      final u = Uri.tryParse(v);
+      if (u != null && u.pathSegments.isNotEmpty) return u.pathSegments.last;
+    }
+    return v;
+  }
+  return null;
+}
+
+String _extractSignalWhy(Map<String, dynamic> it) {
+  final fields = [
+    it['why'],
+    it['reason'],
+    it['rationale'],
+    it['insight'],
+    it['description'],
+    it['summary'],
+  ];
+  for (final f in fields) {
+    final v = (f ?? '').toString().trim();
+    if (v.isNotEmpty) return v;
+  }
+  return 'Signal generated from market activity, indicator behavior, and rule-based screening criteria.';
+}
+
+Future<void> _prerenderSignalPages(List<Map<String, dynamic>> signals, String webPath) async {
+  final dir = Directory('$webPath/signals');
+  if (!dir.existsSync()) dir.createSync(recursive: true);
+
+  for (final s in signals) {
+    final slug = _extractSignalSlug(s);
+    if (slug == null || slug.isEmpty) continue;
+    final titleRaw = (s['title'] ?? s['name'] ?? s['ticker'] ?? slug).toString().trim();
+    final title = titleRaw.isEmpty ? slug : titleRaw;
+    final why = _extractSignalWhy(s);
+    final safeSlug = slug.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '-');
+    final outDir = Directory('${dir.path}/$safeSlug');
+    if (!outDir.existsSync()) outDir.createSync(recursive: true);
+    final out = File('${outDir.path}/index.html');
+    out.writeAsStringSync(_buildSignalPrerenderHtml(title, why, safeSlug));
+  }
+}
+
+String _buildSignalPrerenderHtml(String title, String why, String slug) {
+  final safeTitle = _escapeHtml(title);
+  final safeWhy = _escapeHtml(why);
+  final url = 'https://www.notabear.com/signals/$slug';
+  return '''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$safeTitle Signal - Notabear</title>
+  <meta name="description" content="$safeWhy" />
+  <link rel="canonical" href="$url" />
+  <meta name="robots" content="index,follow" />
+</head>
+<body>
+  <main>
+    <h1>$safeTitle</h1>
+    <p>$safeWhy</p>
+    <p>Explore more signals at <a href="https://www.notabear.com/signals">/signals</a> and stock screeners at <a href="https://www.notabear.com/screens">/screens</a>.</p>
+  </main>
+</body>
+</html>
+''';
 }
 
 String _makeAbsolute(String slug) {
@@ -628,6 +879,24 @@ String _buildStaticSitemap() {
   </url>
   <url>
     <loc>https://www.notabear.com/learn</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/learn/what-is-stock-screener</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/learn/how-to-use-stock-screener</loc>
+    <lastmod>$now</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.notabear.com/learn/finance-news-for-investors</loc>
     <lastmod>$now</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
