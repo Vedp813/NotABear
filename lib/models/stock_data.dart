@@ -1,28 +1,25 @@
 class StockData {
   final String name;
   final String ticker;
-  final double price;
-  final double marketCap;
-  final double peRatio;
-  final double roe;
+  // Numeric fields can be null for smaller companies.
+  final double? price;
+  final double? marketCap;
+  final double? peRatio;
+  final double? roe;
 
   StockData({
     required this.name,
     required this.ticker,
-    required this.price,
-    required this.marketCap,
-    required this.peRatio,
-    required this.roe,
+    this.price,
+    this.marketCap,
+    this.peRatio,
+    this.roe,
   });
 
-  static double _parseDouble(dynamic value) {
-    if (value == null) return 0.0;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    if (value is String) {
-      return double.tryParse(value) ?? 0.0;
-    }
-    return 0.0;
+  static double? _parseDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 
   factory StockData.fromJson(Map<String, dynamic> json) {

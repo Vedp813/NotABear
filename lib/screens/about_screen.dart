@@ -15,14 +15,15 @@ class AboutScreen extends StatelessWidget {
     Navigator.of(context).pushNamed('/screens');
   }
 
-  void _goToNews(BuildContext context) {
-    final delegate = Router.of(context).routerDelegate;
-    if (delegate is RootRouterDelegate) {
-      delegate.goNews();
-      return;
-    }
-    Navigator.of(context).pushNamed('/news');
-  }
+  // Removed: News tab discontinued
+  // void _goToNews(BuildContext context) {
+    // final delegate = Router.of(context).routerDelegate;
+    // if (delegate is RootRouterDelegate) {
+      // delegate.goNews();
+      // return;
+    // }
+    // Navigator.of(context).pushNamed('/news');
+  // }
 
   void _goToLearn(BuildContext context) {
     final delegate = Router.of(context).routerDelegate;
@@ -72,10 +73,11 @@ class AboutScreen extends StatelessWidget {
                       onPressed: () => _goToScreens(context),
                       child: const Text('Explore Stock Screeners'),
                     ),
-                    OutlinedButton(
-                      onPressed: () => _goToNews(context),
-                      child: const Text('Read Finance News'),
-                    ),
+                    // Removed: News tab discontinued
+                    // OutlinedButton(
+                      // onPressed: () => _goToNews(context),
+                      // child: const Text('Read Finance News'),
+                    // ),
                     OutlinedButton(
                       onPressed: () => _goToLearn(context),
                       child: const Text('Open Learn Center'),
@@ -160,10 +162,11 @@ class AboutScreen extends StatelessWidget {
                       onPressed: () => _goToScreens(context),
                       child: const Text('Go To /screens'),
                     ),
-                    OutlinedButton(
-                      onPressed: () => _goToNews(context),
-                      child: const Text('Go To /news'),
-                    ),
+                    // Removed: News tab discontinued
+                    // OutlinedButton(
+                      // onPressed: () => _goToNews(context),
+                      // child: const Text('Go To /news'),
+                    // ),
                     OutlinedButton(
                       onPressed: () => _goToLearn(context),
                       child: const Text('Go To /learn'),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../utils/http_helper.dart' show kApiTimeout;
 
 class ChatService {
   final String llmUrl;
@@ -33,7 +34,8 @@ class ChatService {
       ..body = jsonEncode(body);
 
     final client = http.Client();
-    final streamedResponse = await client.send(request);
+    // Cold starts can take 30–60 s before the SSE stream starts.
+    final streamedResponse = await client.send(request).timeout(kApiTimeout);
 
     if (streamedResponse.statusCode != 200) {
       final responseBody = await streamedResponse.stream.bytesToString();

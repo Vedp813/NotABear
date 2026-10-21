@@ -91,8 +91,27 @@ class _StickyStockTableState extends State<StickyStockTable> {
   }
 
   String _formatValue(dynamic value, String key) {
-    if (value == null || value.toString().isEmpty) return '-';
+    if (value == null || value.toString().isEmpty) return '—';
 
+    // Format by the unit shown in the column header (headerMeta), so cells
+    // match their header: '₹' → ₹1,234.50, '₹.Cr.' → ₹5,012.34 Cr,
+    // '%' → 2.85%, '' (plain ratios like Current R., D/E) → 2.85.
+    final unit = headerMeta[key]?['unit'];
+    final d = value is num ? value.toDouble() : double.tryParse(value.toString());
+    if (unit != null && d != null) {
+      switch (unit) {
+        case '₹':
+          return '₹${_groupIndian(d)}';
+        case '₹.Cr.':
+          return '₹${_groupIndian(d)} Cr';
+        case '%':
+          return '${d.toStringAsFixed(2)}%';
+        default:
+          return _groupIndian(d);
+      }
+    }
+
+    // Fallback heuristics for columns without headerMeta.
     if (key.contains('price') ||
         key.contains('value') ||
         key.contains('market_capitalization') ||
@@ -118,6 +137,20 @@ class _StickyStockTableState extends State<StickyStockTable> {
     }
     if (value is double) return value.toStringAsFixed(2);
     return value.toString();
+  }
+
+  /// 2 decimals with Indian digit grouping: 1234567.8 → 12,34,567.80.
+  static String _groupIndian(double n) {
+    final neg = n < 0;
+    final parts = n.abs().toStringAsFixed(2).split('.');
+    var whole = parts[0];
+    if (whole.length > 3) {
+      final last3 = whole.substring(whole.length - 3);
+      final rest = whole.substring(0, whole.length - 3)
+          .replaceAllMapped(RegExp(r'(\d)(?=(\d{2})+$)'), (m) => '${m[1]},');
+      whole = '$rest,$last3';
+    }
+    return '${neg ? '-' : ''}$whole.${parts[1]}';
   }
 
   ScrollBehavior get _noGlowNoBars =>

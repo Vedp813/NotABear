@@ -1,6 +1,20 @@
 // Auto-generated header metadata map.
 // Edit the entries below to change header short label, hover/full label, and unit.
 
+// Columns the backend dropped. It returns 400 if a saved screen or
+// preferred-ratios request includes them, so strip them from anything we
+// load (old saved prefs) or send.
+const Set<String> kRemovedColumns = {
+  'average_return_on_equity_5years',
+  'change_in_promoter_holding',
+  'pledged_percentage',
+  'profit_growth_5years',
+  'sales_growth_5years',
+};
+
+List<String> withoutRemovedColumns(Iterable<String> columns) =>
+    columns.where((c) => !kRemovedColumns.contains(c)).toList();
+
 const Map<String, Map<String, String>> headerMeta = {
 
   's_no': {
@@ -15,9 +29,12 @@ const Map<String, Map<String, String>> headerMeta = {
     'unit': ''
   },
 
+  // bse_code now holds the NSE symbol (e.g. "RELIANCE"), not a BSE number.
   'bse_code': {
-    'label': 'BSE',
-    'hover': 'BSE code',
+    // 'label': 'BSE',
+    // 'hover': 'BSE code',
+    'label': 'Symbol',
+    'hover': 'NSE symbol',
     'unit': ''
   },
   'average_return_on_equity_3years': {
@@ -25,16 +42,18 @@ const Map<String, Map<String, String>> headerMeta = {
     'hover': 'Average return on equity (3 years)',
     'unit': '%'
   },
-  'average_return_on_equity_5years': {
-    'label': 'ROE 5Yr',
-    'hover': 'Average return on equity (5 years)',
-    'unit': '%'
-  },
-  'change_in_promoter_holding': {
-    'label': 'Prom Chg',
-    'hover': 'Change in promoter holding',
-    'unit': '%'
-  },
+  // Removed: column dropped by backend (API returns 400 if sent)
+  // 'average_return_on_equity_5years': {
+    // 'label': 'ROE 5Yr',
+    // 'hover': 'Average return on equity (5 years)',
+    // 'unit': '%'
+  // },
+  // Removed: column dropped by backend (API returns 400 if sent)
+  // 'change_in_promoter_holding': {
+    // 'label': 'Prom Chg',
+    // 'hover': 'Change in promoter holding',
+    // 'unit': '%'
+  // },
   'current_ratio': {
     'label': 'Current R.',
     'hover': 'Current ratio',
@@ -105,11 +124,12 @@ const Map<String, Map<String, String>> headerMeta = {
     'hover': 'PEG ratio',
     'unit': ''
   },
-  'pledged_percentage': {
-    'label': 'Pledged %',
-    'hover': 'Pledged shares percent',
-    'unit': '%'
-  },
+  // Removed: column dropped by backend (API returns 400 if sent)
+  // 'pledged_percentage': {
+    // 'label': 'Pledged %',
+    // 'hover': 'Pledged shares percent',
+    // 'unit': '%'
+  // },
   'price_to_book_value': {
     'label': 'P/B',
     'hover': 'Price to book value',
@@ -160,14 +180,16 @@ const Map<String, Map<String, String>> headerMeta = {
     'hover': 'Profit growth (3 years)',
     'unit': '%'
   },
-  'profit_growth_5years': {
-    'label': 'Profit Gr 5Y',
-    'hover': 'Profit growth (5 years)',
-    'unit': '%'
-  },
+  // Removed: column dropped by backend (API returns 400 if sent)
+  // 'profit_growth_5years': {
+    // 'label': 'Profit Gr 5Y',
+    // 'hover': 'Profit growth (5 years)',
+    // 'unit': '%'
+  // },
   'promoter_holding': {
     'label': 'Promoter %',
-    'hover': 'Promoter holding percent',
+    // 'hover': 'Promoter holding percent',
+    'hover': 'Promoter holding (approx.)',
     'unit': '%'
   },
   'quick_ratio': {
@@ -230,11 +252,12 @@ const Map<String, Map<String, String>> headerMeta = {
     'hover': 'Sales growth (3 years)',
     'unit': '%'
   },
-  'sales_growth_5years': {
-    'label': 'Sales Gr 5Y',
-    'hover': 'Sales growth (5 years)',
-    'unit': '%'
-  },
+  // Removed: column dropped by backend (API returns 400 if sent)
+  // 'sales_growth_5years': {
+    // 'label': 'Sales Gr 5Y',
+    // 'hover': 'Sales growth (5 years)',
+    // 'unit': '%'
+  // },
   'sales_latest_quarter': {
     'label': 'Sales Qtr',
     'hover': 'Sales (latest quarter)',

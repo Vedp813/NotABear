@@ -2,7 +2,8 @@
 <html lang="en">
 
 <head>
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <!-- Removed: payments discontinued (Razorpay gone) -->
+  <!-- <script src="https://checkout.razorpay.com/v1/checkout.js"></script> -->
   <script src="https://apis.google.com/js/api.js"></script>
   <script>
     // Ensure gapi.client is available for pages that call gapi.client.setToken
@@ -181,15 +182,16 @@
         })(0);
       }
 
-      try {
-        var path = window.location.pathname || '';
-        // Match /news/<slug>
-        var m = path.match(/^\/news\/(.+)/);
-        if (m) {
-          var slug = decodeURIComponent(m[1].split(/[?#]/)[0]);
-          tryFetchArticle(slug);
-        }
-      } catch (e) {}
+      // Removed: News discontinued (GET /news/{slug} no longer exists)
+      // try {
+        // var path = window.location.pathname || '';
+        // // Match /news/<slug>
+        // var m = path.match(/^\/news\/(.+)/);
+        // if (m) {
+          // var slug = decodeURIComponent(m[1].split(/[?#]/)[0]);
+          // tryFetchArticle(slug);
+        // }
+      // } catch (e) {}
     })();
   </script>
   <meta name="google-signin-client_id" content="523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com" />

@@ -87,33 +87,36 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                     }
                   },
                 ),
-                _NavTabUnderline(
-                  label: 'Signals',
-                  selected: selectedIndex == 2,
-                  onTap: () {
-                    if (selectedIndex != 2 && onTabSelected != null) {
-                      onTabSelected!(2);
-                    }
-                  },
-                ),
-                _NavTabUnderline(
-                  label: 'News',
-                  selected: selectedIndex == 3,
-                  onTap: () {
-                    if (selectedIndex != 3 && onTabSelected != null) {
-                      onTabSelected!(3);
-                    }
-                  },
-                ),
-                _NavTabUnderline(
-                  label: 'Payments',
-                  selected: selectedIndex == 4,
-                  onTap: () {
-                    if (selectedIndex != 4 && onTabSelected != null) {
-                      onTabSelected!(4);
-                    }
-                  },
-                ),
+                // Removed: Signals discontinued (trade-idea service storage gone)
+                // _NavTabUnderline(
+                  // label: 'Signals',
+                  // selected: selectedIndex == 2,
+                  // onTap: () {
+                    // if (selectedIndex != 2 && onTabSelected != null) {
+                      // onTabSelected!(2);
+                    // }
+                  // },
+                // ),
+                // Removed: News tab discontinued
+                // _NavTabUnderline(
+                  // label: 'News',
+                  // selected: selectedIndex == 3,
+                  // onTap: () {
+                    // if (selectedIndex != 3 && onTabSelected != null) {
+                      // onTabSelected!(3);
+                    // }
+                  // },
+                // ),
+                // Removed: payments discontinued (Razorpay gone)
+                // _NavTabUnderline(
+                  // label: 'Payments',
+                  // selected: selectedIndex == 4,
+                  // onTap: () {
+                    // if (selectedIndex != 4 && onTabSelected != null) {
+                      // onTabSelected!(4);
+                    // }
+                  // },
+                // ),
                 const SizedBox(width: 16),
               ] else ...[
                 // Mobile: Hamburger menu
@@ -160,48 +163,51 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                                   }
                                 },
                               ),
-                              ListTile(
-                                leading: const Icon(
-                                  Icons.school,
-                                  color: Colors.white,
-                                ),
-                                title: const Text('Signals'),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  if (selectedIndex != 2 &&
-                                      onTabSelected != null) {
-                                    onTabSelected!(2);
-                                  }
-                                },
-                              ),
-                              ListTile(
-                                leading: const Icon(
-                                  Icons.article,
-                                  color: Colors.white,
-                                ),
-                                title: const Text('News'),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  if (selectedIndex != 3 &&
-                                      onTabSelected != null) {
-                                    onTabSelected!(3);
-                                  }
-                                },
-                              ),
-                              ListTile(
-                                leading: const Icon(
-                                  Icons.payment,
-                                  color: Colors.white,
-                                ),
-                                title: const Text('Payments'),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  if (selectedIndex != 4 &&
-                                      onTabSelected != null) {
-                                    onTabSelected!(4);
-                                  }
-                                },
-                              ),
+                              // Removed: Signals discontinued (trade-idea service storage gone)
+                              // ListTile(
+                                // leading: const Icon(
+                                  // Icons.school,
+                                  // color: Colors.white,
+                                // ),
+                                // title: const Text('Signals'),
+                                // onTap: () {
+                                  // Navigator.pop(context);
+                                  // if (selectedIndex != 2 &&
+                                      // onTabSelected != null) {
+                                    // onTabSelected!(2);
+                                  // }
+                                // },
+                              // ),
+                              // Removed: News tab discontinued
+                              // ListTile(
+                                // leading: const Icon(
+                                  // Icons.article,
+                                  // color: Colors.white,
+                                // ),
+                                // title: const Text('News'),
+                                // onTap: () {
+                                  // Navigator.pop(context);
+                                  // if (selectedIndex != 3 &&
+                                      // onTabSelected != null) {
+                                    // onTabSelected!(3);
+                                  // }
+                                // },
+                              // ),
+                              // Removed: payments discontinued (Razorpay gone)
+                              // ListTile(
+                                // leading: const Icon(
+                                  // Icons.payment,
+                                  // color: Colors.white,
+                                // ),
+                                // title: const Text('Payments'),
+                                // onTap: () {
+                                  // Navigator.pop(context);
+                                  // if (selectedIndex != 4 &&
+                                      // onTabSelected != null) {
+                                    // onTabSelected!(4);
+                                  // }
+                                // },
+                              // ),
                               
                             ],
                           ),

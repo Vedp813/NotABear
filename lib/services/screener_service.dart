@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import '../constants/header_meta.dart';
 
 /// A service class to interact with the Stock Screener API.
 class ScreenerService {
@@ -47,7 +48,7 @@ class ScreenerService {
       'title': title,
       'description': description,
       'screen_query': screenQuery,
-      'columns': columns,
+      'columns': withoutRemovedColumns(columns),
       'uid': uid,
       'timestamp': timestamp,
     };

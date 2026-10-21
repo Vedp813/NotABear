@@ -18,13 +18,16 @@ import 'package:http/http.dart' as http;
 import 'constants/app_theme.dart';
 import 'config.dart';
 import 'provider/auth_provider.dart';
+import 'utils/http_helper.dart';
 import 'screens/main_page.dart';
 import 'screens/SignIn/google_signin_screen.dart';
 import 'screens/SavedTable/saved_table_detail_screen.dart';
-import 'screens/order_history_screen.dart';
+// Removed: payments discontinued (Razorpay gone)
+// import 'screens/order_history_screen.dart';
 import 'screens/legal_support_screen.dart';
 import 'screens/company/company_detail_screen.dart';
-import 'screens/News/news_detail.dart';
+// Removed: News tab discontinued
+// import 'screens/News/news_detail.dart';
 import 'screens/about_screen.dart';
 import 'screens/learn_screen.dart';
 // payments and signals are now shown inside MainPage so the direct imports
@@ -33,38 +36,38 @@ import 'screens/learn_screen.dart';
 /// ---------- ROUTE MODEL ----------
 class AppRoutePath {
   final String? slug;
-  final String? newsSlug;
+  // final String? newsSlug;
   final String? companyTicker;
   final String? learnTopic;
   final bool isLogin;
   final bool isHome;
-  final bool isPayments;
-  final bool isSignals;
-  final bool isOrderHistory;
+  // final bool isPayments;
+  // final bool isSignals;
+  // final bool isOrderHistory;
   final bool isLegalSupport;
   final bool isScreensList;
   final bool isCompany;
   final bool isBacktesting;
-  final bool isNews;
+  // final bool isNews;
   final bool isAbout;
   final bool isLearn;
   // no per-signal id routing; signals is a list page only
 
   const AppRoutePath._({
     this.slug,
-    this.newsSlug,
+    // this.newsSlug,
     this.companyTicker,
     this.learnTopic,
     required this.isLogin,
     required this.isHome,
-    required this.isPayments,
-    required this.isSignals,
-    required this.isOrderHistory,
+    // required this.isPayments,
+    // required this.isSignals,
+    // required this.isOrderHistory,
     required this.isLegalSupport,
     required this.isScreensList,
     required this.isCompany,
     required this.isBacktesting,
-    required this.isNews,
+    // required this.isNews,
     required this.isAbout,
     required this.isLearn,
   });
@@ -73,14 +76,14 @@ class AppRoutePath {
       : this._(
           isLogin: false,
           isHome: true,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
@@ -89,14 +92,14 @@ class AppRoutePath {
       : this._(
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: true,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
@@ -105,14 +108,14 @@ class AppRoutePath {
       : this._(
           isLogin: true,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
@@ -122,78 +125,81 @@ class AppRoutePath {
           slug: slug,
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
 
-  AppRoutePath.payments()
-      : this._(
-          isLogin: false,
-          isHome: false,
-          isPayments: true,
-          isSignals: false,
-          isOrderHistory: false,
-          isLegalSupport: false,
-          isScreensList: false,
-          isCompany: false,
-          isBacktesting: false,
-          isNews: false,
-          isAbout: false,
-          isLearn: false,
-        );
+  // Removed: payments discontinued (Razorpay gone)
+  // AppRoutePath.payments()
+      // : this._(
+          // isLogin: false,
+          // isHome: false,
+          // isPayments: true,
+          // isSignals: false,
+          // isOrderHistory: false,
+          // isLegalSupport: false,
+          // isScreensList: false,
+          // isCompany: false,
+          // isBacktesting: false,
+          // isNews: false,
+          // isAbout: false,
+          // isLearn: false,
+        // );
 
-  AppRoutePath.signals()
-      : this._(
-          isLogin: false,
-          isHome: false,
-          isPayments: false,
-          isSignals: true,
-          isOrderHistory: false,
-          isLegalSupport: false,
-          isScreensList: false,
-          isCompany: false,
-          isBacktesting: false,
-          isNews: false,
-          isAbout: false,
-          isLearn: false,
-        );
+  // Removed: Signals discontinued (trade-idea service storage gone)
+  // AppRoutePath.signals()
+      // : this._(
+          // isLogin: false,
+          // isHome: false,
+          // // isPayments: false,
+          // isSignals: true,
+          // // isOrderHistory: false,
+          // isLegalSupport: false,
+          // isScreensList: false,
+          // isCompany: false,
+          // isBacktesting: false,
+          // // isNews: false,
+          // isAbout: false,
+          // isLearn: false,
+        // );
 
-  AppRoutePath.orderHistory()
-      : this._(
-          isLogin: false,
-          isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: true,
-          isLegalSupport: false,
-          isScreensList: false,
-          isCompany: false,
-          isBacktesting: false,
-          isNews: false,
-          isAbout: false,
-          isLearn: false,
-        );
+  // Removed: payments discontinued (Razorpay gone)
+  // AppRoutePath.orderHistory()
+      // : this._(
+          // isLogin: false,
+          // isHome: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: true,
+          // isLegalSupport: false,
+          // isScreensList: false,
+          // isCompany: false,
+          // isBacktesting: false,
+          // isNews: false,
+          // isAbout: false,
+          // isLearn: false,
+        // );
 
   AppRoutePath.legalSupport()
       : this._(
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: true,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
@@ -203,14 +209,14 @@ class AppRoutePath {
           companyTicker: ticker,
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: true,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
@@ -219,63 +225,65 @@ class AppRoutePath {
       : this._(
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: true,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: false,
         );
 
-  AppRoutePath.news()
-      : this._(
-          isLogin: false,
-          isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
-          isLegalSupport: false,
-          isScreensList: false,
-          isCompany: false,
-          isBacktesting: false,
-          isNews: true,
-          isAbout: false,
-          isLearn: false,
-        );
+  // Removed: News tab discontinued
+  // AppRoutePath.news()
+      // : this._(
+          // isLogin: false,
+          // isHome: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
+          // isLegalSupport: false,
+          // isScreensList: false,
+          // isCompany: false,
+          // isBacktesting: false,
+          // isNews: true,
+          // isAbout: false,
+          // isLearn: false,
+        // );
 
-  AppRoutePath.newsDetail(String slug)
-      : this._(
-          newsSlug: slug,
-          isLogin: false,
-          isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
-          isLegalSupport: false,
-          isScreensList: false,
-          isCompany: false,
-          isBacktesting: false,
-          isNews: true,
-          isAbout: false,
-          isLearn: false,
-        );
+  // Removed: News tab discontinued
+  // AppRoutePath.newsDetail(String slug)
+      // : this._(
+          // newsSlug: slug,
+          // isLogin: false,
+          // isHome: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
+          // isLegalSupport: false,
+          // isScreensList: false,
+          // isCompany: false,
+          // isBacktesting: false,
+          // isNews: true,
+          // isAbout: false,
+          // isLearn: false,
+        // );
 
   AppRoutePath.about()
       : this._(
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: true,
           isLearn: false,
         );
@@ -285,14 +293,14 @@ class AppRoutePath {
           learnTopic: topic,
           isLogin: false,
           isHome: false,
-          isPayments: false,
-          isSignals: false,
-          isOrderHistory: false,
+          // isPayments: false,
+          // isSignals: false,
+          // isOrderHistory: false,
           isLegalSupport: false,
           isScreensList: false,
           isCompany: false,
           isBacktesting: false,
-          isNews: false,
+          // isNews: false,
           isAbout: false,
           isLearn: true,
         );
@@ -316,21 +324,25 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   if (path == '/login') return AppRoutePath.login();
     if (path == '/about') return AppRoutePath.about();
     if (path == '/learn') return AppRoutePath.learn();
-    if (path == '/news') return AppRoutePath.news();
-    if (path == '/payments') return AppRoutePath.payments();
-    if (path == '/order-history') return AppRoutePath.orderHistory();
+    // Removed: News tab discontinued
+    // if (path == '/news') return AppRoutePath.news();
+    // Removed: payments discontinued (Razorpay gone)
+    // if (path == '/payments') return AppRoutePath.payments();
+    // if (path == '/order-history') return AppRoutePath.orderHistory();
     if (path == '/legal-support') return AppRoutePath.legalSupport();
-    if (path == '/signals') return AppRoutePath.signals();
+    // Removed: Signals discontinued (trade-idea service storage gone)
+    // if (path == '/signals') return AppRoutePath.signals();
     if (path == '/screens') return AppRoutePath.screensList();
     if (path == '/login') return AppRoutePath.login();
     if (path.startsWith('/company/')) {
       final ticker = path.substring('/company/'.length);
       return AppRoutePath.company(ticker);
     }
-    if (path.startsWith('/news/')) {
-      final slug = path.substring('/news/'.length);
-      return AppRoutePath.newsDetail(slug);
-    }
+    // Removed: News tab discontinued
+    // if (path.startsWith('/news/')) {
+      // final slug = path.substring('/news/'.length);
+      // return AppRoutePath.newsDetail(slug);
+    // }
     if (path.startsWith('/learn/')) {
       final topic = path.substring('/learn/'.length);
       return AppRoutePath.learn(topic);
@@ -346,8 +358,9 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   RouteInformation restoreRouteInformation(AppRoutePath configuration) {
   // When the app is on the login route, use '/login'
   if (configuration.isLogin) return const RouteInformation(location: '/login');
-    if (configuration.isPayments) return const RouteInformation(location: '/payments');
-  if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
+    // Removed: payments discontinued (Razorpay gone)
+    // if (configuration.isPayments) return const RouteInformation(location: '/payments');
+  // if (configuration.isOrderHistory) return const RouteInformation(location: '/order-history');
   if (configuration.isLegalSupport) return const RouteInformation(location: '/legal-support');
   if (configuration.isAbout) return const RouteInformation(location: '/about');
   if (configuration.isLearn) {
@@ -356,16 +369,19 @@ class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
       }
       return const RouteInformation(location: '/learn');
     }
-  if (configuration.newsSlug != null) {
-      return RouteInformation(location: '/news/${configuration.newsSlug}');
-    }
-  if (configuration.isNews) return const RouteInformation(location: '/news');
-  if (configuration.isSignals) return const RouteInformation(location: '/signals');
+  // Removed: News tab discontinued
+  // if (configuration.newsSlug != null) {
+      // return RouteInformation(location: '/news/${configuration.newsSlug}');
+    // }
+  // if (configuration.isNews) return const RouteInformation(location: '/news');
+  // Removed: Signals discontinued (trade-idea service storage gone)
+  // if (configuration.isSignals) return const RouteInformation(location: '/signals');
   if (configuration.isScreensList) return const RouteInformation(location: '/screens');
     if (configuration.isCompany && configuration.companyTicker != null) return RouteInformation(location: '/company/${configuration.companyTicker}');
-    if (configuration.newsSlug != null) {
-      return RouteInformation(location: '/news/${configuration.newsSlug}');
-    }
+    // Removed: News tab discontinued
+    // if (configuration.newsSlug != null) {
+      // return RouteInformation(location: '/news/${configuration.newsSlug}');
+    // }
     if (configuration.slug != null) {
       return RouteInformation(location: '/screens/${configuration.slug}');
     }
@@ -414,7 +430,8 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     // protected page. Keep Payments and Signals visible with frosted popups;
     // protect only Order History and Legal & Support.
     if (!loggedIn) {
-      final isProtected = _config.isOrderHistory || _config.isLegalSupport;
+      // final isProtected = _config.isOrderHistory || _config.isLegalSupport; // order history removed
+      final isProtected = _config.isLegalSupport;
       if (isProtected) {
         _config = AppRoutePath.login();
         notifyListeners();
@@ -514,17 +531,20 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     // switching tabs via URL without pushing new routes).
     String canonicalKeyFor(AppRoutePath c) {
       if (c.isLogin) return '/login';
-      if (c.isPayments) return '/payments';
-      if (c.isOrderHistory) return '/order-history';
+      // Removed: payments discontinued (Razorpay gone)
+      // if (c.isPayments) return '/payments';
+      // if (c.isOrderHistory) return '/order-history';
       if (c.isLegalSupport) return '/legal-support';
       if (c.isAbout) return '/about';
       if (c.isLearn) {
         if ((c.learnTopic ?? '').isNotEmpty) return '/learn/${c.learnTopic}';
         return '/learn';
       }
-      if (c.isSignals) return '/signals';
-      if (c.newsSlug != null) return '/news/${c.newsSlug}';
-      if (c.isNews) return '/news';
+      // Removed: Signals discontinued (trade-idea service storage gone)
+      // if (c.isSignals) return '/signals';
+      // Removed: News tab discontinued
+      // if (c.newsSlug != null) return '/news/${c.newsSlug}';
+      // if (c.isNews) return '/news';
       // backtesting removed; use /news instead when needed
       if (c.isScreensList) return '/screens';
       if (c.isCompany && c.companyTicker != null) return '/company/${c.companyTicker}';
@@ -534,17 +554,18 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
 
     if (_config.isLogin) {
       pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const GoogleSignInScreen()));
-    } else if (_config.isPayments) {
-      // Always show Payments tab; the screen itself handles login gating
-      // with a frosted overlay if needed.
-      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 4)));
-    } else if (_config.isOrderHistory) {
-      if (!loggedIn) {
-        pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
-      } else {
-        // Standalone page (no top nav tabs)
-        pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
-      }
+    // Removed: payments discontinued (Razorpay gone)
+    // } else if (_config.isPayments) {
+      // // Always show Payments tab; the screen itself handles login gating
+      // // with a frosted overlay if needed.
+      // pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 4)));
+    // } else if (_config.isOrderHistory) {
+      // if (!loggedIn) {
+        // pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
+      // } else {
+        // // Standalone page (no top nav tabs)
+        // pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const OrderHistoryScreen()));
+      // }
     } else if (_config.isLegalSupport) {
       if (!loggedIn) {
         pages.add(NoTransitionPage(key: ValueKey('/login'), child: const GoogleSignInScreen()));
@@ -559,14 +580,16 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     } else if (_config.isScreensList) {
       // Show the main page focused on Saved / Screens; allow anonymous access.
       pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 1)));
-    } else if (_config.newsSlug != null && _config.newsSlug!.isNotEmpty) {
-      pages.add(NoTransitionPage(key: ValueKey('/news/${_config.newsSlug}'), child: NewsDetailScreen(slug: _config.newsSlug!)));
-    } else if (_config.isNews) {
-      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
-    } else if (_config.isSignals) {
-      // Always show Signals tab; the screen itself shows frosted login overlay
-      // when the user is not authenticated.
-      pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
+    // Removed: News tab discontinued
+    // } else if (_config.newsSlug != null && _config.newsSlug!.isNotEmpty) {
+      // pages.add(NoTransitionPage(key: ValueKey('/news/${_config.newsSlug}'), child: NewsDetailScreen(slug: _config.newsSlug!)));
+    // } else if (_config.isNews) {
+      // pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 3)));
+    // Removed: Signals discontinued (trade-idea service storage gone)
+    // } else if (_config.isSignals) {
+      // // Always show Signals tab; the screen itself shows frosted login overlay
+      // // when the user is not authenticated.
+      // pages.add(NoTransitionPage(key: ValueKey(canonicalKeyFor(_config)), child: const MainPage(initialIndex: 2)));
     } else if (_config.slug != null && _config.slug!.isNotEmpty) {
       pages.add(NoTransitionPage(key: ValueKey('/screens/${_config.slug}'), child: SavedTableDetailScreen(slug: _config.slug!)));
     } else if (_config.isCompany && _config.companyTicker != null) {
@@ -592,19 +615,22 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
   }
 
   // Navigation helpers for new routes
-  void goPayments() {
-    _config = AppRoutePath.payments();
-    notifyListeners();
-  }
-  void goSignals() {
-    _config = AppRoutePath.signals();
-    notifyListeners();
-  }
+  // Removed: payments discontinued (Razorpay gone)
+  // void goPayments() {
+    // _config = AppRoutePath.payments();
+    // notifyListeners();
+  // }
+  // Removed: Signals discontinued (trade-idea service storage gone)
+  // void goSignals() {
+    // _config = AppRoutePath.signals();
+    // notifyListeners();
+  // }
 
-  void goOrderHistory() {
-    _config = AppRoutePath.orderHistory();
-    notifyListeners();
-  }
+  // Removed: payments discontinued (Razorpay gone)
+  // void goOrderHistory() {
+    // _config = AppRoutePath.orderHistory();
+    // notifyListeners();
+  // }
 
   void goLegalSupport() {
     _config = AppRoutePath.legalSupport();
@@ -615,15 +641,16 @@ class RootRouterDelegate extends RouterDelegate<AppRoutePath>
     // removed - use goNews() instead
   }
 
-  void goNews() {
-    _config = AppRoutePath.news();
-    notifyListeners();
-  }
+  // Removed: News tab discontinued
+  // void goNews() {
+    // _config = AppRoutePath.news();
+    // notifyListeners();
+  // }
 
-  void goToNews(String slug) {
-    _config = AppRoutePath.newsDetail(slug);
-    notifyListeners();
-  }
+  // void goToNews(String slug) {
+    // _config = AppRoutePath.newsDetail(slug);
+    // notifyListeners();
+  // }
 
   void goAbout() {
     _config = AppRoutePath.about();
@@ -733,6 +760,9 @@ class _AppRootState extends State<AppRoot> {
   }
 
   Future<void> _bootstrap() async {
+    // 0) Wake the (possibly sleeping) backend in the background.
+    unawaited(wakeServer());
+
     // 1) Firebase
     if (kIsWeb) {
       await Firebase.initializeApp(
@@ -749,7 +779,24 @@ class _AppRootState extends State<AppRoot> {
       await Firebase.initializeApp();
     }
 
-    // 2) Refresh token & sync backend (best-effort)
+    // 2) Refresh token & sync backend (best-effort). Not awaited: on a cold
+    // start the backend can take up to a minute, and the splash shouldn't
+    // wait for it. The auth provider notifies listeners when it lands.
+    unawaited(_syncBackendLogin());
+
+    // Bootstrap complete — signal. The static HTML splash is handled by
+    // `web/index.html` (it provides `window.hideSplash` and a 30s fallback).
+    // Invoke the global `hideSplash()` directly on web to remove the splash
+    // immediately without extra files.
+    _bootstrapped.value = true;
+    if (kIsWeb) {
+      try {
+        _js.context.callMethod('hideSplash');
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _syncBackendLogin() async {
     try {
       final freshToken = await _auth.getFreshIdToken();
       if ((freshToken ?? '').isNotEmpty) {
@@ -760,7 +807,8 @@ class _AppRootState extends State<AppRoot> {
             "Authorization": "Bearer $freshToken",
           },
         ).timeout(
-          const Duration(seconds: 5),
+          // const Duration(seconds: 5),
+          kApiTimeout,
           onTimeout: () => throw TimeoutException('Backend login timed out'),
         );
         if (resp.statusCode == 200) {
@@ -792,17 +840,6 @@ class _AppRootState extends State<AppRoot> {
     } catch (_) {
       // ignore bootstrap errors (including timeouts)
     }
-
-    // Bootstrap complete — signal. The static HTML splash is handled by
-    // `web/index.html` (it provides `window.hideSplash` and a 30s fallback).
-    // Invoke the global `hideSplash()` directly on web to remove the splash
-    // immediately without extra files.
-    _bootstrapped.value = true;
-    if (kIsWeb) {
-      try {
-        _js.context.callMethod('hideSplash');
-      } catch (_) {}
-    }
   }
 
   @override
@@ -818,10 +855,58 @@ class _AppRootState extends State<AppRoot> {
         debugShowCheckedModeBanner: false,
         routeInformationParser: _parser,
         routerDelegate: _delegate,
+        builder: (context, child) => Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            const _ServerWakingBanner(),
+          ],
+        ),
         // No in-Flutter overlay: index.html splash is used and Flutter will
         // call hideSplash() when bootstrap completes.
         ),
       ),
+    );
+  }
+}
+
+/// Shown while the free-tier backend wakes from sleep, so slow first
+/// requests read as "loading" rather than broken.
+class _ServerWakingBanner extends StatelessWidget {
+  const _ServerWakingBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: serverWaking,
+      builder: (context, waking, _) {
+        if (!waking) return const SizedBox.shrink();
+        return Positioned(
+          left: 0,
+          right: 0,
+          bottom: 16,
+          child: SafeArea(
+            child: Center(
+              child: Material(
+                color: AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(24),
+                elevation: 6,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 12),
+                      Text('Waking up server… this can take up to a minute',
+                          style: TextStyle(color: Colors.white)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -195,18 +195,20 @@ void updateSeoForRoute(AppRoutePath route) {
         } catch (_) {}
       }
     } catch (_) {}
-  } else if (route.isSignals) {
-    title = 'Realtime Signals & Market Insights — Notabear';
-    description = 'Realtime trading signals, alerts, and market insights. Get notified of actionable setups discovered by our screener and algorithms.';
-    url = origin + '/signals';
+  // Removed: Signals discontinued (trade-idea service storage gone)
+  // } else if (route.isSignals) {
+    // title = 'Realtime Signals & Market Insights — Notabear';
+    // description = 'Realtime trading signals, alerts, and market insights. Get notified of actionable setups discovered by our screener and algorithms.';
+    // url = origin + '/signals';
   } else if (route.isLogin) {
     title = 'Sign In — Notabear';
     description = 'Sign in to access your saved screens, premium screener features, and realtime signals.';
     url = origin + '/login';
-  } else if (route.isOrderHistory) {
-    title = 'Order History — Notabear';
-    description = 'Your order history and transactions.';
-    url = origin + '/order-history';
+  // Removed: payments discontinued (Razorpay gone)
+  // } else if (route.isOrderHistory) {
+    // title = 'Order History — Notabear';
+    // description = 'Your order history and transactions.';
+    // url = origin + '/order-history';
   } else if (route.isLegalSupport) {
     title = 'Legal & Support — Notabear';
     description = 'Help center, terms, and support contact.';

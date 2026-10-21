@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../constants/header_meta.dart';
 
 /// Fetch company details from backend and return the `data` map.
 /// Throws an exception on network or server errors.
@@ -37,8 +38,8 @@ Future<List<String>> fetchUserPreferredRatios({required String token}) async {
     throw Exception('Preferred ratios: invalid response');
   }
   final data = Map<String, dynamic>.from(m['data']);
-  final list = (data['preferred_ratios'] as List<dynamic>? ?? []).map((e) => e.toString()).toList();
-  return list;
+  final list = (data['preferred_ratios'] as List<dynamic>? ?? []).map((e) => e.toString());
+  return withoutRemovedColumns(list);
 }
 
 /// Save user preferred ratios list to backend using PUT.
@@ -53,7 +54,7 @@ Future<void> saveUserPreferredRatios({required String token, required List<Strin
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
     },
     body: jsonEncode({
-      'preferred_ratios': ratios,
+      'preferred_ratios': withoutRemovedColumns(ratios),
     }),
   );
   if (resp.statusCode != 200) {

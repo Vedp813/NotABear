@@ -10,8 +10,8 @@ import '../constants/header_meta.dart';
 // Top-level constant for all backend columns
 const List<String> kAllColumns = [
   'average_return_on_equity_3years',
-  'average_return_on_equity_5years',
-  'change_in_promoter_holding',
+  // 'average_return_on_equity_5years',
+  // 'change_in_promoter_holding',
   'current_price',
   'current_ratio',
   'debt',
@@ -33,7 +33,7 @@ const List<String> kAllColumns = [
   'opm',
   'opm_last_year',
   'peg_ratio',
-  'pledged_percentage',
+  // 'pledged_percentage',
   'price_to_book_value',
   'price_to_earning',
   'price_to_free_cash_flow',
@@ -44,7 +44,7 @@ const List<String> kAllColumns = [
   'profit_before_tax_last_year',
   'profit_growth',
   'profit_growth_3years',
-  'profit_growth_5years',
+  // 'profit_growth_5years',
   'promoter_holding',
   'quick_ratio',
   'return_on_assets',
@@ -59,7 +59,7 @@ const List<String> kAllColumns = [
   'sales',
   'sales_growth',
   'sales_growth_3years',
-  'sales_growth_5years',
+  // 'sales_growth_5years',
   'sales_latest_quarter',
   'sales_preceding_year',
   'ticker',
@@ -168,6 +168,7 @@ class _EditColumnsDialogState extends State<EditColumnsDialog> {
   }
 
   Future<void> savePreferredColumns(List<String> columns) async {
+    columns = withoutRemovedColumns(columns);
     try {
       final authProvider = Provider.of<AuthProviderSignIn>(context, listen: false);
       String? token = authProvider.idToken;

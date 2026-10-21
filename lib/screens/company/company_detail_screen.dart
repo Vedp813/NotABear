@@ -29,12 +29,14 @@ class CompanyDetailScreen extends StatelessWidget {
               // clear any stacked routes and go to screens
               rd.goToScreensAndClearStack();
               break;
-            case 2:
-              rd.goSignals();
-              break;
-            case 3:
-              rd.goPayments();
-              break;
+            // Removed: Signals discontinued (trade-idea service storage gone)
+            // case 2:
+              // rd.goSignals();
+              // break;
+            // Removed: payments discontinued (Razorpay gone)
+            // case 3:
+              // rd.goPayments();
+              // break;
             default:
               rd.goHome();
           }
@@ -47,12 +49,14 @@ class CompanyDetailScreen extends StatelessWidget {
             case 1:
               Navigator.of(context).pushNamed('/screens');
               break;
-            case 2:
-              Navigator.of(context).pushNamed('/signals');
-              break;
-            case 3:
-              Navigator.of(context).pushNamed('/payments');
-              break;
+            // Removed: Signals discontinued (trade-idea service storage gone)
+            // case 2:
+              // Navigator.of(context).pushNamed('/signals');
+              // break;
+            // Removed: payments discontinued (Razorpay gone)
+            // case 3:
+              // Navigator.of(context).pushNamed('/payments');
+              // break;
             default:
               Navigator.of(context).pushNamed('/');
           }
@@ -90,7 +94,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
   }
 
   String _formatNumber(dynamic value) {
-    if (value == null) return '-';
+    if (value == null) return '—';
     final s = value.toString();
     final n = double.tryParse(s);
     if (n == null) return s;
@@ -182,7 +186,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
   }
 
   String _formatValueForKey(String key, dynamic value) {
-    if (value == null) return '-';
+    if (value == null) return '—';
     final meta = headerMeta[key];
     final unit = meta?['unit'] ?? '';
     // Try numeric parse for nicer formatting when appropriate
@@ -212,7 +216,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
   
 
   Widget _smallStat(String title, dynamic value) {
-    final txt = value == null ? '-' : value.toString();
+    final txt = value == null ? '—' : value.toString();
     return Container(
       constraints: const BoxConstraints(minWidth: 160, maxWidth: 260),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -318,7 +322,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
                                       // Remove dark background for selected items so it doesn't read as spilling beyond the list area
                                       selected: isSelected,
                                       title: Text(label, style: const TextStyle(color: Colors.white)),
-                                      subtitle: Text(val?.toString() ?? '-', style: const TextStyle(color: Colors.white70)),
+                                      subtitle: Text(val?.toString() ?? '—', style: const TextStyle(color: Colors.white70)),
                                       trailing: IconButton(
                                         icon: Icon(isSelected ? Icons.check_box : Icons.check_box_outline_blank, color: AppColors.accent),
                                         onPressed: () => setStateDialog(() {
@@ -485,7 +489,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
                               const SizedBox(height: 8),
                               Row(
                                 children: [
-                                  Text('₹ ${_formatNumber(_data?['current_price'])}', style: const TextStyle(color: AppColors.accent, fontSize: 20, fontWeight: FontWeight.bold)),
+                                  Text(_data?['current_price'] == null ? '—' : '₹ ${_formatNumber(_data?['current_price'])}', style: const TextStyle(color: AppColors.accent, fontSize: 20, fontWeight: FontWeight.bold)),
                                   const SizedBox(width: 12),
                                   if (_data?['return_over_1year'] != null)
                                     Text('${_data!['return_over_1year'].toString()} %', style: const TextStyle(color: AppColors.positive)),
@@ -531,7 +535,7 @@ class _CompanyDetailContentState extends State<CompanyDetailContent> {
                                 // Always include High/Low if present
                                 ...keys.map((k) => _smallStat(_labelForKey(k), _formatValueForKey(k, _data?[k]))),
                                 if (_data?['high'] != null || _data?['low'] != null)
-                                  _smallStat('High / Low', '₹ ${_data?['high'] ?? '-'} / ${_data?['low'] ?? '-'}'),
+                                  _smallStat('High / Low', '₹ ${_data?['high'] ?? '—'} / ${_data?['low'] ?? '—'}'),
                                 // include any added ratios appended to the end
                                 ..._addedRatios.map((r) => _smallStat(_labelForKey(r), _formatValueForKey(r, _data?[r]))),
                               ];

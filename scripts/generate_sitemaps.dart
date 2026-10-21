@@ -70,22 +70,23 @@ Future<void> main(List<String> args) async {
     stderr.writeln('Failed to write user screens sitemap: $e');
   }
 
-  // Fetch news list and write news sitemaps
-  final news = await _fetchNewsList(baseUrl);
-  if (news.isNotEmpty) {
-    final newsChunks = <List<Map<String, dynamic>>>[];
-    for (var i = 0; i < news.length; i += 1000) {
-      newsChunks.add(news.sublist(i, (i + 1000).clamp(0, news.length)));
-    }
-    for (var i = 0; i < newsChunks.length; i++) {
-      final fileName = i == 0 ? 'sitemap-posts.xml' : 'sitemap-posts.xml?p=${i + 1}';
-      final file = File('${webDir.path}/sitemap-posts${i == 0 ? '' : '-p${i + 1}'}.xml');
-      final content = _buildNewsUrlset(newsChunks[i]);
-      file.writeAsStringSync(content);
-      generated.add(fileName);
-      stdout.writeln('Wrote ${file.path} (${newsChunks[i].length} news items)');
-    }
-  }
+  // Removed: News discontinued (GET /news no longer exists)
+  // // Fetch news list and write news sitemaps
+  // final news = await _fetchNewsList(baseUrl);
+  // if (news.isNotEmpty) {
+    // final newsChunks = <List<Map<String, dynamic>>>[];
+    // for (var i = 0; i < news.length; i += 1000) {
+      // newsChunks.add(news.sublist(i, (i + 1000).clamp(0, news.length)));
+    // }
+    // for (var i = 0; i < newsChunks.length; i++) {
+      // final fileName = i == 0 ? 'sitemap-posts.xml' : 'sitemap-posts.xml?p=${i + 1}';
+      // final file = File('${webDir.path}/sitemap-posts${i == 0 ? '' : '-p${i + 1}'}.xml');
+      // final content = _buildNewsUrlset(newsChunks[i]);
+      // file.writeAsStringSync(content);
+      // generated.add(fileName);
+      // stdout.writeln('Wrote ${file.path} (${newsChunks[i].length} news items)');
+    // }
+  // }
 
   // Build company sitemap from discovered stock tickers.
   try {
@@ -100,38 +101,39 @@ Future<void> main(List<String> args) async {
     stderr.writeln('Failed to write company sitemap: $e');
   }
 
-  // Fetch signals from dedicated service (host/base can be overridden via env)
-  try {
-    final signalsHost = Platform.environment['SIGNALS_HOST'] ?? 'https://tradeideaservice-production.up.railway.app';
-    final signalsBase = Platform.environment['SIGNALS_BASE'] ?? '/api/v1/trade';
-    final signals = await _fetchSignalsList(signalsHost, signalsBase);
-    if (signals.isNotEmpty) {
-      final sigChunks = <List<Map<String, dynamic>>>[];
-      for (var i = 0; i < signals.length; i += chunkSize) {
-        sigChunks.add(signals.sublist(i, (i + chunkSize).clamp(0, signals.length)));
-      }
-      for (var i = 0; i < sigChunks.length; i++) {
-        final fileName = i == 0 ? 'sitemap-signals.xml' : 'sitemap-signals.xml?p=${i + 1}';
-        final file = File('${webDir.path}/sitemap-signals${i == 0 ? '' : '-p${i + 1}'}.xml');
-        final content = _buildSignalsUrlsetFromItems(sigChunks[i]);
-        file.writeAsStringSync(content);
-        generated.add(fileName);
-        stdout.writeln('Wrote ${file.path} (${sigChunks[i].length} signals)');
-      }
+  // Removed: Signals discontinued (trade-idea service storage gone)
+  // // Fetch signals from dedicated service (host/base can be overridden via env)
+  // try {
+    // final signalsHost = Platform.environment['SIGNALS_HOST'] ?? 'https://tradeideaservice-production.up.railway.app';
+    // final signalsBase = Platform.environment['SIGNALS_BASE'] ?? '/api/v1/trade';
+    // final signals = await _fetchSignalsList(signalsHost, signalsBase);
+    // if (signals.isNotEmpty) {
+      // final sigChunks = <List<Map<String, dynamic>>>[];
+      // for (var i = 0; i < signals.length; i += chunkSize) {
+        // sigChunks.add(signals.sublist(i, (i + chunkSize).clamp(0, signals.length)));
+      // }
+      // for (var i = 0; i < sigChunks.length; i++) {
+        // final fileName = i == 0 ? 'sitemap-signals.xml' : 'sitemap-signals.xml?p=${i + 1}';
+        // final file = File('${webDir.path}/sitemap-signals${i == 0 ? '' : '-p${i + 1}'}.xml');
+        // final content = _buildSignalsUrlsetFromItems(sigChunks[i]);
+        // file.writeAsStringSync(content);
+        // generated.add(fileName);
+        // stdout.writeln('Wrote ${file.path} (${sigChunks[i].length} signals)');
+      // }
 
-      await _prerenderSignalPages(signals, webDir.path);
-      stdout.writeln('Prerendered signal sub-pages into web/signals/');
-    } else {
-      // fallback: include the signals list page so crawlers find it
-      final signalsFileName = 'sitemap-signals.xml';
-      final signalsFile = File('${webDir.path}/$signalsFileName');
-      signalsFile.writeAsStringSync(_buildSignalsIndex());
-      generated.add(signalsFileName);
-      stdout.writeln('Wrote ${signalsFile.path} (signals index fallback)');
-    }
-  } catch (e) {
-    stderr.writeln('Failed to write signals sitemap: $e');
-  }
+      // await _prerenderSignalPages(signals, webDir.path);
+      // stdout.writeln('Prerendered signal sub-pages into web/signals/');
+    // } else {
+      // // fallback: include the signals list page so crawlers find it
+      // final signalsFileName = 'sitemap-signals.xml';
+      // final signalsFile = File('${webDir.path}/$signalsFileName');
+      // signalsFile.writeAsStringSync(_buildSignalsIndex());
+      // generated.add(signalsFileName);
+      // stdout.writeln('Wrote ${signalsFile.path} (signals index fallback)');
+    // }
+  // } catch (e) {
+    // stderr.writeln('Failed to write signals sitemap: $e');
+  // }
 
   // Add static homepage sitemap
   final staticFile = File('${webDir.path}/sitemap-static.xml');
@@ -349,6 +351,7 @@ String _normalizeScreenSlug(String slug) {
   return candidate;
 }
 
+// ignore: unused_element (Signals discontinued; kept for reference)
 String _buildSignalsIndex() {
   final buffer = StringBuffer();
   final now = DateTime.now();
@@ -364,6 +367,7 @@ String _buildSignalsIndex() {
   return buffer.toString();
 }
 
+// ignore: unused_element (Signals discontinued; kept for reference)
 String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
   final buffer = StringBuffer();
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
@@ -397,6 +401,7 @@ String _buildSignalsUrlsetFromItems(List<Map<String, dynamic>> items) {
   return buffer.toString();
 }
 
+// ignore: unused_element (Signals discontinued; kept for reference)
 Future<List<Map<String, dynamic>>> _fetchSignalsList(String host, String base) async {
   const pageSize = 100;
   const maxPages = 30;
@@ -480,6 +485,7 @@ String _extractSignalWhy(Map<String, dynamic> it) {
   return 'Signal generated from market activity, indicator behavior, and rule-based screening criteria.';
 }
 
+// ignore: unused_element (Signals discontinued; kept for reference)
 Future<void> _prerenderSignalPages(List<Map<String, dynamic>> signals, String webPath) async {
   final dir = Directory('$webPath/signals');
   if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -564,6 +570,7 @@ Future<List<String>> _readPopularSlugs(String path) async {
   }
 }
 
+// ignore: unused_element (News discontinued; kept for reference)
 Future<List<Map<String, dynamic>>> _fetchNewsList(String baseUrl) async {
   const pageSize = 100;
   const maxPages = 50;
@@ -795,6 +802,7 @@ String _buildSitemapIndex(List<String> files) {
   return buffer.toString();
 }
 
+// ignore: unused_element (News discontinued; kept for reference)
 String _buildNewsUrlset(List<Map<String, dynamic>> items) {
   final buffer = StringBuffer();
   buffer.writeln('<?xml version="1.0" encoding="UTF-8"?>');
@@ -859,12 +867,14 @@ String _buildStaticSitemap() {
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
+  <!-- Removed: Signals discontinued
   <url>
     <loc>https://www.notabear.com/signals</loc>
     <lastmod>$now</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
+  -->
   <url>
     <loc>https://www.notabear.com/company</loc>
     <lastmod>$now</lastmod>

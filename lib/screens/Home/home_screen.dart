@@ -14,8 +14,10 @@ import '../../services/filter_service.dart';
 import '../SignIn/google_signin_screen.dart';
 import '../../main.dart' show RootRouterDelegate;
 import '../../src/analytics.dart';
-import '../../widgets/main_layout.dart';
+// Unused since payments tab removed
+// import '../../widgets/main_layout.dart';
 import '../../widgets/edit_columns_dialog.dart';
+import '../../constants/header_meta.dart' show withoutRemovedColumns;
 import '../../widgets/share_dialog.dart';
 import 'home_screen_mobile.dart';
 import 'widgets/chat_panel.dart';
@@ -85,9 +87,11 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   // Default columns for anonymous users when no preference is saved
   static const List<String> kDefaultAnonColumns = [
     'average_return_on_equity_3years',
-    'average_return_on_equity_5years',
+    // Removed: column dropped by backend (API returns 400 if sent)
+    // 'average_return_on_equity_5years',
     'current_price',
-    'change_in_promoter_holding',
+    // Removed: column dropped by backend (API returns 400 if sent)
+    // 'change_in_promoter_holding',
     'debt',
     'current_ratio',
     'debt_to_equity',
@@ -392,6 +396,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         selectedColumns = [...kAlways, ...kDefaultAnonColumns];
       }
     }
+    // Old saved screens/prefs may still list columns the backend dropped.
+    selectedColumns = withoutRemovedColumns(selectedColumns);
 
     // Restore per-panel state: Query, Chat, Filters
     final prefs = await SharedPreferences.getInstance();
@@ -653,13 +659,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     if (mounted) setState(() {});
   }
 
-  void _goPaymentsTab() {
-    final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
-    if (mainLayout?.onTabSelected != null) {
-      mainLayout!.onTabSelected!(4);
-      Future.delayed(const Duration(milliseconds: 500), _refreshCredits);
-    }
-  }
+  // Removed: payments discontinued (Razorpay gone)
+  // void _goPaymentsTab() {
+    // final mainLayout = context.findAncestorWidgetOfExactType<MainLayout>();
+    // if (mainLayout?.onTabSelected != null) {
+      // mainLayout!.onTabSelected!(4);
+      // Future.delayed(const Duration(milliseconds: 500), _refreshCredits);
+    // }
+  // }
 
   // ---------- data ----------
   Future<void> _loadPage(int page, String query) async {
@@ -746,13 +753,14 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   // parse market cap strings (server may send raw numbers or formatted strings)
+  // Returns NaN for null/unparseable so callers skip it (like _parseNumber).
   double _parseMarketCap(dynamic v) {
-    if (v == null) return 0.0;
+    if (v == null) return double.nan;
     if (v is num) return v.toDouble();
     final s = v.toString();
     // try stripping currency and units
     final cleaned = s.replaceAll(RegExp(r'[^0-9\.]'), '');
-    return double.tryParse(cleaned) ?? 0.0;
+    return double.tryParse(cleaned) ?? double.nan;
   }
 
   // Generic numeric parser for other numeric columns.
@@ -1162,17 +1170,19 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     } catch (e) {
       if (_needsRecharge(e)) {
         if (!mounted) return;
-        await showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Insufficient Credits'),
-            content: const Text('You have insufficient credits and no premium access. Please recharge to continue.'),
-            actions: [
-              TextButton(onPressed: () { Navigator.pop(context); _goPaymentsTab(); }, child: const Text('Go to Payments')),
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            ],
-          ),
-        );
+        // Removed: payments discontinued (Razorpay gone)
+        // await showDialog(
+          // context: context,
+          // builder: (_) => AlertDialog(
+            // title: const Text('Insufficient Credits'),
+            // content: const Text('You have insufficient credits and no premium access. Please recharge to continue.'),
+            // actions: [
+              // TextButton(onPressed: () { Navigator.pop(context); _goPaymentsTab(); }, child: const Text('Go to Payments')),
+              // TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            // ],
+          // ),
+        // );
+        setState(() => _messages.add(ChatMessage(text: 'Chat access has expired.', isUser: false)));
       } else {
         setState(() => _messages.add(ChatMessage(text: 'Error: $e', isUser: false)));
       }

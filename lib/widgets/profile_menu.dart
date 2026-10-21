@@ -3,7 +3,8 @@ import 'dart:typed_data';
 import 'package:provider/provider.dart';
 import '../provider/auth_provider.dart';
 import '../constants/app_theme.dart';
-import '../screens/order_history_screen.dart';
+// Removed: payments discontinued (Razorpay gone)
+// import '../screens/order_history_screen.dart';
 import '../screens/legal_support_screen.dart';
 import '../main.dart';
 
@@ -178,19 +179,20 @@ class _ProfileMenuState extends State<ProfileMenu> {
               ),
             ),
             const PopupMenuDivider(),
-            PopupMenuItem<int>(
-              value: 0,
-              child: Row(
-                children: [
-                  const Icon(Icons.history, color: Colors.white),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Order History',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
+            // Removed: payments discontinued (Razorpay gone)
+            // PopupMenuItem<int>(
+              // value: 0,
+              // child: Row(
+                // children: [
+                  // const Icon(Icons.history, color: Colors.white),
+                  // const SizedBox(width: 8),
+                  // const Text(
+                    // 'Order History',
+                    // style: TextStyle(color: Colors.white),
+                  // ),
+                // ],
+              // ),
+            // ),
             PopupMenuItem<int>(
               value: 2,
               child: Row(
@@ -216,20 +218,22 @@ class _ProfileMenuState extends State<ProfileMenu> {
             ),
           ],
           onSelected: (value) {
-            if (value == 0) {
-              // Prefer router-based navigation so the top nav remains visible
-              final rd = Router.of(context).routerDelegate;
-              if (rd is RootRouterDelegate) {
-                rd.goOrderHistory();
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const OrderHistoryScreen(),
-                  ),
-                );
-              }
-            } else if (value == 1) {
+            // Removed: payments discontinued (Razorpay gone)
+            // if (value == 0) {
+              // // Prefer router-based navigation so the top nav remains visible
+              // final rd = Router.of(context).routerDelegate;
+              // if (rd is RootRouterDelegate) {
+                // rd.goOrderHistory();
+              // } else {
+                // Navigator.push(
+                  // context,
+                  // MaterialPageRoute(
+                    // builder: (context) => const OrderHistoryScreen(),
+                  // ),
+                // );
+              // }
+            // } else if (value == 1) {
+            if (value == 1) {
               widget.onLogout();
             } else if (value == 2) {
               final rd = Router.of(context).routerDelegate;

@@ -32,14 +32,15 @@ class LearnScreen extends StatelessWidget {
     Navigator.of(context).pushNamed('/screens');
   }
 
-  void _goToNews(BuildContext context) {
-    final delegate = Router.of(context).routerDelegate;
-    if (delegate is RootRouterDelegate) {
-      delegate.goNews();
-      return;
-    }
-    Navigator.of(context).pushNamed('/news');
-  }
+  // Removed: News tab discontinued
+  // void _goToNews(BuildContext context) {
+    // final delegate = Router.of(context).routerDelegate;
+    // if (delegate is RootRouterDelegate) {
+      // delegate.goNews();
+      // return;
+    // }
+    // Navigator.of(context).pushNamed('/news');
+  // }
 
   void _goToLearnTopic(BuildContext context, String slug) {
     final delegate = Router.of(context).routerDelegate;
@@ -170,10 +171,11 @@ class LearnScreen extends StatelessWidget {
                       onPressed: () => _goToScreens(context),
                       child: const Text('Go To /screens'),
                     ),
-                    OutlinedButton(
-                      onPressed: () => _goToNews(context),
-                      child: const Text('Go To /news'),
-                    ),
+                    // Removed: News tab discontinued
+                    // OutlinedButton(
+                      // onPressed: () => _goToNews(context),
+                      // child: const Text('Go To /news'),
+                    // ),
                   ],
                 ),
                 const SizedBox(height: 10),
