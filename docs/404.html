@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <!-- Removed: payments discontinued (Razorpay gone) -->
+  <!-- <script src="https://checkout.razorpay.com/v1/checkout.js"></script> -->
+  <script src="https://apis.google.com/js/api.js"></script>
+  <script>
+    // Ensure gapi.client is available for pages that call gapi.client.setToken
+    // The Google Identity Services token client will attempt to pass the token
+    // to gapi.client if it's loaded. Load the gapi client library proactively.
+    (function loadGapiClient() {
+      function tryLoad() {
+        if (window.gapi && typeof window.gapi.load === 'function') {
+          try {
+            window.gapi.load('client', function() {
+              // Initialize gapi.client with an API key and at least one discovery doc
+              // so that token clients can pass tokens to gapi.client.
+              try {
+                window.gapi.client.init({
+                  apiKey: firebaseConfig.apiKey,
+                  discoveryDocs: [
+                    'https://www.googleapis.com/discovery/v1/apis/people/v1/rest'
+                  ]
+                }).then(function() {
+                  console.info('gapi.client initialized');
+                }, function(err) {
+                  console.warn('gapi.client.init failed', err);
+                });
+              } catch (e) {
+                console.warn('gapi.client init error', e);
+              }
+            });
+          } catch (e) {
+            console.warn('gapi.client load error', e);
+          }
+        } else {
+          // Retry a few times while gapi becomes available
+          setTimeout(tryLoad, 150);
+        }
+      }
+      tryLoad();
+    })();
+  </script>
+    <script>
+      // Expose a minimal firebase config on window so other inline scripts can access it
+      // (the module script below also defines a local `firebaseConfig` const).
+      window.firebaseConfig = {
+        apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+        authDomain: "screener-backend-298af.firebaseapp.com",
+        projectId: "screener-backend-298af",
+        storageBucket: "screener-backend-298af.firebasestorage.app",
+        messagingSenderId: "523529661038",
+        appId: "1:523529661038:web:07a68e74615a7e526f147f",
+        measurementId: "G-48TXE0BF7S"
+      };
+    </script>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <script type="module">
+    // Import the functions you need from the SDKs you need
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js";
+    // TODO: Add SDKs for Firebase products that you want to use
+    // https://firebase.google.com/docs/web/setup#available-libraries
+
+    // Your web app's Firebase configuration
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+    const firebaseConfig = {
+      apiKey: "AIzaSyAYnANbH0PHSRaW0QbXLNuMSd4uUYwOwps",
+      authDomain: "screener-backend-298af.firebaseapp.com",
+      projectId: "screener-backend-298af",
+      storageBucket: "screener-backend-298af.firebasestorage.app",
+      messagingSenderId: "523529661038",
+      appId: "1:523529661038:web:07a68e74615a7e526f147f",
+      measurementId: "G-48TXE0BF7S"
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+  </script>
+  <base href="/NotABear/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Notabear is a stock screener and finance news platform with market signals, technical filters, and fundamental analysis tools.">
+  <meta name="keywords" content="stock screener, finance news, market signals, investing, technical analysis, fundamental analysis, stock market" />
+  <meta name="robots" content="index,follow" />
+  <!-- Open Graph meta tags for social sharing -->
+  <meta property="og:title" content="Stock Screener, Finance News & Market Signals - Notabear" />
+  <meta property="og:description" content="Find stocks with advanced screeners, read finance news, and track realtime market signals on Notabear." />
+  <!-- Prefer absolute URL for crawlers -->
+  <meta property="og:image" content="https://www.notabear.com/Logo.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="1200" />
+  <meta property="og:image:alt" content="Notabear logo" />
+  <meta property="og:url" content="https://www.notabear.com/" />
+  <link rel="canonical" href="https://www.notabear.com/" />
+  <link rel="alternate" hreflang="en" href="https://www.notabear.com/" />
+  <link rel="alternate" hreflang="x-default" href="https://www.notabear.com/" />
+  <script>
+    // Client-side best-effort meta updater for article pages (works for clients that execute JS).
+    // NOTE: Social scrapers (Facebook/Twitter) usually ignore JS — for guaranteed social cards,
+    // generate per-article static HTML with proper meta tags on the server or at build time.
+    (function() {
+      function setMeta(selector, attr, value) {
+        try {
+          var el = document.querySelector(selector);
+          if (el) {
+            el.setAttribute(attr, value);
+            return el;
+          }
+          // create meta tag
+          var m = document.createElement('meta');
+          if (selector.indexOf('[property') !== -1) m.setAttribute('property', selector.match(/\[property="([^"]+)"\]/)[1]);
+          else if (selector.indexOf('[name') !== -1) m.setAttribute('name', selector.match(/\[name="([^"]+)"\]/)[1]);
+          m.setAttribute(attr, value);
+          document.getElementsByTagName('head')[0].appendChild(m);
+          return m;
+        } catch (e) { return null; }
+      }
+
+      function updateMetaFromArticle(article) {
+        if (!article) return;
+        var title = article.title || document.title || '';
+        var desc = (article.excerpt || article.summary || article.description || '').replace(/\s+/g, ' ').trim();
+        var image = article.image_url || article.image || article.thumbnail || '/Logo.png';
+        var url = window.location.href;
+
+        document.title = title || document.title;
+        // Open Graph
+        setMeta('meta[property="og:title"]','content', title);
+        setMeta('meta[property="og:description"]','content', desc);
+        setMeta('meta[property="og:image"]','content', image);
+        setMeta('meta[property="og:url"]','content', url);
+        // Twitter
+        setMeta('meta[name="twitter:image"]','content', image);
+        setMeta('meta[name="twitter:card"]','content', 'summary_large_image');
+        // Optional image_src for older clients
+        try {
+          var link = document.querySelector('link[rel="image_src"]');
+          if (!link) {
+            link = document.createElement('link');
+            link.setAttribute('rel','image_src');
+            document.getElementsByTagName('head')[0].appendChild(link);
+          }
+          link.setAttribute('href', image);
+        } catch (e) {}
+      }
+
+      function tryFetchArticle(slug) {
+        if (!slug) return;
+        // Try common backend endpoints used by the app. Adjust as needed for your API.
+        var tries = [
+          '/api/v1/news/' + encodeURIComponent(slug),
+        ];
+
+        (function next(i) {
+          if (i >= tries.length) return;
+          fetch(tries[i], { credentials: 'include' }).then(function(r) {
+            if (!r.ok) throw new Error('bad');
+            return r.json();
+          }).then(function(json) {
+            // if API returns an object or {data: {...}} try to normalize
+            var article = json;
+            if (Array.isArray(json) && json.length) article = json[0];
+            if (json && json.data && typeof json.data === 'object') article = json.data;
+            updateMetaFromArticle(article);
+          }).catch(function() { next(i+1); });
+        })(0);
+      }
+
+      // Removed: News discontinued (GET /news/{slug} no longer exists)
+      // try {
+        // var path = window.location.pathname || '';
+        // // Match /news/<slug>
+        // var m = path.match(/^\/news\/(.+)/);
+        // if (m) {
+          // var slug = decodeURIComponent(m[1].split(/[?#]/)[0]);
+          // tryFetchArticle(slug);
+        // }
+      // } catch (e) {}
+    })();
+  </script>
+  <meta name="google-signin-client_id" content="523529661038-kkhjq3obh5ast296ddk30pag0dv6f30m.apps.googleusercontent.com" />
+
+  <!-- JSON-LD Organization to help crawlers and knowledge panels identify brand/logo -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Notabear",
+    "url": "https://www.notabear.com/",
+    "logo": "https://www.notabear.com/Logo.png",
+    "sameAs": []
+  }
+  </script>
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Notabear">
+  <link rel="apple-touch-icon" href="https://www.notabear.com/Logo.png">
+
+  <!-- Favicon -->
+  <!-- Primary favicon: a root-level icon for search engines and browsers -->
+  <!-- Prefer an explicit PNG icon (company logo) so browsers pick it immediately -->
+  <link rel="icon" type="image/png" sizes="32x32" href="https://www.notabear.com/Logo.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="https://www.notabear.com/Logo.png" />
+  <link rel="shortcut icon" href="https://www.notabear.com/Logo.png" />
+  <!-- Legacy fallback: keep favicon.ico if present, but after the explicit PNG links above -->
+  <link rel="icon" href="favicon.ico" />
+
+  <title>Stock Screener, Finance News & Market Signals - Notabear</title>
+  <script>
+    // Versioning for cache busting
+    fetch('version.json')
+      .then(r => r.json())
+      .then(v => {
+        const version = v.build || v.version || Date.now();
+        // Update manifest and favicon links
+        document.querySelectorAll('link[rel="manifest"]').forEach(link => {
+          link.href = `manifest.json?v=${version}`;
+        });
+        document.querySelectorAll('link[rel="icon"]').forEach(link => {
+          // Use root-level logo for crawlers and browsers. Cache-bust the root file.
+          link.href = `Logo.png?v=${version}`;
+        });
+        // Update flutter_bootstrap.js
+        const script = document.querySelector('script[src^="flutter_bootstrap.js"]');
+        if (script) script.src = `flutter_bootstrap.js?v=${version}`;
+      });
+  </script>
+  <link rel="manifest" href="manifest.json?v=20250908">
+  <!-- Theme color for supported browsers -->
+  <meta name="theme-color" content="#0f0f0f">
+  <!-- iOS icon -->
+  <link rel="apple-touch-icon" href="https://www.notabear.com/Logo.png">
+  <!-- Windows tile -->
+  <meta name="msapplication-TileImage" content="https://www.notabear.com/Logo.png">
+  <style>
+    /* Hide Flutter web loader progress bar if injected by bootstrap */
+    .flutter-loader, .flutter-loader__progress { display: none !important; }
+    @keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
+  </style>
+  </head>
+
+  <body style="background:#0f0f0f;">
+  <script>
+    // Prevent Flutter from intercepting XML sitemap requests
+    // If user directly requests a .xml file, serve it as static content
+    (function() {
+      var path = window.location.pathname;
+      if (path && path.endsWith('.xml')) {
+        // Fetch the XML file and display it as plain text/xml
+        fetch(path)
+          .then(function(response) {
+            if (response.ok) {
+              return response.text();
+            }
+            throw new Error('XML file not found');
+          })
+          .then(function(xml) {
+            document.open();
+            document.write(xml);
+            document.close();
+            document.contentType = 'application/xml';
+          })
+          .catch(function(err) {
+            console.error('Failed to load XML:', err);
+          });
+        // Prevent Flutter from loading
+        return;
+      }
+    })();
+  </script>
+  <!-- Lightweight HTML splash to cover pre-first-frame blank time -->
+  <div id="splash"
+    style="position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:#0f0f0f;">
+  <img src="Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
+    <p style="color:#fff;font-size:22px;font-weight:400;letter-spacing:0.2px;font-family:Georgia, serif;">Notabear: Your wealth-hunting bear</p>
+    <div style="margin-top:48px;width:30px;height:30px;border:6px solid rgba(255,255,255,0.24);border-top:6px solid #2196F3;border-radius:50%;animation:spin 1s linear infinite;"></div>
+  </div>
+  <script>
+    // Provide a global handoff function so Flutter can hide the static HTML
+    // splash exactly when it's ready (for example, after auth/bootstrap).
+    // Also provide a long fallback timeout so the splash won't be stuck.
+    window.hideSplash = function () {
+      try {
+        var splash = document.getElementById('splash');
+        if (splash) splash.style.display = 'none';
+      } catch (e) {}
+    };
+    // Fallback: ensure the splash is removed eventually (30s) to avoid
+    // permanently blocking the app if something goes wrong.
+    setTimeout(function () {
+      try { var s = document.getElementById('splash'); if (s) s.style.display = 'none'; } catch (_) {}
+    }, 30000);
+  </script>
+  <script src="flutter_bootstrap.js?v=20250908" async></script>
+
+  <noscript>
+    <main style="max-width:880px;margin:24px auto;padding:0 16px;color:#ffffff;font-family:Georgia,serif;">
+      <h1>Stock Screener, Finance News and Market Signals</h1>
+      <p>Notabear provides stock screeners, finance news coverage, and market signals to help investors discover opportunities.</p>
+    </main>
+  </noscript>
+
+</body>
+
+</html>

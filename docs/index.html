@@ -91,7 +91,7 @@
     const app = initializeApp(firebaseConfig);
     const analytics = getAnalytics(app);
   </script>
-  <base href="/">
+  <base href="/NotABear/">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
@@ -221,7 +221,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="https://www.notabear.com/Logo.png" />
   <link rel="shortcut icon" href="https://www.notabear.com/Logo.png" />
   <!-- Legacy fallback: keep favicon.ico if present, but after the explicit PNG links above -->
-  <link rel="icon" href="/favicon.ico" />
+  <link rel="icon" href="favicon.ico" />
 
   <title>Stock Screener, Finance News & Market Signals - Notabear</title>
   <script>
@@ -236,7 +236,7 @@
         });
         document.querySelectorAll('link[rel="icon"]').forEach(link => {
           // Use root-level logo for crawlers and browsers. Cache-bust the root file.
-          link.href = `/Logo.png?v=${version}`;
+          link.href = `Logo.png?v=${version}`;
         });
         // Update flutter_bootstrap.js
         const script = document.querySelector('script[src^="flutter_bootstrap.js"]');
@@ -289,7 +289,7 @@
   <!-- Lightweight HTML splash to cover pre-first-frame blank time -->
   <div id="splash"
     style="position:fixed;top:0;left:0;width:100vw;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;background:#0f0f0f;">
-  <img src="/Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
+  <img src="Logo.png" width="120" alt="Logo" style="margin-bottom:36px;" />
     <p style="color:#fff;font-size:22px;font-weight:400;letter-spacing:0.2px;font-family:Georgia, serif;">Notabear: Your wealth-hunting bear</p>
     <div style="margin-top:48px;width:30px;height:30px;border:6px solid rgba(255,255,255,0.24);border-top:6px solid #2196F3;border-radius:50%;animation:spin 1s linear infinite;"></div>
   </div>
